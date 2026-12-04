@@ -17,6 +17,15 @@ updates:
     commit-message:
       prefix: deps
       prefix-development: deps-dev
+    ignore:
+      # TypeScript 7 no lo admite aún typescript-eslint (falla `npm ci`).
+      # Quitar cuando typescript-eslint lo soporte.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # Los tipos de Node siguen al Node que trae Electron en el proceso main
+      # (Electron 45 → Node 24). Se sube de versión mayor a mano junto con Electron.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
     groups:
       # Electron y su cadena de build van aparte: cada versión mayor de Electron
       # cambia Chromium/Node y hay que probar la app (Web MIDI, módulos nativos).
