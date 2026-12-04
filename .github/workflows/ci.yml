@@ -1,0 +1,49 @@
+# CI de Sona: comprueba tipos, estilo, tests y build en cada PR y en cada push
+# a develop/main. Corre en Windows porque la app se desarrolla y ejecuta allí
+# y porque habrá módulos nativos (better-sqlite3, ADR 0001 D7).
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck, lint, test y build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Formato (Prettier)
+        run: npm run format:check
+
+      - name: Tests
+        run: npm run test
+
+      # `npm run build` repetiría el typecheck; aquí solo se compila.
+      - name: Build
+        run: npx electron-vite build

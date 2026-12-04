@@ -19,7 +19,7 @@ jobs:
     # Los bots (Dependabot, Renovate…) no siguen la convención.
     if: ${{ !endsWith(github.actor, '[bot]') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
