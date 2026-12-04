@@ -17,6 +17,7 @@ npm-debug.log*
 # Entorno y secretos
 .env
 .env.*
+.claude/settings.local.json
 
 # Sistema y editores
 .DS_Store

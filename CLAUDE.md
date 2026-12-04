@@ -26,3 +26,4 @@ Electron + React 19 + TypeScript + Vite (electron-vite) + Zustand · VexFlow 5 s
 - Las decisiones importantes se registran como ADR en `docs/decisiones/`. Las aceptadas son obligatorias.
 - Cada agente lee `docs/` antes de trabajar y deja sus resultados ahí.
 - `front` y `back` no tocan el territorio del otro; los cambios en `src/shared/` (contrato IPC) se coordinan explícitamente.
+- Hooks de Claude Code (`.claude/settings.json`, scripts en `.claude/hooks/`): tras editar un `.ts`/`.tsx` de `src/` se ejecutan el typecheck afectado y los tests relacionados (si fallan, hay que corregirlo); se bloquea `npm install`/`npm run dev` desde WSL; y se avisa si `front` o `back` entran en el territorio del otro o si se toca `src/shared/`.

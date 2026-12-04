@@ -30,7 +30,12 @@ export default defineConfig(
 
   // Proceso principal, preload y configuración: Node.
   {
-    files: ['src/main/**/*.ts', 'src/preload/**/*.ts', '*.config.{ts,mts,mjs}'],
+    files: [
+      'src/main/**/*.ts',
+      'src/preload/**/*.ts',
+      '*.config.{ts,mts,mjs}',
+      '.claude/hooks/**/*.mjs'
+    ],
     languageOptions: { globals: globals.node }
   },
 
