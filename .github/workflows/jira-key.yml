@@ -16,8 +16,10 @@ jobs:
   jira-key:
     name: Comprobar [SONA-N]
     runs-on: ubuntu-latest
-    # Los bots (Dependabot, Renovate…) no siguen la convención.
-    if: ${{ !endsWith(github.actor, '[bot]') }}
+    # Los bots (Dependabot, Renovate…) no siguen la convención. En un PR cuenta
+    # quién lo abrió, no quién lo edita: el PR de un bot no se exige aunque
+    # la autora cambie su título o lo actualice.
+    if: ${{ !endsWith(github.event.pull_request.user.login || github.actor, '[bot]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,17 +55,19 @@ jobs:
           fi
 
           bad=0
-          while IFS=$'\t' read -r sha subject; do
+          while IFS=$'\t' read -r sha author subject; do
             [[ -z "$sha" ]] && continue
             # Se permiten los commits de merge y de revert que genera Git.
             if [[ "$subject" =~ ^(Merge|Revert)\  ]]; then continue; fi
+            # Y los de bots (p. ej. los de Dependabot al fusionar su PR en develop).
+            if [[ "$author" == *"[bot]" ]]; then echo "BOT ${sha:0:7} $subject"; continue; fi
             if [[ "$subject" =~ ^\[SONA-[0-9]+\]\  ]]; then
               echo "OK  ${sha:0:7} $subject"
             else
               echo "::error title=Commit sin clave de Jira::${sha:0:7} '$subject' debe empezar por '[SONA-N] '"
               bad=1
             fi
-          done < <(git log --no-merges --format='%H%x09%s' "$range")
+          done < <(git log --no-merges --format='%H%x09%an%x09%s' "$range")
 
           if [[ $bad -ne 0 ]]; then
             echo "Corrige el título con 'git commit --amend' o 'git rebase -i' y vuelve a subir."

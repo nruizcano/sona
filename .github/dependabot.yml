@@ -1,0 +1,51 @@
+# Dependabot: PRs semanales de actualización de dependencias contra develop.
+# Las actualizaciones de seguridad están activadas en la configuración del repo
+# y se abren en cuanto hay una alerta, sin esperar al lunes.
+# Sus PRs no llevan "[SONA-N]": el workflow "Clave de Jira" ignora los bots.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Madrid
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: deps
+      prefix-development: deps-dev
+    groups:
+      # Electron y su cadena de build van aparte: cada versión mayor de Electron
+      # cambia Chromium/Node y hay que probar la app (Web MIDI, módulos nativos).
+      electron:
+        patterns:
+          - electron
+          - electron-vite
+          - electron-builder
+          - '@electron/*'
+          - '@electron-toolkit/*'
+      # El resto se agrupa para no recibir un PR por paquete.
+      # Las versiones mayores llegan cada una en su propio PR.
+      dependencies:
+        dependency-type: production
+        update-types: [minor, patch]
+      dev-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: '07:00'
+      timezone: Europe/Madrid
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
