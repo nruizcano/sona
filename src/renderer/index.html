@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      CSP estricta (ADR 0001): solo recursos de la propia app.
+      - script-src 'self': sin scripts en línea ni eval.
+      - style-src 'unsafe-inline': lo necesita Vite en desarrollo para inyectar CSS;
+        el riesgo es bajo con scripts bloqueados. Revisar si se quiere quitar en producción.
+      - connect-src 'self': el renderer no llama a APIs externas (lo hace main).
+      - media-src/worker-src preparados para Tone.js y AudioWorklet locales.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Sona</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

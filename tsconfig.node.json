@@ -1,0 +1,17 @@
+{
+  // main + preload (+ shared y configuración de herramientas). Sin DOM.
+  "extends": "./tsconfig.base.json",
+  "include": [
+    "electron.vite.config.ts",
+    "vitest.config.mts",
+    "src/main/**/*",
+    "src/preload/**/*",
+    "src/shared/**/*"
+  ],
+  "compilerOptions": {
+    "composite": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "lib": ["ES2024"],
+    "types": ["node", "electron-vite/node"]
+  }
+}

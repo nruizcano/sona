@@ -1,0 +1,38 @@
+# Empaquetado para Windows (ADR 0001 D9): instalador NSIS, sin firma ni autoactualización.
+appId: com.sona.app
+productName: Sona
+copyright: Uso personal
+
+directories:
+  output: release/${version}
+  buildResources: resources
+
+# Solo se empaqueta el código compilado y los recursos (lista blanca).
+files:
+  - out/**/*
+  - resources/**/*
+  - '!resources/**/*.md'
+asarUnpack:
+  - resources/**
+
+win:
+  target:
+    - target: nsis
+      arch: x64
+  executableName: Sona
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${name}-${version}-setup.${ext}
+  shortcutName: ${productName}
+  uninstallDisplayName: ${productName}
+  createDesktopShortcut: always
+
+# La recompilación de módulos nativos (better-sqlite3, más adelante) la hace
+# `electron-builder install-app-deps` en el postinstall.
+npmRebuild: false
+
+# Sin autoactualización por ahora.
+publish: null

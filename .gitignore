@@ -1,0 +1,27 @@
+# Dependencias
+node_modules/
+
+# Salidas de build
+out/
+dist/
+release/
+coverage/
+*.tsbuildinfo
+
+# Cachés y logs
+.eslintcache
+*.log
+*.log.*
+npm-debug.log*
+
+# Entorno y secretos
+.env
+.env.*
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
