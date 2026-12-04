@@ -1,0 +1,171 @@
+# 0006 — Control del gasto de IA
+Estado: aceptada
+Fecha: 2026-12-04 (propuesta y aceptación)
+
+> Documento del agente `arquitecto`. Diseño técnico de H-073 (MVP parte 1), validado a nivel de producto por la autora en `mvp.md` ("Control del gasto de IA"). Completa la ADR 0001 (D6).
+> Precios y comportamiento comprobados el 2026-12-04 en https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/api/errors y en la documentación del Admin API. Tipo de cambio de referencia del BCE comprobado el mismo día (1 EUR = 1,0801 USD).
+
+---
+
+## Contexto
+
+Requisitos (H-073): gasto **estimado** del mes en Ajustes, **límite mensual opcional** (vacío por defecto), **aviso antes de acciones caras** (desactivable), y al llegar al límite **se pausa la IA** y el resto sigue. Además, el criterio de "hecho" de M1 pide **conocer el coste real por ficha**.
+
+**Precios vigentes** (USD por millón de tokens, MTok):
+
+| Modelo | Entrada | Salida | Escritura caché 5 min | Lectura de caché |
+|---|---|---|---|---|
+| Haiku 5.5 (prompt ≤ 100 k tokens) | 0,10 | 0,50 | 0,125 | 0,01 |
+| **Sonnet 5.5** (por defecto) | 2 | 10 | 2,50 | 0,10 |
+| Opus 5.5 | 4 | 20 | 5 | 0,20 |
+
+- **Búsqueda web:** **10 USD por 1.000 búsquedas** (0,01 por búsqueda) **más** los tokens de los resultados, que cuentan como entrada. Las búsquedas fallidas no se cobran.
+- **Web fetch:** sin cargo extra, solo tokens (se limita con `max_content_tokens`).
+- Cada respuesta trae `usage` con `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens` y `server_tool_use.web_search_requests`. Con eso se calcula el coste exacto de cada llamada **a precio de tarifa**.
+- Los modelos 4.7 y posteriores usan un tokenizador que produce ~30 % más tokens para el mismo texto: las estimaciones se hacen con márgenes.
+- **El Admin API (informes de coste reales) no está disponible para cuentas individuales** y requiere una clave de administrador. Sona **no puede leer la factura real**: su contador es una **estimación local** a partir de `usage`.
+- La API funciona con **créditos prepagados** (compra mínima de 5 USD) y la consola permite límites de gasto mensuales por organización y por espacio de trabajo (la API para fijarlos está en acceso anticipado; desde la interfaz de la consola, disponibilidad para cuentas individuales **[sin verificar]**).
+
+## Opciones consideradas
+
+| | **A. Contabilidad local con `usage` de cada respuesta + estimación previa** | B. Consultar el coste real con el Admin API | C. Solo el límite de la consola de Anthropic |
+|---|---|---|---|
+| Precisión | Exacta a precio de tarifa para lo que pasa por Sona; no ve otros usos de la misma clave. | Real. | Real. |
+| Viabilidad | Total. | **No disponible** para cuentas individuales; además exigiría guardar una clave de administrador. | Sí, pero no hay contador ni aviso en la app, y al llegar al límite las llamadas fallan sin explicación. |
+| Cumple H-073 | Sí. | — | No (falta contador y avisos). |
+
+**Elegida: A, complementada con C** como red de seguridad (recomendación ya recogida en `mvp.md`).
+
+## Decisión
+
+### D1. Pasarela única de IA en `main` (`src/main/ai/gateway.ts`, `back`)
+
+Todas las llamadas a Claude pasan por `AiGateway.run(request: AiRequest)`:
+
+1. Comprueba que hay clave (si no, error tipado `NO_API_KEY`).
+2. Calcula la **estimación previa** (D3). Si hay límite y `gastoDelMes + estimación > límite` → error tipado `BUDGET_EXCEEDED` (no se llama).
+3. Si la acción es **cara** (D4) y los avisos están activos, el renderer debe haber pedido confirmación antes (el gateway exige `confirmedExpensive: true` en la petición; si falta, error `CONFIRMATION_REQUIRED` con la estimación).
+4. Ejecuta la llamada con límites duros: `max_tokens` por tipo de acción; en búsqueda web, `max_uses` (3 por defecto en la ficha); en web fetch, `max_content_tokens`.
+5. Registra el `usage` real en `ai_usage` y calcula el coste con la tabla de precios.
+6. Emite el evento IPC `ai.spendChanged`.
+
+Errores del proveedor que paran la IA (la autora **recarga los créditos a mano**, así que quedarse sin saldo es un caso **esperable**, no excepcional):
+
+| Respuesta de la API | Error tipado | Mensaje en Sona |
+|---|---|---|
+| HTTP **402 `billing_error`** (documentado) o HTTP 400 `invalid_request_error` cuyo mensaje menciona el saldo de créditos (*credit balance*; es la forma que más se observa en la práctica) | **`CREDIT_EXHAUSTED`** | "Tu cuenta de Anthropic se ha quedado sin saldo. Recarga créditos en la consola y vuelve a intentarlo." + botón "Abrir consola" |
+| HTTP 400 por **límite de gasto** de organización o espacio de trabajo fijado en la consola | `PROVIDER_LIMIT` | "Has llegado al límite de gasto que fijaste en la consola de Anthropic." |
+| HTTP 401 | `INVALID_API_KEY` | "La clave de la API no es válida o ha caducado." + enlace a Ajustes |
+
+- Con `CREDIT_EXHAUSTED` la IA queda **en pausa** igual que con el límite de Sona (H-073 CA4): las secciones de IA se desactivan con el aviso y el resto de la app sigue. La pausa se levanta sola en el siguiente intento correcto (no hace falta tocar nada en Sona tras recargar).
+- Una llamada fallida por saldo no se cobra: se registra en `ai_usage` con `status = 'error'` y coste 0.
+- La detección por texto del mensaje se aísla en una función (`classifyProviderError`) con tests, porque el texto puede cambiar.
+
+### D2. Datos
+
+```
+ai_usage
+  id                  text pk
+  created_at          text      -- ISO UTC
+  feature             text      -- 'song.context' | 'song.chords' | 'song.structure' | 'song.fill' | 'normalize' | (F3) 'chat' | 'suggestion'
+  song_id             fk songs null (ON DELETE SET NULL)  -- para el coste por ficha
+  model               text
+  input_tokens, output_tokens, cache_write_5m_tokens, cache_write_1h_tokens, cache_read_tokens  int
+  web_search_requests int
+  cost_usd            real      -- calculado con la tabla de precios vigente
+  pricing_version     text      -- p. ej. '2026-12-04'
+  status              text      -- 'ok' | 'error'
+```
+
+- **Tabla de precios en código** (`src/main/ai/pricing.ts`) con su fecha. Si se usa un modelo que no está en la tabla, se aplica el precio del modelo más caro conocido y se registra un aviso en el log.
+- **Mes:** mes natural en **UTC** (coherente con la facturación de la consola). `gastoDelMes = SUM(cost_usd)` del mes.
+- **Ajustes** (`settings`): `ai.monthlyLimitEur` (null = sin límite), `ai.warnExpensive` (true), `ai.expensiveThresholdUsd` (0,05, aprobado por la autora), `ai.creditLoadedUsd` (opcional, ver D8), `fx.usdPerEur` y `fx.source` (D8).
+- **Moneda:** todo se **guarda en USD** (la moneda en que factura Anthropic y en la que están los precios); la interfaz **muestra euros** (decisión de la autora) con el tipo de cambio de D8 y el texto "aprox.".
+
+### D3. Estimación previa
+
+Por tipo de acción, en `src/main/ai/estimates.ts`:
+- Tokens de entrada: longitud del prompt construido / 3,5 caracteres por token, × 1,3 de margen (tokenizador nuevo). No se usa el endpoint de conteo de tokens para no añadir una llamada más.
+- Tokens de salida: el `max_tokens` de la acción × 0,6 (estimación típica) y × 1 (peor caso).
+- Búsqueda web: `max_uses × 0,01 USD` + `max_uses × 8.000` tokens de entrada por resultados (valor inicial; se recalibra con la media real de `ai_usage`).
+- Se muestran **dos cifras**: la típica en el aviso ("≈ 0,15 USD") y el **peor caso** para el bloqueo por límite.
+- **Recalibrado:** cuando haya ≥ 5 registros de una `feature`, la estimación típica pasa a ser la mediana real de esa `feature`.
+
+### D4. Acción "cara"
+
+Cara si se cumple cualquiera: usa búsqueda web; usa Opus; o la estimación típica supera `ai.expensiveThresholdUsd` (0,05 USD por defecto). En M1, eso significa: **generar o regenerar el contexto** (con búsqueda web) y "rellenar la ficha con IA" de una canción introducida a mano (H-022 CA2).
+
+### D5. Coste estimado por ficha (para M1)
+
+Llamadas previstas al crear la ficha de un cover (las fuentes externas MusicBrainz, GetSongBPM, LRCLIB y Wikipedia son gratuitas):
+
+| Llamada | Modelo | Tokens típicos | Coste típico |
+|---|---|---|---|
+| Contexto (de qué trata, composición, curiosidades) con búsqueda web, `max_uses = 3` | Sonnet 5.5 | 25–45 k entrada (sobre todo resultados de búsqueda) + 1,5–2,5 k salida; 2–3 búsquedas | **0,08–0,14** |
+| Acordes por secciones + estructura (sin búsqueda) | Sonnet 5.5 | 2–4 k entrada + 1–2 k salida | **0,01–0,03** |
+| Normalizar o desambiguar metadatos (si hace falta) | Haiku 5.5 | 1–2 k entrada + 0,3 k salida | < 0,001 |
+| **Total por ficha** | | | **≈ 0,10–0,20 USD ≈ 0,09–0,19 €** (peor caso ≈ 0,35 USD ≈ 0,32 €) |
+
+Con unas 20 fichas al mes y algunas regeneraciones: **≈ 3–6 USD/mes ≈ 2,8–5,6 €/mes** (a 1,0801 USD/EUR). Son cifras **a validar** con el uso real de M1 (el contador por ficha lo dará exacto). La pantalla de la ficha muestra "Coste de IA de esta ficha: X € (aprox.)" (suma de `ai_usage` por `song_id`), que es justo lo que pide el criterio de "hecho".
+
+### D6. Política de caché
+
+- **Resultados:** todo lo generado se guarda en `song_field_values` **para siempre**. Solo se vuelve a llamar a la IA si la autora pulsa "Regenerar" (H-035 CA3). Regenerar una sección no toca las demás ni lo "Editado por mí".
+- **Fuentes externas:** `api_cache` con caducidad (búsquedas en MusicBrainz 30 días; GetSongBPM, LRCLIB y Wikipedia 30 días). La ficha guardada se ve sin conexión.
+- **Caché de prompts de Anthropic:** en M1 aporta poco (llamadas sueltas con prompts por debajo o cerca del mínimo cacheable). Se usa **solo** cuando dos llamadas seguidas comparten un prefijo grande (por ejemplo, contexto y acordes sobre los mismos datos de la canción): el bloque común va primero con `cache_control` de 5 minutos. En la F3 (chat) será **imprescindible**: la ficha y la partitura van en un prefijo cacheado (la lectura cuesta un 5 % del precio de entrada en Sonnet 5.5).
+- **Batch API** (50 % de descuento) no encaja: la autora espera la ficha en el momento.
+
+### D7. Relación con la consola de Anthropic (recomendaciones para la autora)
+
+1. Comprar créditos en pequeñas cantidades y **no activar la recarga automática** (la autora ya lo hace así: cuenta individual con recarga manual). Es el límite duro más fiable; Sona lo trata con `CREDIT_EXHAUSTED` (D1).
+2. Opcional: si la consola lo permite en su cuenta individual, fijar un **límite mensual** (o crear un espacio de trabajo "Sona" con su propia clave y límite).
+3. El contador de Sona es una estimación de **lo que hace Sona**; la factura real está en la consola. P7 lo dirá con un enlace ("Ver gasto real en la consola de Anthropic").
+
+### D8. Euros y tipo de cambio
+
+| | **A. Tipo de referencia diario del BCE, con valor manual como respaldo** | B. Tipo fijo que la autora escribe en Ajustes | C. API comercial de divisas |
+|---|---|---|---|
+| Datos enviados | Una petición `GET` anónima a un fichero público (`https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml`), sin clave, sin parámetros y con un `User-Agent` genérico de la app. **No se envía ningún dato personal.** | Ninguno. | Clave de API y registro. |
+| Exactitud | Tipo oficial del día (el banco de la autora aplicará además su comisión de cambio, típicamente 0–3 %). | Se queda desfasado si no se actualiza. | Similar a A. |
+| Coste/complejidad | Muy bajo: una petición al día como mucho, caché en `api_cache` (24 h). | Nulo. | Registro y límites. |
+
+**Elegida: A con respaldo B.** `back` consulta el BCE como mucho una vez al día al calcular gasto (no al arrancar si no hace falta), guarda `fx.usdPerEur` y `fx.source = 'ECB'` con su fecha. Sin conexión o si falla, usa el último valor guardado; si nunca hubo, un valor inicial (1,08) marcado como aproximado. En Ajustes, la autora puede **fijar un tipo manual** (`fx.source = 'manual'`), que tiene prioridad. Debajo del contador: "Tipo de cambio: 1 € = 1,0801 USD (BCE, 04/12/2026)".
+
+- El **límite mensual se configura en euros** y se compara convirtiendo a USD con el tipo vigente.
+- El umbral de acción cara sigue en USD (0,05, aprobado) y se muestra también en euros.
+
+### D9. Saldo estimado (opcional)
+
+Como la recarga es manual y Sona no puede leer el saldo (no hay Admin API para cuentas individuales), Ajustes ofrece un campo opcional **"He cargado X USD"** (`ai.creditLoadedUsd`, con fecha). Sona muestra "Saldo estimado: Y € (aprox.)" = cargado − gasto registrado desde esa fecha, y avisa cuando quede menos del coste de ~5 fichas. Es solo orientativo (no ve el uso fuera de Sona); si está vacío, no se muestra.
+
+### D10. Contrato IPC (resumen para `back` y `front`)
+
+- `ai.getSpend() → { monthUsd, monthEur, limitEur | null, byFeature: Record<string, number>, pricingVersion, fx: { usdPerEur, source: 'ECB' | 'manual' | 'default', date }, estimatedBalanceUsd: number | null }`
+- `ai.setSettings({ monthlyLimitEur?, warnExpensive?, expensiveThresholdUsd?, creditLoadedUsd?, manualUsdPerEur? })`
+- `ai.estimate({ feature, songId }) → { typicalUsd, worstCaseUsd, expensive: boolean }`
+- `songs.getAiCost(songId) → { totalUsd, calls }`
+- Evento `ai.spendChanged`.
+- Todas las acciones de IA aceptan `confirmedExpensive?: boolean` y pueden devolver los errores tipados `NO_API_KEY`, `INVALID_API_KEY`, `BUDGET_EXCEEDED`, `CONFIRMATION_REQUIRED`, `CREDIT_EXHAUSTED`, `PROVIDER_LIMIT`. Todas las cantidades viajan en USD con su equivalente en EUR calculado en `back`, para que `front` no convierta.
+
+## Consecuencias
+
+**Positivas**
+- Cumple H-073 sin depender de APIs de administración.
+- El coste por ficha queda medido desde el primer día.
+- Un único punto de entrada facilita añadir el chat (F3) con el mismo control.
+
+**Negativas / costes**
+- El contador no ve el uso de la misma clave fuera de Sona y puede desviarse si cambian los precios (la tabla tiene fecha y se actualiza a mano).
+- El bloqueo usa una estimación de peor caso; una acción puede bloquearse aunque en la práctica hubiera cabido.
+
+## Respuestas de la autora (2026-12-04)
+
+1. **Cuenta individual**, recarga **manual** de créditos (sin recarga automática) → saldo agotado como error tipado `CREDIT_EXHAUSTED` (D1) y saldo estimado opcional (D9).
+2. **Umbral de acción cara:** 0,05 USD (más todo lo que use búsqueda web), aprobado.
+3. **Moneda:** euros → D8 (tipo del BCE con respaldo manual).
+
+No quedan preguntas abiertas para la autora en esta ADR.
+
+## Dependencias
+
+Ninguna del `musicologo`.
