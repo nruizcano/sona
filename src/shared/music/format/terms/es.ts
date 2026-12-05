@@ -70,9 +70,33 @@ export const es = {
     takes_other: '{{count}} tomas'
   },
   range: '{{low}} – {{high}} ({{span}})',
+  /** Ámbito entre dos notas de la misma letra y octava (do4–do♯4). */
+  semitones: {
+    n1: 'un semitono',
+    n2: 'dos semitonos',
+    n3: 'tres semitonos',
+    n4: 'cuatro semitonos'
+  },
   intervals: {
     pattern: '{{number}} {{quality}}',
+    // "unísono" es masculino: sus calidades no siguen el patrón (femenino) del resto.
     augmentedUnison: 'unísono aumentado',
+    doublyAugmentedUnison: 'unísono doble aumentado',
+    /** Más allá de la decimocuarta: "segunda mayor más dos octavas". */
+    plusOctaves: '{{interval}} más {{octaves}}',
+    /** Octavas en palabra: intervalos de 7·k + 1 justos, ámbitos y "más N octavas". */
+    octaves: {
+      n1: 'una octava',
+      n2: 'dos octavas',
+      n3: 'tres octavas',
+      n4: 'cuatro octavas',
+      n5: 'cinco octavas',
+      n6: 'seis octavas',
+      n7: 'siete octavas',
+      n8: 'ocho octavas',
+      n9: 'nueve octavas',
+      n10: 'diez octavas'
+    },
     qualities: {
       perfect: 'justa',
       major: 'mayor',
@@ -96,8 +120,7 @@ export const es = {
       n11: 'undécima',
       n12: 'duodécima',
       n13: 'decimotercera',
-      n14: 'decimocuarta',
-      n15: 'decimoquinta'
+      n14: 'decimocuarta'
     }
   },
   chords: {
@@ -134,7 +157,7 @@ export const es = {
     solo: 'Solo',
     breakdown: 'Breakdown',
     outro: 'Outro',
-    other: 'Otra'
+    other: 'Otra sección'
   },
   sectionNumbered: '{{section}} {{occurrence}}',
   hands: {

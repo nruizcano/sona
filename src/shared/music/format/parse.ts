@@ -18,10 +18,12 @@ const SOLFEGE_TO_STEP: ReadonlyMap<string, Step> = new Map(
 )
 const SOLFEGE = `(${[...SOLFEGE_TO_STEP.keys()].join('|')})`
 
-/** Admite solfeo en la entrada: en español, con nombres de notas o cifrado en solfeo. */
-function acceptsSolfege(options: MusicFormatOptions, forChords: boolean): boolean {
-  if (options.locale !== 'es') return false
-  return options.noteNaming === 'solfege' || (forChords && options.chordNaming === 'latin')
+/**
+ * Admite solfeo en la entrada: en español, siempre, sea cual sea la preferencia
+ * de nombres (`terminologia.md` §1.2, regla 4). En en-GB, nunca.
+ */
+function acceptsSolfege(options: MusicFormatOptions): boolean {
+  return options.locale === 'es'
 }
 
 interface ParsedNote {
@@ -38,17 +40,20 @@ function readNote(text: string, solfege: boolean): ParsedNote | null {
   const match = pattern.exec(text)
   if (!match?.[1]) return null
   const name = match[1]
-  // En solfeo no se distinguen mayúsculas ("SIB"); en letras, las alteraciones van en minúscula.
+  // En solfeo no se distinguen mayúsculas ("SIB"). En letras, el primer carácter es
+  // siempre la nota, en cualquier caja, y las alteraciones van en minúscula: "bb" = si♭,
+  // "bbb" = si𝄫, y "EB" no es válido.
   const accidental = solfege ? (match[2] ?? '').toLowerCase() : (match[2] ?? '')
-  // En letras, `b` solo es bemol detrás de una letra: "bb" aislado no es válido.
-  if (!solfege && name === 'b' && accidental.startsWith('b')) return null
   const step = solfege ? SOLFEGE_TO_STEP.get(name.toLowerCase()) : (name.toUpperCase() as Step)
   const alter = alterFromAscii(accidental)
   if (!step || alter === null) return null
   return { step, alter, rest: match[3] ?? '' }
 }
 
-/** Prueba primero el solfeo (si se admite) y después las letras. */
+/**
+ * Prueba primero el solfeo (si se admite) y después las letras. Si una entrada
+ * se puede leer de las dos formas, gana el solfeo: "Do7" es C7, no D°7.
+ */
 function* noteReadings(text: string, solfege: boolean): Generator<ParsedNote> {
   if (solfege) {
     const reading = readNote(text, true)
@@ -60,14 +65,14 @@ function* noteReadings(text: string, solfege: boolean): Generator<ParsedNote> {
 
 /**
  * Nota tecleada → ortografía, o `null` si no es válida. Acepta ♯ ♭ 𝄪 𝄫 y `#`
- * `b` `x` en los dos idiomas; en español con solfeo, también "do#", "sib",
- * "Fa#" (sin distinguir mayúsculas) y, además, letras ("Bb"). La octava es
+ * `b` `x` en los dos idiomas; en español, también solfeo ("do#", "sib", "Fa#",
+ * sin distinguir mayúsculas) además de letras ("Bb", "bb"). La octava es
  * opcional y científica ("fa#4", "C-1").
  */
 export function parsePitchInput(text: string, options: MusicFormatOptions): PitchSpelling | null {
   const input = accidentalGlyphsToAscii(text.trim()).replace(/\s+/g, '')
   if (input === '') return null
-  for (const reading of noteReadings(input, acceptsSolfege(options, false))) {
+  for (const reading of noteReadings(input, acceptsSolfege(options))) {
     if (reading.rest === '') return { step: reading.step, alter: reading.alter }
     if (/^-?\d+$/.test(reading.rest)) {
       return { step: reading.step, alter: reading.alter, octave: Number(reading.rest) }
@@ -76,22 +81,29 @@ export function parsePitchInput(text: string, options: MusicFormatOptions): Pitc
   return null
 }
 
-/** Signos de cifrado que se escriben distinto en pantalla y en los datos. */
+/**
+ * Signos de cifrado que se escriben distinto en pantalla y en los datos. La `o`
+ * de Tonal (`Do7` = D°7 en letras) también se guarda como `dim` (`Ddim7`).
+ */
 function normaliseChordSuffix(suffix: string): string {
-  return suffix.replaceAll('°', 'dim').replaceAll('ø', 'm7b5').replaceAll('Δ', 'maj7')
+  return suffix
+    .replace(/^o(?=7?$)/, 'dim')
+    .replaceAll('°', 'dim')
+    .replaceAll('ø', 'm7b5')
+    .replaceAll('Δ', 'maj7')
 }
 
 /**
  * Acorde tecleado → símbolo ASCII del modelo, validado por Tonal, o `null`.
- * "F♯m7" → "F#m7"; en español con solfeo o cifrado latino, también "Lam" →
- * "Am" y "Si♭/Re" → "Bb/D". "N.C." (o "NC") es "sin acorde".
+ * "F♯m7" → "F#m7"; en español, también "Lam" → "Am", "Si♭/Re" → "Bb/D" y
+ * "Do7" → "C7". "N.C." (o "NC") es "sin acorde".
  */
 export function parseChordInput(text: string, options: MusicFormatOptions): string | null {
   const input = accidentalGlyphsToAscii(text.trim()).replace(/\s+/g, '')
   if (/^n\.?c\.?$/i.test(input)) return NO_CHORD
   const [main = '', bassText, ...extra] = input.split('/')
   if (extra.length > 0 || main === '') return null
-  const solfege = acceptsSolfege(options, true)
+  const solfege = acceptsSolfege(options)
 
   for (const root of noteReadings(main, solfege)) {
     const suffix = normaliseChordSuffix(root.rest)

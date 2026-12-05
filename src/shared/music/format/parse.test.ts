@@ -41,15 +41,37 @@ describe('parsePitchInput', () => {
     expect(parsePitchInput(text, en)).toEqual(expected)
   })
 
-  it.each(['sib', 'do', 'Fa#'])('sin solfeo no acepta "%s"', (text) => {
-    expect(parsePitchInput(text, en)).toBeNull()
-    expect(parsePitchInput(text, esLetters)).toBeNull()
+  it.each([
+    ['bb', { step: 'B', alter: -1 }],
+    ['bbb', { step: 'B', alter: -2 }],
+    ['bb4', { step: 'B', alter: -1, octave: 4 }],
+    ['b', { step: 'B', alter: 0 }],
+    ['eb', { step: 'E', alter: -1 }]
+  ])('letras en minúscula: el primer carácter es la nota ("%s")', (text, expected) => {
+    expect(parsePitchInput(text, en)).toEqual(expected)
+    expect(parsePitchInput(text, esSolfege)).toEqual(expected)
+    expect(parsePitchInput(text, esLetters)).toEqual(expected)
   })
 
-  it.each(['bb', 'H', 'X#', '', 'C#x', 'do4.5', 'Cbbb'])('rechaza "%s"', (text) => {
-    expect(parsePitchInput(text, esSolfege)).toBeNull()
+  it.each([
+    ['sib', { step: 'B', alter: -1 }],
+    ['do', { step: 'C', alter: 0 }],
+    ['Fa#4', { step: 'F', alter: 1, octave: 4 }]
+  ])('español con letras: también acepta solfeo ("%s")', (text, expected) => {
+    expect(parsePitchInput(text, esLetters)).toEqual(expected)
+  })
+
+  it.each(['sib', 'do', 'Fa#'])('en-GB no acepta solfeo ("%s")', (text) => {
     expect(parsePitchInput(text, en)).toBeNull()
   })
+
+  it.each(['EB', 'CB', 'BB', 'H', 'X#', '', 'C#x', 'do4.5', 'Cbbb', 'bbbb'])(
+    'rechaza "%s"',
+    (text) => {
+      expect(parsePitchInput(text, esSolfege)).toBeNull()
+      expect(parsePitchInput(text, en)).toBeNull()
+    }
+  )
 })
 
 describe('parseChordInput', () => {
@@ -72,18 +94,39 @@ describe('parseChordInput', () => {
     expect(parseChordInput(text, esSolfege)).toBe(expected)
   })
 
-  it('solfeo en español (con nombres en solfeo o cifrado latino)', () => {
-    expect(parseChordInput('Lam', esSolfege)).toBe('Am')
-    expect(parseChordInput('Si♭/Re', esSolfege)).toBe('Bb/D')
-    expect(parseChordInput('Fa#m7', esSolfege)).toBe('F#m7')
-    expect(parseChordInput('sol7', esSolfege)).toBe('G7')
-    expect(parseChordInput('Lam', esLatinLetters)).toBe('Am')
-    // Con letras y cifrado americano, el solfeo no se acepta.
-    expect(parseChordInput('Lam', esLetters)).toBeNull()
+  it('solfeo en español, sea cual sea la preferencia de nombres', () => {
+    for (const options of [esSolfege, esLetters, esLatinLetters]) {
+      expect(parseChordInput('Lam', options)).toBe('Am')
+      expect(parseChordInput('Si♭/Re', options)).toBe('Bb/D')
+      expect(parseChordInput('Fa#m7', options)).toBe('F#m7')
+      expect(parseChordInput('sol7', options)).toBe('G7')
+    }
     expect(parseChordInput('Lam', en)).toBeNull()
   })
 
-  it.each(['Hm', 'C/X', 'Cxyz', '', 'C/E/G', 'bbm'])('rechaza "%s"', (text) => {
+  it('en español gana el solfeo: "Do7" es C7; en en-GB, D°7', () => {
+    for (const options of [esSolfege, esLetters]) {
+      expect(parseChordInput('Do7', options)).toBe('C7')
+      expect(parseChordInput('Do', options)).toBe('C')
+    }
+    expect(parseChordInput('Do7', en)).toBe('Ddim7')
+    expect(parseChordInput('Do', en)).toBe('Ddim')
+  })
+
+  it.each([
+    ['bbm', 'Bbm'],
+    ['bb', 'Bb'],
+    ['am', 'Am'],
+    ['a', 'A'],
+    ['bb/d', 'Bb/D']
+  ])('letras en minúscula: "%s" → %s (la minúscula no indica menor)', (text, expected) => {
+    expect(parseChordInput(text, en)).toBe(expected)
+    expect(parseChordInput(text, esSolfege)).toBe(expected)
+    expect(parseChordInput(text, esLetters)).toBe(expected)
+  })
+
+  it.each(['Hm', 'C/X', 'Cxyz', '', 'C/E/G', 'EB', 'CB', 'EBm'])('rechaza "%s"', (text) => {
     expect(parseChordInput(text, esSolfege)).toBeNull()
+    expect(parseChordInput(text, en)).toBeNull()
   })
 })

@@ -64,9 +64,29 @@ export const enGB = {
     takes_other: '{{count}} takes'
   },
   range: '{{low}} – {{high}} ({{span}})',
+  semitones: {
+    n1: 'a semitone',
+    n2: 'two semitones',
+    n3: 'three semitones',
+    n4: 'four semitones'
+  },
   intervals: {
     pattern: '{{quality}} {{number}}',
     augmentedUnison: 'augmented unison',
+    doublyAugmentedUnison: 'doubly augmented unison',
+    plusOctaves: '{{interval}} plus {{octaves}}',
+    octaves: {
+      n1: 'an octave',
+      n2: 'two octaves',
+      n3: 'three octaves',
+      n4: 'four octaves',
+      n5: 'five octaves',
+      n6: 'six octaves',
+      n7: 'seven octaves',
+      n8: 'eight octaves',
+      n9: 'nine octaves',
+      n10: 'ten octaves'
+    },
     qualities: {
       perfect: 'perfect',
       major: 'major',
@@ -90,8 +110,7 @@ export const enGB = {
       n11: '11th',
       n12: '12th',
       n13: '13th',
-      n14: '14th',
-      n15: '15th'
+      n14: '14th'
     }
   },
   chords: {
@@ -128,7 +147,7 @@ export const enGB = {
     solo: 'Solo',
     breakdown: 'Breakdown',
     outro: 'Outro',
-    other: 'Other'
+    other: 'Other section'
   },
   sectionNumbered: '{{section}} {{occurrence}}',
   hands: {
@@ -149,7 +168,7 @@ export const enGB = {
     },
     technique: {
       block_chords: 'block chords',
-      broken_8ths: 'broken-chord quavers',
+      broken_8ths: 'broken chords in quavers',
       alberti: 'Alberti bass',
       ballad_arpeggio: 'ballad arpeggio',
       pop_syncopated: 'syncopated pop',
@@ -167,7 +186,7 @@ export const enGB = {
       chromatic_bass_line: 'chromatic bass line',
       line_cliche: 'line cliché',
       sus_resolution: 'suspension resolution',
-      extensions: 'added extensions',
+      extensions: 'chord extensions',
       acciaccatura: 'acciaccatura',
       mordent: 'mordent',
       trill: 'trill',
