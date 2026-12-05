@@ -1,6 +1,7 @@
 import { join } from 'node:path'
-import { Menu, app, ipcMain, session, type BrowserWindow } from 'electron'
-import { startStorage } from './db/startup'
+import { Menu, app, dialog, ipcMain, session, shell, type BrowserWindow } from 'electron'
+import { runStorageRecovery } from './db/failureDialog'
+import { startStorage, type StorageRuntime } from './db/startup'
 import { createIpcHandlers, registerIpcHandlers } from './ipc'
 import { startI18n } from './i18n/startup'
 import { APP_ENTRY_URL } from './security/appProtocol'
@@ -11,6 +12,7 @@ import {
   registerAppScheme
 } from './security/install'
 import { isAppUrl } from './security/policy'
+import { createSwitchableSettingsStore } from './settings/store'
 import { createMainWindow } from './window'
 
 const APP_USER_MODEL_ID = 'com.sona.app'
@@ -46,28 +48,63 @@ if (!app.requestSingleInstanceLock()) {
 
   installNavigationGuards(appEntryUrl)
 
-  // Base de datos (ADR 0009 D5), antes de `ready` y antes del idioma: abre
-  // userData/sona.db, aplica las migraciones (el build las copia a
-  // out/main/migrations) y copia una vez el antiguo settings.json a la tabla
-  // `settings`. Solo la abre la instancia principal (bloqueo de instancia única).
-  const storage = startStorage({
-    userDataDir: app.getPath('userData'),
-    migrationsFolder: join(__dirname, 'migrations')
-  })
+  // Base de datos (ADR 0009 D5, ADR 0013 D3), antes de `ready` y antes del
+  // idioma: abre userData/sona.db, hace una copia si hay migraciones pendientes,
+  // las aplica (el build las copia a out/main/migrations) y copia una vez el
+  // antiguo settings.json a la tabla `settings`. Solo la abre la instancia
+  // principal (bloqueo de instancia única). Si falla, no se abre la ventana:
+  // se muestra el diálogo de la ADR 0013 D5 al llegar a `ready`.
+  const userDataDir = app.getPath('userData')
+  const openStorage = (restored = false): StorageRuntime =>
+    startStorage({
+      userDataDir,
+      migrationsFolder: join(__dirname, 'migrations'),
+      appVersion: app.getVersion(),
+      restored
+    })
+  let storage = openStorage()
   app.on('will-quit', () => {
     storage.close()
   })
 
+  // Si la BD falla, el idioma sale de ajustes en memoria (settings.json si
+  // existe); si luego se recupera, el mismo almacén pasa a usar SQLite (D7).
+  const settingsStore = createSwitchableSettingsStore(storage.settings)
+
   // Idioma (ADR 0012 D3), antes de `ready`: lee la preferencia de `settings`,
   // calcula el idioma efectivo, fija `--lang` de Chromium e inicializa i18next.
   const i18n = startI18n({
-    store: storage.settings,
+    store: settingsStore,
     getSystemLanguages: () => app.getPreferredSystemLanguages(),
     setChromiumLanguage: (locale) => app.commandLine.appendSwitch('lang', locale)
   })
 
   void app.whenReady().then(() => {
     app.setAppUserModelId(APP_USER_MODEL_ID)
+
+    // Sin BD no hay ventana ni IPC (ADR 0013 D6): diálogo hasta que se
+    // resuelve o se sale.
+    if (storage.status === 'failed') {
+      const outcome = runStorageRecovery({
+        failure: storage.failure,
+        userDataDir,
+        locale: i18n.service.getEffectiveLocale(),
+        t: i18n.i18n.t,
+        showMessageBox: (options) => dialog.showMessageBoxSync(options),
+        openDataFolder: () => {
+          void shell.openPath(userDataDir)
+        },
+        retry: ({ restored }) => openStorage(restored)
+      })
+      if (outcome.status === 'quit') {
+        app.quit()
+        return
+      }
+      storage = outcome.storage
+      // El idioma de esta sesión no cambia (`--lang` ya está fijado); la
+      // preferencia guardada en la BD se aplica en el siguiente arranque.
+      settingsStore.use(storage.settings)
+    }
     // Empaquetada, sin menú (ni recarga ni DevTools por atajo).
     if (!isDev) Menu.setApplicationMenu(null)
 

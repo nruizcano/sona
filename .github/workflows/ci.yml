@@ -46,6 +46,10 @@ jobs:
       - name: Textos sin traducir (i18next-cli lint)
         run: npm run i18n:lint
 
+      # Migraciones y snapshots de drizzle-kit coherentes (ADR 0013 D2).
+      - name: Migraciones (drizzle-kit check)
+        run: npm run db:check
+
       - name: Tests
         run: npm run test
 

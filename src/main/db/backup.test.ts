@@ -1,0 +1,322 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  backupFileName,
+  BACKUPS_DIR_NAME,
+  createBackup,
+  DAMAGED_DIR_NAME,
+  databasePath,
+  ensureFreeSpace,
+  ensureNotCorrupt,
+  FREE_SPACE_MARGIN_BYTES,
+  listBackups,
+  moveDatabaseToDamaged,
+  parseBackupFileName,
+  removePartialBackups,
+  requiredFreeBytes,
+  restoreBackup,
+  rotateBackups
+} from './backup'
+import { openReadonlyDatabase, type DatabaseConnection, type RawSqlite } from './client'
+import { StorageFailureError } from './failure'
+import { MIGRATIONS_TABLE } from './migrator'
+import { openMigratedDatabase } from './testDatabase'
+
+let dir: string
+let connection: DatabaseConnection | undefined
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'sona-backup-'))
+})
+afterEach(() => {
+  connection?.close()
+  connection = undefined
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const NOW = new Date(Date.UTC(2026, 11, 5, 21, 30, 0))
+const backups = (): string => join(dir, BACKUPS_DIR_NAME)
+
+function openSona(userDataDir = dir): DatabaseConnection {
+  connection = openMigratedDatabase(databasePath(userDataDir))
+  connection.sqlite.exec(
+    "INSERT INTO settings (key, value, updated_at) VALUES ('ui.locale', 'en-GB', '2026-12-05')"
+  )
+  return connection
+}
+
+function closeSona(): void {
+  connection?.close()
+  connection = undefined
+}
+
+function readSetting(filePath: string): string | undefined {
+  const copy = openReadonlyDatabase(filePath)
+  try {
+    const row = copy.sqlite.prepare("SELECT value FROM settings WHERE key = 'ui.locale'").get() as
+      { value: string } | undefined
+    return row?.value
+  } finally {
+    copy.close()
+  }
+}
+
+describe('nombre de las copias', () => {
+  it('sigue el formato de la ADR y se puede interpretar', () => {
+    const name = backupFileName(NOW, '0.3.0', '0002_add_audio_takes')
+    expect(name).toBe('sona-20261205-213000-v0.3.0-0002_add_audio_takes.db')
+    expect(parseBackupFileName(name)).toEqual({
+      fileName: name,
+      createdAt: NOW,
+      appVersion: '0.3.0',
+      migrationTag: '0002_add_audio_takes'
+    })
+  })
+
+  it('limpia caracteres raros de la versión y del tag', () => {
+    expect(backupFileName(NOW, '1.0.0 beta/1', '')).toBe(
+      'sona-20261205-213000-v1.0.0_beta_1-unknown.db'
+    )
+  })
+
+  it('no reconoce otros ficheros', () => {
+    for (const name of [
+      'sona.db',
+      'mia.db',
+      'sona-2026-v1-x.db',
+      'sona-20261205-213000-v1-x.db.partial'
+    ]) {
+      expect(parseBackupFileName(name)).toBeNull()
+    }
+  })
+})
+
+describe('createBackup (D1)', () => {
+  it('hace una copia con VACUUM INTO, validada, en backups/', () => {
+    const { sqlite } = openSona()
+    const path = createBackup({
+      sqlite,
+      userDataDir: dir,
+      appVersion: '0.1.0',
+      migrationTag: '0000_init',
+      now: NOW
+    })
+    expect(path).toBe(join(backups(), 'sona-20261205-213000-v0.1.0-0000_init.db'))
+    expect(readdirSync(backups())).toEqual(['sona-20261205-213000-v0.1.0-0000_init.db'])
+    expect(readSetting(path)).toBe('en-GB')
+    const copy = openReadonlyDatabase(path)
+    try {
+      expect(copy.sqlite.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'delete' })
+      expect(copy.sqlite.prepare(`SELECT count(*) AS n FROM "${MIGRATIONS_TABLE}"`).get()).toEqual({
+        n: 1
+      })
+    } finally {
+      copy.close()
+    }
+  })
+
+  it('la ruta con comillas se escapa como literal de SQL', () => {
+    const userDataDir = join(dir, "carpeta 'rara'")
+    mkdirSync(userDataDir)
+    const { sqlite } = openSona(userDataDir)
+    const path = createBackup({
+      sqlite,
+      userDataDir,
+      appVersion: '0.1.0',
+      migrationTag: '0000_init',
+      now: NOW
+    })
+    expect(readSetting(path)).toBe('en-GB')
+  })
+
+  it('si la validación falla, borra el .partial y lanza', () => {
+    const { sqlite } = openSona()
+    const badCheck: RawSqlite = {
+      exec: () => undefined,
+      prepare: (sql) => ({
+        get: () => ({ n: 1 }),
+        all: () => (sql.startsWith('PRAGMA quick_check') ? [{ quick_check: 'mal' }] : []),
+        run: () => ({ changes: 0 })
+      })
+    }
+    expect(() =>
+      createBackup({
+        sqlite,
+        userDataDir: dir,
+        appVersion: '0.1.0',
+        migrationTag: '0000_init',
+        now: NOW,
+        openReadonly: () => ({ sqlite: badCheck, close: () => undefined })
+      })
+    ).toThrow(/quick_check/)
+    expect(readdirSync(backups())).toEqual([])
+  })
+
+  it('si ya existe una copia con ese nombre, no la pisa', () => {
+    const { sqlite } = openSona()
+    const options = {
+      sqlite,
+      userDataDir: dir,
+      appVersion: '0.1.0',
+      migrationTag: '0000_init',
+      now: NOW
+    }
+    const path = createBackup(options)
+    writeFileSync(path, 'copia anterior')
+    expect(() => createBackup(options)).toThrow()
+    expect(readFileSync(path, 'utf8')).toBe('copia anterior')
+    expect(readdirSync(backups())).toHaveLength(1)
+  })
+
+  it('dentro de una transacción VACUUM INTO falla y no deja .partial', () => {
+    const { sqlite } = openSona()
+    sqlite.exec('BEGIN')
+    try {
+      expect(() =>
+        createBackup({
+          sqlite,
+          userDataDir: dir,
+          appVersion: '0.1.0',
+          migrationTag: '0000_init',
+          now: NOW
+        })
+      ).toThrow()
+    } finally {
+      sqlite.exec('ROLLBACK')
+    }
+    expect(readdirSync(backups())).toEqual([])
+  })
+})
+
+describe('listBackups, rotateBackups y removePartialBackups', () => {
+  function touch(name: string, content = 'x'): void {
+    mkdirSync(backups(), { recursive: true })
+    writeFileSync(join(backups(), name), content)
+  }
+
+  it('sin carpeta de copias, no hay copias', () => {
+    expect(listBackups(dir)).toEqual([])
+    expect(rotateBackups(dir)).toEqual([])
+    expect(removePartialBackups(dir)).toBe(0)
+  })
+
+  it('lista de la más reciente a la más antigua y rota dejando 3', () => {
+    const names = [1, 4, 2, 3, 5].map((day) =>
+      backupFileName(new Date(Date.UTC(2026, 0, day)), '0.1.0', '0000_init')
+    )
+    for (const name of names) touch(name)
+    touch('mia.db')
+    touch('sona-20260101-000000-v0.1.0-0000_init.db.partial')
+
+    expect(listBackups(dir).map((b) => b.createdAt.getUTCDate())).toEqual([5, 4, 3, 2, 1])
+    expect(rotateBackups(dir).sort()).toEqual([names[0], names[2]].sort())
+    expect(listBackups(dir).map((b) => b.createdAt.getUTCDate())).toEqual([5, 4, 3])
+    expect(existsSync(join(backups(), 'mia.db'))).toBe(true)
+
+    expect(removePartialBackups(dir)).toBe(1)
+    expect(readdirSync(backups()).some((name) => name.endsWith('.partial'))).toBe(false)
+  })
+})
+
+describe('comprobaciones previas', () => {
+  it('ensureFreeSpace exige 2 × (BD + WAL) + 50 MB', () => {
+    writeFileSync(databasePath(dir), Buffer.alloc(1024 * 1024))
+    writeFileSync(`${databasePath(dir)}-wal`, Buffer.alloc(512 * 1024))
+    const required = requiredFreeBytes(dir)
+    expect(required).toBe(3 * 1024 * 1024 + FREE_SPACE_MARGIN_BYTES)
+
+    expect(ensureFreeSpace(dir, () => required)).toEqual({ measured: true })
+    let error: unknown
+    try {
+      ensureFreeSpace(dir, () => required - 1)
+    } catch (caught) {
+      error = caught
+    }
+    expect(error).toBeInstanceOf(StorageFailureError)
+    expect((error as StorageFailureError).failure).toEqual({
+      kind: 'disk-full',
+      code: 'DISK_SPACE',
+      requiredMb: 53
+    })
+  })
+
+  it('ensureFreeSpace con el disco real funciona', () => {
+    expect(ensureFreeSpace(dir)).toEqual({ measured: true })
+  })
+
+  it('ensureNotCorrupt acepta una BD sana y rechaza un quick_check distinto de ok', () => {
+    const { sqlite } = openSona()
+    expect(() => ensureNotCorrupt(sqlite)).not.toThrow()
+    const damaged: RawSqlite = {
+      exec: () => undefined,
+      prepare: () => ({
+        get: () => undefined,
+        all: () => [{ quick_check: '*** in database main ***' }, { quick_check: 'Page 3 …' }],
+        run: () => ({ changes: 0 })
+      })
+    }
+    expect(() => ensureNotCorrupt(damaged)).toThrow(
+      expect.objectContaining({ failure: { kind: 'corrupt', code: 'QUICK_CHECK' } })
+    )
+  })
+})
+
+describe('apartar y restaurar (D1, "Restaurar una copia")', () => {
+  it('moveDatabaseToDamaged mueve los tres ficheros juntos y no pisa los anteriores', () => {
+    for (const suffix of ['', '-wal', '-shm'])
+      writeFileSync(`${databasePath(dir)}${suffix}`, `db${suffix}`)
+    const moved = moveDatabaseToDamaged(dir, NOW)
+    const damaged = join(backups(), DAMAGED_DIR_NAME)
+    expect(moved).toEqual(
+      ['', '-wal', '-shm'].map((suffix) => join(damaged, `sona-20261205-213000.db${suffix}`))
+    )
+    expect(existsSync(databasePath(dir))).toBe(false)
+    expect(readFileSync(join(damaged, 'sona-20261205-213000.db-wal'), 'utf8')).toBe('db-wal')
+
+    writeFileSync(databasePath(dir), 'otra')
+    expect(moveDatabaseToDamaged(dir, NOW)).toEqual([join(damaged, 'sona-20261205-213000-2.db')])
+  })
+
+  it('restoreBackup aparta la BD dañada y pone la copia en su sitio', () => {
+    const { sqlite } = openSona()
+    const backup = createBackup({
+      sqlite,
+      userDataDir: dir,
+      appVersion: '0.1.0',
+      migrationTag: '0000_init',
+      now: NOW
+    })
+    closeSona()
+    writeFileSync(databasePath(dir), 'dañada')
+    writeFileSync(`${databasePath(dir)}-wal`, 'wal de la dañada')
+
+    restoreBackup(dir, backup, new Date(Date.UTC(2026, 11, 6)))
+    expect(readSetting(databasePath(dir))).toBe('en-GB')
+    expect(existsSync(`${databasePath(dir)}-wal`)).toBe(false)
+    expect(existsSync(`${databasePath(dir)}.restoring`)).toBe(false)
+    expect(existsSync(backup)).toBe(true)
+    expect(readdirSync(join(backups(), DAMAGED_DIR_NAME)).sort()).toEqual([
+      'sona-20261206-000000.db',
+      'sona-20261206-000000.db-wal'
+    ])
+  })
+
+  it('si la copia no se puede copiar, devuelve la BD apartada a su sitio', () => {
+    writeFileSync(databasePath(dir), 'dañada')
+    writeFileSync(`${databasePath(dir)}-wal`, 'wal')
+    expect(() => restoreBackup(dir, join(dir, 'no-existe.db'), NOW)).toThrow()
+    expect(readFileSync(databasePath(dir), 'utf8')).toBe('dañada')
+    expect(readFileSync(`${databasePath(dir)}-wal`, 'utf8')).toBe('wal')
+    expect(readdirSync(join(backups(), DAMAGED_DIR_NAME))).toEqual([])
+  })
+})

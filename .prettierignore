@@ -10,3 +10,6 @@ docs
 *.md
 # Migraciones generadas por drizzle-kit (no se reformatean)
 src/main/db/migrations
+
+# Fixtures generados por drizzle-kit (no se reformatean)
+src/main/db/__fixtures__

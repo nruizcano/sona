@@ -5,9 +5,9 @@ import { eq, getTableName, is, sql } from 'drizzle-orm'
 import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { afterEach, describe, expect, it } from 'vitest'
 import { SUPPORTED_LOCALES } from '@shared/i18n/locales'
-import { openDatabase, type DatabaseConnection } from './client'
+import type { DatabaseConnection } from './client'
 import * as schema from './schema'
-import { openTestDatabase, SOURCE_MIGRATIONS_FOLDER } from './testDatabase'
+import { openMigratedDatabase, openTestDatabase } from './testDatabase'
 
 /** Todas las tablas exportadas por el esquema. */
 const tables: SQLiteTable[] = Object.values(schema as Record<string, unknown>).flatMap((value) =>
@@ -67,12 +67,12 @@ describe('migraciones', () => {
     const dir = mkdtempSync(join(tmpdir(), 'sona-db-'))
     try {
       const filePath = join(dir, 'sona.db')
-      const first = openDatabase({ filePath, migrationsFolder: SOURCE_MIGRATIONS_FOLDER })
+      const first = openMigratedDatabase(filePath)
       first.db.insert(schema.settings).values({ key: 'k', value: 'v' }).run()
       first.close()
       first.close() // se puede cerrar dos veces
 
-      connection = openDatabase({ filePath, migrationsFolder: SOURCE_MIGRATIONS_FOLDER })
+      connection = openMigratedDatabase(filePath)
       const { db } = connection
       expect(db.all(sql`select hash from __drizzle_migrations`)).toHaveLength(1)
       expect(db.get<{ journal_mode: string }>(sql`pragma journal_mode`)?.journal_mode).toBe('wal')
@@ -86,9 +86,7 @@ describe('migraciones', () => {
   })
 
   it('si la carpeta de migraciones no existe, lanza', () => {
-    expect(() =>
-      openDatabase({ filePath: ':memory:', migrationsFolder: join(tmpdir(), 'no-existe-sona') })
-    ).toThrow()
+    expect(() => openMigratedDatabase(':memory:', join(tmpdir(), 'no-existe-sona'))).toThrow()
   })
 })
 
