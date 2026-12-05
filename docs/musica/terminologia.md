@@ -19,7 +19,7 @@
    - **pentagrama**: símbolos gráficos, sin texto (la armadura, la figura, el ♯ delante de la nota). Es igual en los dos idiomas;
    - **etiqueta corta** en la interfaz: `fa♯4`, `F♯4`, `Mi♭ mayor`, `E♭ major`;
    - **texto corrido** (explicaciones, avisos): "la melodía baja a la3", "the melody drops to A3";
-   - **forma larga accesible** (lector de pantalla, *tooltips*): "fa sostenido 4", "F sharp 4".
+   - **forma larga accesible** (lector de pantalla, *tooltips*): "fa sostenido 4", "F sharp 4". En español, la forma larga va **siempre en solfeo**, aunque la preferencia de nombres sea letras (sección 10, duda 2).
 5. **El español tiene palabras ambiguas que el inglés separa.** En los catálogos deben ser **claves distintas** aunque en español coincida el texto:
 
 | Palabra en español | Significado 1 | Significado 2 | en-GB |
@@ -68,7 +68,13 @@ Reglas de presentación:
 - **El becuadro solo se escribe cuando es información**: en el inspector de una nota cuya alteración se muestra en el pentagrama, o en "alteración: becuadro". En la ficha o en el ámbito, una nota natural se escribe sin ♮ ("fa4", no "fa♮4").
 - **Forma larga en en-GB sin guion:** "F sharp minor", "B flat major". La forma con guion ("F-sharp minor") es la habitual en textos americanos. Es una recomendación de estilo (ver fuentes).
 - **Glifos fuera del plano básico:** 𝄪 y 𝄫 están en el bloque de símbolos musicales (U+1D100…) y muchas fuentes del sistema no los tienen. **[arquitecto/front]** Comprobar la fuente de la interfaz; si no los dibuja, usar una fuente musical para estos símbolos o la alternativa en texto `♯♯` (doble sostenido) y `♭♭` (doble bemol). La `x` del ASCII no se usa en pantalla porque "fax4" no se lee como una nota. ♯ ♭ ♮ están en el plano básico y suelen funcionar.
-- **Entrada de texto** (por ejemplo, un acorde o una tónica tecleados): se aceptan ♯ ♭ y `#` `b` en los dos idiomas. Si la preferencia de nombres es solfeo (sección 9), también `do#`, `sib`, `Fa#`, sin distinguir mayúsculas. Caso límite: en la entrada en letras, `b` solo es bemol si va **después** de una letra (`Bb` = si♭, `B` = si, `bb` aislado no es válido).
+- **Forma larga en español con `noteNaming = letters`:** la forma larga se escribe en solfeo ("fa sostenido 4", "si bemol séptima mayor"), no "F sostenido 4". La preferencia de letras solo afecta a las formas cortas (etiqueta y texto corrido). Motivo: en España las letras se escriben, pero se leen en voz alta con solfeo ("Am" se lee "la menor"), y un lector de pantalla en español leería "F sostenido" como "efe sostenido". Confirmado por la autora el 2026-12-05 (sección 10, pregunta A).
+- **Entrada de texto** (por ejemplo, un acorde o una tónica tecleados): se aceptan ♯ ♭ 𝄪 𝄫 y `#` `b` `x` en los dos idiomas. Reglas (revisadas en la sección 10, duda 1):
+  1. **En letras, el primer carácter es siempre la nota**, en mayúscula o minúscula (`C#5` = `c#5` = do♯5). Lo que le sigue es la alteración, que en letras va en minúscula (`b`, `bb`, `#`, `##`, `x`). Por eso `bb` = si♭, `bbb` = si𝄫, `bbm` = B♭m, y `b` = si. Una alteración sola, sin nota, nunca es válida.
+  2. **Alteración en mayúscula en letras** (`EB`, `CB`, `BB`): no es válida. Puede ser una errata y no hay forma segura de interpretarla.
+  3. **Una nota en minúscula no cambia el tipo de acorde.** `am` = `Am` (la menor); `a` = `A` (la mayor). No se usa la convención alemana ni la de los números romanos, donde la minúscula indica menor.
+  4. **En español se acepta siempre el solfeo en la entrada**, sin distinguir mayúsculas (`do#`, `sib`, `Fa#`, `SIB`), sea cual sea la preferencia de nombres. Si una entrada se puede leer en solfeo y en letras, **gana el solfeo**. El caso real es `Do`, `Do7`: en solfeo son do mayor y do séptima (C, C7), y en letras serían re disminuido y re séptima disminuida (D°, D°7), porque Tonal acepta `o` como abreviatura de `dim`. En inglés (en-GB) no se acepta solfeo: `Do7` = D°7.
+  5. Al confirmar la entrada, la interfaz **muestra el valor normalizado** con el formato de pantalla (`bb` → "B♭" o "si♭"), para que se vea cómo se ha interpretado.
 
 ## 2. Octavas
 
@@ -268,6 +274,7 @@ Los datos en ASCII (`#`, `b`); en pantalla con ♯ ♭. Un único estilo para to
 | sin acorde | `N.C.` | N.C. | sin acorde | no chord |
 
 - **[front]** Elección de estilo visible: `maj7` (no Δ ni M7), `m` (no `min` ni −), `°` y `+` para disminuido y aumentado, `m7♭5` en lugar de ø (más legible para quien viene del pop). Si la autora prefiere ø o Δ, es un cambio de presentación sin tocar datos.
+- **Forma larga de un acorde con bajo:** si el acorde es una tríada mayor, se omite "mayor" / "major": `C/E` → "do con bajo en mi" / "C over E". Con cualquier otra calidad se dice: `Am/C` → "la menor con bajo en do" / "A minor over C"; `G7/B` → "sol séptima con bajo en si" / "G seventh over B". Sin bajo, la tríada mayor sí lleva "mayor": `C` → "do mayor" / "C major".
 - **Forma larga en es:** "sol séptima" es la forma habitual hablada (también "sol siete"); en textos formales, "séptima de dominante sobre sol". Sona usa "sol séptima".
 
 ### 5.3 Grados (números romanos)
@@ -332,10 +339,27 @@ Otros términos armónicos:
 | 10 | séptima menor | minor 7th |
 | 11 | séptima mayor | major 7th |
 | 12 | octava (justa) | octave (perfect octave) |
-| >12 | compuesto: novena, décima, … duodécima | compound: 9th, 10th, … 12th |
+| 13–23 | compuesto, de novena a decimocuarta: novena, décima, undécima, duodécima, decimotercera, decimocuarta | compound, 9th to 14th |
+| 24 | dos octavas (no "decimoquinta justa") | two octaves (not "perfect 15th") |
+| >24 | intervalo simple + "más N octavas" (ver abajo) | simple interval + "plus N octaves" |
 
 - El nombre depende de la ortografía, no solo de los semitonos (do–sol♯ es quinta aumentada; do–la♭, sexta menor). Tonal lo calcula a partir del deletreo.
+- **Calidades:** justa, mayor, menor, aumentada, disminuida, doble aumentada, doble disminuida / perfect, major, minor, augmented, diminished, doubly augmented, doubly diminished. En los tratados de teoría de conservatorio en España también aparecen "superaumentada" y "superdisminuida"; Sona usa "doble aumentada / doble disminuida", más transparente.
+- **Concordancia con "unísono" (masculino):** las calidades se escriben en masculino: "unísono aumentado", "unísono doble aumentado" (do–do𝄪). El resto de los números son femeninos ("segunda", "octava", "novena"): "octava aumentada", "novena menor".
+- **Intervalos de más de dos octavas** (sección 10, duda 3). Se nombran por su número hasta la decimocuarta. A partir de ahí:
+  - número 15 justo → "dos octavas" / "two octaves"; número 22 justo → "tres octavas" / "three octaves" (en general, 7·k + 1 justo → "k octavas");
+  - el resto se descompone en un intervalo simple de 2.ª a 8.ª más las octavas que sobran, con la fórmula `simple = ((n − 2) mod 7) + 2`, `octavas = (n − simple) / 7`; la calidad es la del intervalo completo:
+    - do4–re6 (número 16, 26 semitonos) → "segunda mayor más dos octavas" / "major 2nd plus two octaves";
+    - do4–do♯6 (número 15, aumentado) → "octava aumentada más una octava" / "augmented octave plus an octave";
+    - do2–mi5 (número 24, 40 semitonos): simple = 3, octavas = 3 → "tercera mayor más tres octavas" / "major 3rd plus three octaves".
+  - Con una sola octava sobrante: "más una octava" / "plus an octave"; con más, el número de octavas en palabra: "más dos octavas" / "plus two octaves", "más tres octavas" / "plus three octaves". Hace falta hasta "diez" / "ten" (el rango MIDI completo); en el piano no se pasa de siete.
+  - Motivo: un pianista no piensa "16.ª mayor" sino "dos octavas y una segunda". En la app aparece sobre todo en la distancia entre las dos manos.
 - Ordinales: es con abreviatura femenina, porque concuerdan con "segunda", "quinta"…: **5.ª, 12.ª** ("una 12.ª"). en-GB: **5th, 12th** ("a 12th"). Es el formato del ámbito en [ficha.md](ficha.md), 6.1: "la3 – mi5 (una 12.ª)" / "A3 – E5 (a 12th)".
+- **Ámbito** (sección 10, duda 3): la extensión va en cifras, salvo las octavas exactas, que van con palabra:
+  - número 8 → "una octava" / "an octave" (no "una 8.ª" / "an 8th"); 15 → "dos octavas" / "two octaves"; 22 → "tres octavas" / "three octaves";
+  - el resto en cifras, también por encima de dos octavas: "(una 16.ª)" / "(a 16th)", "(una 18.ª)" / "(an 18th)";
+  - **una sola nota** (la más grave y la más aguda son la misma, con la misma ortografía): solo la nota, sin guion ni extensión: "do4" / "C4";
+  - dos notas con la misma letra y octava pero distinta alteración (do4–do♯4): "do4 – do♯4 (un semitono)" / "C4 – C♯4 (a semitone)".
 - La extensión de la mano se expresa igual: "décima" / "a 10th" ([manos-y-voces.md](manos-y-voces.md)).
 
 ## 6. Términos de piano, arreglo y de la propia app
@@ -399,7 +423,7 @@ Patrones y técnicas de [sugerencias-ia.md](sugerencias-ia.md), sección 4 (voca
 | Id | es | en-GB |
 |---|---|---|
 | `block_chords` | acordes en bloque | block chords |
-| `broken_8ths` | arpegio en corcheas | broken-chord quavers |
+| `broken_8ths` | arpegio en corcheas | broken chords in quavers |
 | `alberti` | bajo Alberti | Alberti bass |
 | `ballad_arpeggio` | arpegio de balada | ballad arpeggio |
 | `pop_syncopated` | pop sincopado | syncopated pop |
@@ -417,7 +441,7 @@ Patrones y técnicas de [sugerencias-ia.md](sugerencias-ia.md), sección 4 (voca
 | `chromatic_bass_line` | bajo cromático | chromatic bass line |
 | `line_cliche` | línea cromática interior (cliché) | line cliché |
 | `sus_resolution` | resolución de suspensión | suspension resolution |
-| `extensions` | tensiones añadidas | added extensions |
+| `extensions` | tensiones añadidas | chord extensions |
 | `acciaccatura` | acciaccatura | acciaccatura |
 | `mordent` | mordente | mordent |
 | `trill` | trino | trill |
@@ -445,9 +469,14 @@ Tipos de sección de la ficha ([ficha.md](ficha.md), 3.1):
 | `solo` | Solo | Solo |
 | `breakdown` | Breakdown | Breakdown |
 | `outro` | Outro (o Final; decisión 3) | Outro |
-| `other` | Otra | Other |
+| `other` | Otra sección | Other section |
 
-- La etiqueta visible se **genera** con el tipo y el número de aparición ("Estribillo 2" / "Chorus 2"). Solo se guarda texto libre en `label` si la autora lo edita; en ese caso no se traduce al cambiar de idioma. **[arquitecto]** Esto afecta a lo que devuelve el LLM: conviene pedirle solo `type` y `occurrence`, no `label`.
+- "Otra" / "Other" a secas no se entiende como etiqueta en la partitura ("Otra 2"); por eso la etiqueta es "Otra sección" / "Other section". En un selector de tipos puede quedarse "Otra" / "Other".
+- La etiqueta visible se **genera** con el tipo y el número de aparición ("Estribillo 2" / "Chorus 2").
+- **Cuándo se numera** (sección 10, duda 4; confirmado por la autora el 2026-12-05, pregunta B). Ejemplo, forma intro–estrofa–estribillo–estrofa–estribillo–puente–estribillo–outro: "Intro, Estrofa 1, Estribillo 1, Estrofa 2, Estribillo 2, Puente, Estribillo 3, Outro". Si el puente aparece una sola vez, "Puente", no "Puente 1". El número es el orden de aparición de ese tipo (`occurrence`), no la posición en la canción.
+  - Se cuenta sobre la lista completa de secciones de la canción, así que no lo puede decidir el formateador de una sección suelta: hace falta una función que reciba la lista entera (ver el informe a `front`).
+  - Si la autora edita la etiqueta (`label` libre, "Estribillo final"), se muestra tal cual, pero sigue contando como aparición de su tipo: las demás no se renumeran al editar una etiqueta ("Estribillo 1", "Estribillo 2", "Estribillo final").
+  - Al añadir o borrar una sección, la numeración se recalcula sola (por eso no se guarda). Solo se guarda texto libre en `label` si la autora lo edita; en ese caso no se traduce al cambiar de idioma. **[arquitecto]** Esto afecta a lo que devuelve el LLM: conviene pedirle solo `type` y `occurrence`, no `label`.
 
 ## 7. Tabla de equivalencias
 
@@ -603,6 +632,8 @@ Qué tiene que saber hacer el módulo de formateo de la ADR 0012. Los nombres so
 | acorde | `F#m7` (`latin`) | Fa♯m7 | — (siempre americano) |
 | acorde con bajo | `C/E` (`latin`) | Do/Mi | — |
 | acorde, forma larga | `Bbmaj7` | si bemol séptima mayor | B flat major seventh |
+| acorde con bajo, forma larga | `C/E` | do con bajo en mi | C over E |
+| acorde con bajo, forma larga | `Am/C` | la menor con bajo en do | A minor over C |
 | figura | `{quarter, dots 1}` | negra con puntillo | dotted crotchet |
 | silencio | `{eighth}` | silencio de corchea | quaver rest |
 | tresillo | `{eighth, tuplet 3:2}` | corchea de tresillo | triplet quaver |
@@ -612,12 +643,17 @@ Qué tiene que saber hacer el módulo de formateo de la ADR 0012. Los nombres so
 | rango de compases | 9–12 | compases 9–12 | bars 9–12 |
 | indicación de compás | `3/4` | 3/4 | 3/4 |
 | ámbito | `{57, 76}` | la3 – mi5 (una 12.ª) | A3 – E5 (a 12th) |
+| ámbito de una octava | `{60, 72}` | do4 – do5 (una octava) | C4 – C5 (an octave) |
+| ámbito de una sola nota | `{60, 60}` | do4 | C4 |
 | intervalo | do4–sol4 | quinta justa | perfect 5th |
+| intervalo de dos octavas | do4–do6 | dos octavas | two octaves |
+| intervalo de más de dos octavas | do4–re6 | segunda mayor más dos octavas | major 2nd plus two octaves |
 | grado | V/vi | V/vi | V/vi |
-| sección | `{chorus, 2}` | Estribillo 2 | Chorus 2 |
+| sección (el tipo se repite) | `{chorus, 2}` | Estribillo 2 | Chorus 2 |
+| sección (aparece una sola vez) | `{bridge, 1}` | Puente | Bridge |
 | mano | `left`, corto | MI | LH |
 
-Con `noteNaming = letters` en español, las notas salen en letras (`F♯4`, "Mi♭ mayor" pasa a "E♭ mayor") y el resto del texto sigue en español.
+Con `noteNaming = letters` en español, las notas salen en letras en la etiqueta y el texto corrido (`F♯4`, "Mi♭ mayor" pasa a "E♭ mayor") y el resto del texto sigue en español. **La forma larga sigue en solfeo** ("fa sostenido 4", "si bemol séptima mayor"; sección 10, duda 2).
 
 Plurales que hacen falta **[arquitecto: mensajes con plural]**: "1 compás / 2 compases", "1 bar / 2 bars"; "1 nota / 3 notas", "1 note / 3 notes"; "1 toma / 2 tomas", "1 take / 2 takes".
 
@@ -641,6 +677,21 @@ Plurales que hacen falta **[arquitecto: mensajes con plural]**: "1 compás / 2 c
 | Silencio de compás en 3/4 | silencio de compás | whole-bar rest |
 | Glifo 𝄪 no disponible en la fuente | fa♯♯4 | F♯♯4 |
 | Modo `mixolydian` | mixolidio (minúscula) | Mixolydian (mayúscula) |
+| Entrada `c#5` (letras en minúscula) | do♯5 (`C#5` en datos) | C♯5 |
+| Entrada `bb` | si♭ (`Bb` en datos) | B♭ |
+| Entrada `bbb` | si𝄫 (`Bbb` en datos) | B𝄫 |
+| Entrada de acorde `bbm` | B♭m (`Bbm` en datos) | B♭m |
+| Entrada `EB` (alteración en mayúscula) | no válida | no válida |
+| Entrada de acorde `Do7` | C7 (gana el solfeo, también con `noteNaming = letters`) | D°7 (`Ddim7`; en-GB no acepta solfeo) |
+| Entrada de acorde `a` | A (la mayor; la minúscula no indica menor) | A |
+| Forma larga de `{F, +1, 4}` con `noteNaming = letters` | fa sostenido 4 | F sharp 4 |
+| Forma larga de `Bbmaj7` con `noteNaming = letters` | si bemol séptima mayor | B flat major seventh |
+| Intervalo do4–do𝄪4 | unísono doble aumentado (masculino) | doubly augmented unison |
+| Intervalo do4–do♯6 | octava aumentada más una octava | augmented octave plus an octave |
+| Intervalo do2–mi5 | tercera mayor más tres octavas | major 3rd plus three octaves |
+| Ámbito do4–do♯4 | do4 – do♯4 (un semitono) | C4 – C♯4 (a semitone) |
+| Ámbito do4–re6 | do4 – re6 (una 16.ª) | C4 – D6 (a 16th) |
+| Sección `other` sin etiqueta propia | Otra sección | Other section |
 
 ### Textos del LLM
 
@@ -666,6 +717,76 @@ La autora aceptó todas las recomendaciones: la columna "Decisión" es la que ri
 | 5 | Ortografía británica de los verbos en -ize/-ise | -ise (quantise, harmonise) / -ize (estilo Oxford, también británico) | **-ise**: es la forma británica más extendida y la que distingue claramente del inglés americano. Lo que importa es la coherencia en todo el catálogo. **[arquitecto]** Que lo recoja la guía de estilo de los catálogos. |
 | 6 | Grados con números romanos | (a) Minúscula para menor: ii7, vi (lo actual). (b) Mayúscula y calidad, estilo pop/jazz: IIm7, VIm. | **(a)**, igual en los dos idiomas, como ya está en la ficha. Si en tu formación usaste (b), es un cambio solo de presentación. |
 | 7 | Unidad de tempo en las etiquetas | "BPM" / "ppm" (pulsaciones por minuto) / solo `♩ = 90` | **`♩ = 90` en la partitura y "BPM" en las etiquetas, en los dos idiomas.** "BPM" es lo habitual en metrónomos y programas de música también en España. |
+
+## 10. Dudas de la implementación (2026-12-05)
+
+Dudas que planteó `front` al implementar el formateador (`src/shared/music/format/`). Cada una tiene la respuesta y la recomendación. Las reglas resultantes ya están en las secciones 1, 5, 6 y 8; los cambios de código se piden a `front` aparte.
+
+### Duda 1. Entrada en letras: minúsculas y `bb`
+
+**Hoy:** se aceptan minúsculas (`c#5`) y solo se rechaza una `b` minúscula seguida de `b` (`bb`, `bbm`), "porque se confunde con si bemol".
+
+**Respuesta:** aceptar minúsculas, sí. Rechazar `bb`, no. La regla original ("`bb` aislado no es válido") estaba pensada para una entrada con la nota en mayúscula: ahí `bb` solo podía ser una alteración sin nota. Al aceptar minúsculas, el primer carácter es siempre la nota y la única lectura posible de `bb` es si♭, que es justo lo que quiere decir quien lo teclea. No hay ambigüedad que proteger.
+
+**Recomendación** (ya en §1.2): primer carácter = nota en cualquier caja; alteraciones en minúscula; `bb` = si♭, `bbb` = si𝄫, `bbm` = B♭m; alteración en mayúscula (`EB`) no válida; una nota en minúscula no indica acorde menor (`a` = A).
+
+**Caso límite nuevo, más importante que `bb`:** Tonal acepta `o` como abreviatura de disminuido (`o`, `o7`). Por eso, sin solfeo, `Do7` se lee re séptima disminuida (D°7) y `Do`, re disminuido (D°). Con la regla actual (solfeo solo si `noteNaming = solfege` o `chordNaming = latin`), una usuaria en español que ve las notas en letras y escribe `Do7` pensando en C7 obtiene D°7 sin aviso. **Recomendación:** en español aceptar siempre el solfeo en la entrada y darle prioridad sobre las letras; mostrar el valor normalizado al confirmar. Amplía lo que dice §1.2 (antes: "si la preferencia de nombres es solfeo"). No cambia nada para quien usa solfeo, y quien escribe `Do7` en España quiere decir C7. En en-GB, `Do7` sigue siendo D°7.
+
+### Duda 2. Forma larga con letras en español
+
+**Hoy:** con `noteNaming = letters` sale "F sostenido 4" y "B bemol séptima mayor".
+
+**Respuesta:** no es lo que haría. La forma larga es la que se **lee en voz alta** (lector de pantalla, *tooltip*). En España, quien escribe cifrado en letras lo lee en solfeo: "Am" se dice "la menor", "B♭maj7" se dice "si bemol séptima mayor". Además, un sintetizador de voz en español leería "F sostenido" como "efe sostenido" y "B bemol" como "be bemol", y mezcla dos sistemas en una misma expresión.
+
+**Recomendación:** en español, la forma larga siempre en solfeo; la preferencia de letras solo cambia las formas cortas (etiqueta y texto corrido). Afecta a nota, tonalidad y acorde en `long`. En en-GB no cambia nada. **Confirmado por la autora (2026-12-05, pregunta A).**
+
+### Duda 3. Intervalos de más de dos octavas y ámbito de una nota
+
+**Hoy:** do4–re6 sale "16.ª mayor" / "major 16th"; el ámbito de una sola nota sale "(unísono)".
+
+**Respuesta:**
+- "16.ª mayor" es correcto en teoría, pero no es como se habla: un pianista dice "dos octavas y una segunda". Además mezcla palabra y cifra en la misma lista ("decimoquinta justa" junto a "16.ª mayor"). Pasa sobre todo con la distancia entre las dos manos.
+- Lo mismo con la decimoquinta justa: se dice "dos octavas".
+- En el ámbito, la cifra sí funciona (es compacto y es el formato de la ficha), salvo en las octavas exactas: "an 8th" no se dice en inglés; se dice "an octave".
+- El ámbito de una nota no es un unísono: no hay intervalo. "do4 – do4 (unísono)" es ruido.
+
+**Recomendación** (ya en §5.5 y §8):
+- intervalos hasta la decimocuarta por nombre; 7·k + 1 justo → "k octavas" / "k octaves"; el resto por encima de la decimocuarta → simple + "más N octavas" / "plus N octaves";
+- ámbito en cifras, salvo octavas exactas con palabra ("una octava", "dos octavas"); una sola nota → solo la nota; misma letra y octava con distinta alteración → "(un semitono)";
+- concordancia en masculino con "unísono" (ver abajo, "Otros hallazgos").
+
+### Duda 4. ¿Se numeran siempre las secciones?
+
+**Hoy:** decide quien llama al formateador (`occurrence` opcional).
+
+**Respuesta:** la práctica habitual en hojas de ruta y *lead sheets* de pop es numerar solo lo que se repite: "Intro, Estrofa 1, Estribillo 1, Estrofa 2, Estribillo 2, Puente, Estribillo 3, Outro". "Puente 1" sin un puente 2 hace pensar que falta algo. Como depende de la canción entera, no puede decidirlo el formateador de una sección suelta: hace falta una función sobre la lista completa.
+
+**Recomendación** (ya en §6): numerar un tipo solo si aparece más de una vez, y entonces todas sus apariciones, también la primera. **Confirmado por la autora (2026-12-05, pregunta B).**
+
+### Otros hallazgos al revisar `terms/es.ts` y `terms/en-GB.ts`
+
+| Dónde | Hoy | Propuesta | Motivo |
+|---|---|---|---|
+| en-GB `technique.broken_8ths` | broken-chord quavers | **broken chords in quavers** | "broken-chord quavers" se lee como un tipo de corchea; el patrón es un acorde desplegado (1–5–8–10) en corcheas. Paralelo a "in thirds or sixths". |
+| en-GB `technique.extensions` | added extensions | **chord extensions** | "added" es redundante (una tensión ya es una nota añadida) y "chord extensions" es el término habitual. |
+| en-GB `technique.ii_v` | ii–V approach | se queda | "approach" es el término de jazz para preparar un acorde con otros; con en dash, como en §5.3. |
+| en-GB `durations.128th` | semihemidemisemiquaver | se queda | Es la forma británica (Wikipedia, "Note value"); también existe *quasihemidemisemiquaver*, más rara. Solo llega en importaciones. |
+| es/en-GB `chords.withBass` | "do mayor con bajo en mi" / "C major over E" | **"do con bajo en mi" / "C over E"** para la tríada mayor | Es lo que dice §5.2 y como se habla. Con otra calidad se mantiene ("la menor con bajo en do"). |
+| es intervalos con "unísono" | do–do𝄪 sale "unísono doble aumentada" (el patrón concuerda en femenino) | **"unísono doble aumentado"** | "unísono" es masculino. "unísono aumentado" ya está bien porque tiene clave propia. |
+| es `intervals.numbers.n15` | decimoquinta | ya no se usa | Con la regla nueva, la decimoquinta justa es "dos octavas" y las demás se descomponen. |
+| es/en-GB `sections.other` | Otra / Other | **Otra sección / Other section** como etiqueta | "Otra 2" no se entiende en la partitura. En un selector puede quedarse "Otra". |
+| es `durations.128th` | garrapatea | se queda, sin verificar en el DLE | Ver "Limitaciones de la consulta". |
+
+El resto de `terms/es.ts` y `terms/en-GB.ts` coincide con las secciones 1–6.
+
+### Respuestas de la autora (2026-12-05)
+
+La autora aceptó las dos recomendaciones.
+
+| # | Pregunta | Opciones | Decisión (recomendación aceptada) |
+|---|---|---|---|
+| A | Con las notas en letras en español, ¿cómo se lee la forma larga (lector de pantalla, *tooltips*)? | (a) En solfeo: "fa sostenido 4", "si bemol séptima mayor". (b) En letras: "F sostenido 4", "B bemol séptima mayor". | **(a)**: es como se lee en voz alta el cifrado en España, y el sintetizador de voz no dice "efe sostenido". Si cuando lees cifrado en voz alta dices las letras, (b). |
+| B | ¿Cuándo se numeran las secciones? | (a) Solo si el tipo se repite, y entonces todas ("Estribillo 1, 2, 3"; "Puente"). (b) Siempre ("Intro 1", "Puente 1"). (c) Solo a partir de la segunda ("Estribillo", "Estribillo 2"). | **(a)**: es lo habitual en hojas de ruta y evita "Puente 1" sin puente 2. (c) es la costumbre de algunos programas, pero deja la primera aparición sin número y confunde al hablar de "el estribillo". |
 
 ## Fuentes
 

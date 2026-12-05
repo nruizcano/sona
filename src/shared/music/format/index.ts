@@ -4,7 +4,12 @@
  * cifrado sobre la partitura) y `main` (textos de exportación, ADR 0012 D10).
  * Implementa `front`; `back` lo consume.
  */
-export { createMusicFormatter, capitalizeFirst, type MusicFormatter } from './formatter'
+export {
+  createMusicFormatter,
+  capitalizeFirst,
+  type MusicFormatter,
+  type SectionInput
+} from './formatter'
 export { parseChordInput, parsePitchInput } from './parse'
 export { InvalidChordSymbolError, NO_CHORD, isValidChordSymbol } from './chord'
 export { ACCIDENTAL_GLYPHS, midiOf } from './pitch'

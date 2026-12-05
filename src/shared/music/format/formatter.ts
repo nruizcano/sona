@@ -47,21 +47,44 @@ export interface MusicFormatter {
   bar(n: number): string
   /** "compases 9–12" / "bars 9–12" (si `from === to`, como `bar`). */
   barRange(from: number, to: number): string
-  /** Ámbito: "la3 – mi5 (una 12.ª)" / "A3 – E5 (a 12th)". */
+  /**
+   * Ámbito: "la3 – mi5 (una 12.ª)" / "A3 – E5 (a 12th)". Octavas exactas con
+   * palabra ("do4 – do5 (una octava)"); una sola nota, solo la nota ("do4");
+   * misma letra y octava, en semitonos ("do4 – do♯4 (un semitono)").
+   */
   range(low: PitchSpelling, high: PitchSpelling): string
-  /** Intervalo por su ortografía: "quinta justa" / "perfect 5th". */
+  /**
+   * Intervalo por su ortografía: "quinta justa" / "perfect 5th". Hasta la
+   * decimocuarta, por su nombre; después, "dos octavas" o el intervalo simple
+   * "más N octavas" ("segunda mayor más dos octavas" / "major 2nd plus two octaves").
+   */
   interval(from: PitchSpelling, to: PitchSpelling): string
   /**
    * Etiqueta de sección generada: "Estribillo 2" / "Chorus 2". Sin `occurrence`,
-   * solo el tipo ("Intro").
+   * solo el tipo ("Intro"). Para decidir si se numera hace falta la canción
+   * entera: ver `sectionLabels`.
    */
   section(s: { type: SectionType; occurrence?: number }): string
+  /**
+   * Etiquetas de todas las secciones de una canción, en orden (`terminologia.md`
+   * §6): un tipo se numera solo si aparece más de una vez, y entonces todas sus
+   * apariciones ("Intro, Estrofa 1, Estribillo 1, Estrofa 2, Estribillo 2,
+   * Puente, Estribillo 3, Outro"). Un `label` editado se muestra tal cual, pero
+   * cuenta como aparición de su tipo.
+   */
+  sectionLabels(sections: readonly SectionInput[]): string[]
   /** "mano izquierda" / "left hand"; corto: "MI" / "LH". En `label`, con mayúscula inicial. */
   hand(h: Hand, short?: boolean, context?: TextContext): string
   /** Términos sueltos: técnicas, patrones, pedal, silencios… */
   term(id: MusicTermId): string
   /** Cantidad con plural: "1 compás", "2 compases", "1.000.000 de compases". */
   count(unit: CountUnit, n: number): string
+}
+
+/** Sección de una canción, para `sectionLabels`. `label` es el texto editado por la autora. */
+export interface SectionInput {
+  type: SectionType
+  label?: string | null
 }
 
 /** Id de MusicXML de cada `base` (claves de `terms.durations`). */
@@ -147,12 +170,6 @@ const RANGE_SPAN: Readonly<Record<Locale, (n: number) => string>> = {
   'en-GB': (n) => `${englishArticle(n)} ${englishOrdinal(n)}`
 }
 
-/** Número de intervalo sin nombre en la tabla (más de dos octavas): "16.ª" / "16th". */
-const INTERVAL_NUMBER_FALLBACK: Readonly<Record<Locale, (n: number) => string>> = {
-  es: (n) => `${n}.ª`,
-  'en-GB': englishOrdinal
-}
-
 export function createMusicFormatter(options: MusicFormatOptions): MusicFormatter {
   const { locale } = options
   const terms = MUSIC_TERMS[locale]
@@ -160,6 +177,9 @@ export function createMusicFormatter(options: MusicFormatOptions): MusicFormatte
   // En en-GB siempre letras y cifrado americano (terminologia.md §9, decisiones 1 y 2).
   const solfege = locale === 'es' && options.noteNaming === 'solfege'
   const latinChords = locale === 'es' && options.chordNaming === 'latin'
+  // En español, la forma larga va siempre en solfeo, también con `noteNaming = letters`
+  // (terminologia.md §0.4 y §1.2): es la que se lee en voz alta.
+  const longSolfege = locale === 'es'
   const pluralRules = new Intl.PluralRules(locale)
   const countFormat = new Intl.NumberFormat(locale)
   const plainNumber = new Intl.NumberFormat(locale, { useGrouping: false })
@@ -172,9 +192,13 @@ export function createMusicFormatter(options: MusicFormatOptions): MusicFormatte
   /** Nota sin octava con glifo ("fa♯") o en forma larga ("fa sostenido"). */
   function noteName(
     note: ChordNote,
-    { long = false, useSolfege = solfege, explicitNatural = false } = {}
+    {
+      long = false,
+      useSolfege,
+      explicitNatural = false
+    }: { long?: boolean; useSolfege?: boolean; explicitNatural?: boolean } = {}
   ): string {
-    const name = stepName(note.step, useSolfege)
+    const name = stepName(note.step, useSolfege ?? (long ? longSolfege : solfege))
     const accidental = accidentalName(note.alter, explicitNatural)
     if (!long) return name + accidentalGlyph(accidental, asciiFallback)
     return accidental ? `${name} ${terms.accidentals[accidental]}` : name
@@ -221,9 +245,13 @@ export function createMusicFormatter(options: MusicFormatOptions): MusicFormatte
     }
     if (context === 'long') {
       const root = noteName(analysed.root, { long: true })
-      const base = analysed.quality
-        ? fill(terms.chords.long, { root, quality: terms.chords.qualities[analysed.quality] })
-        : chord(symbol, 'label')
+      // Con bajo, la tríada mayor no dice "mayor": "do con bajo en mi" / "C over E" (§5.2).
+      const base =
+        analysed.bass && analysed.quality === 'major'
+          ? root
+          : analysed.quality
+            ? fill(terms.chords.long, { root, quality: terms.chords.qualities[analysed.quality] })
+            : chord(symbol, 'label')
       return analysed.bass
         ? fill(terms.chords.withBass, {
             chord: base,
@@ -282,13 +310,32 @@ export function createMusicFormatter(options: MusicFormatOptions): MusicFormatte
   const intervalNumber = (a: PitchSpelling, b: PitchSpelling): number =>
     Math.abs(diatonicIndex(b) - diatonicIndex(a)) + 1
 
+  /** Texto de una tabla `{ n1, n2… }` de cantidades en palabra ("dos octavas"). */
+  function countInWords(table: Readonly<Record<string, string>>, n: number): string {
+    const text = table[`n${n}`]
+    if (text === undefined) throw new Error(`Falta la cantidad ${n} en la tabla de términos`)
+    return text
+  }
+
+  /** Octavas exactas (número 7·k + 1): k, o `null`. */
+  const exactOctaves = (n: number): number | null =>
+    n > 1 && (n - 1) % 7 === 0 ? (n - 1) / 7 : null
+
   function range(low: PitchSpelling, high: PitchSpelling): string {
+    const lowText = pitch(low, { context: 'inline' })
     const n = intervalNumber(low, high)
-    return fill(terms.range, {
-      low: pitch(low, { context: 'inline' }),
-      high: pitch(high, { context: 'inline' }),
-      span: n === 1 ? terms.intervals.numbers.n1 : RANGE_SPAN[locale](n)
-    })
+    // Una sola nota: no hay intervalo (terminologia.md §5.5).
+    if (n === 1 && low.alter === high.alter) return lowText
+    const octaves = exactOctaves(n)
+    let span: string
+    if (n === 1) {
+      span = countInWords(terms.semitones, Math.abs(midiOf(high) - midiOf(low)))
+    } else if (octaves !== null) {
+      span = countInWords(terms.intervals.octaves, octaves)
+    } else {
+      span = RANGE_SPAN[locale](n)
+    }
+    return fill(terms.range, { low: lowText, high: pitch(high, { context: 'inline' }), span })
   }
 
   function interval(from: PitchSpelling, to: PitchSpelling): string {
@@ -310,11 +357,27 @@ export function createMusicFormatter(options: MusicFormatOptions): MusicFormatte
 
     if (n === 1 && quality === 'perfect') return terms.intervals.numbers.n1
     if (n === 1 && quality === 'augmented') return terms.intervals.augmentedUnison
+    if (n === 1 && quality === 'doublyAugmented') return terms.intervals.doublyAugmentedUnison
     if (n === 8 && quality === 'perfect') return terms.intervals.numbers.n8
-    const numbers: Readonly<Record<string, string>> = terms.intervals.numbers
-    return fill(terms.intervals.pattern, {
-      number: numbers[`n${n}`] ?? INTERVAL_NUMBER_FALLBACK[locale](n),
-      quality: terms.intervals.qualities[quality]
+
+    const named = (number: number): string =>
+      fill(terms.intervals.pattern, {
+        number: countInWords(terms.intervals.numbers, number),
+        quality: terms.intervals.qualities[quality]
+      })
+    if (n <= 14) return named(n)
+
+    // Más allá de la decimocuarta (terminologia.md §5.5): las octavas justas, en
+    // palabra ("dos octavas"); el resto, intervalo simple de 2.ª a 8.ª con la calidad
+    // del intervalo completo, "más N octavas".
+    const wholeOctaves = exactOctaves(n)
+    if (wholeOctaves !== null && quality === 'perfect') {
+      return countInWords(terms.intervals.octaves, wholeOctaves)
+    }
+    const simpleNumber = ((n - 2) % 7) + 2
+    return fill(terms.intervals.plusOctaves, {
+      interval: named(simpleNumber),
+      octaves: countInWords(terms.intervals.octaves, (n - simpleNumber) / 7)
     })
   }
 
@@ -324,6 +387,18 @@ export function createMusicFormatter(options: MusicFormatOptions): MusicFormatte
     return fill(terms.sectionNumbered, {
       section: name,
       occurrence: plainNumber.format(occurrence)
+    })
+  }
+
+  function sectionLabels(sections: readonly SectionInput[]): string[] {
+    const totals = new Map<SectionType, number>()
+    for (const { type } of sections) totals.set(type, (totals.get(type) ?? 0) + 1)
+    const seen = new Map<SectionType, number>()
+    return sections.map(({ type, label }) => {
+      const occurrence = (seen.get(type) ?? 0) + 1
+      seen.set(type, occurrence)
+      if (label) return label
+      return (totals.get(type) ?? 0) > 1 ? section({ type, occurrence }) : section({ type })
     })
   }
 
@@ -351,6 +426,7 @@ export function createMusicFormatter(options: MusicFormatOptions): MusicFormatte
     range,
     interval,
     section,
+    sectionLabels,
     hand,
     term: (id) => lookupTerm(terms, id),
     count
