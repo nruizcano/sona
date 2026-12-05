@@ -1,0 +1,58 @@
+/**
+ * Códigos de error del contrato IPC (ADR 0008 D2 y D7). Sin zod: el preload
+ * puede importar sus tipos.
+ *
+ * `main` envía solo un código (y `details` si el código los necesita); el texto
+ * que ve la usuaria lo decide `front` a partir del código. El `message` es
+ * técnico (log y DevTools) y nunca se muestra tal cual.
+ */
+export const IPC_ERROR_CODES = [
+  // Cualquier canal puede devolverlos (los añade `dispatch`, no se declaran):
+  'INVALID_INPUT', // la entrada no cumple el esquema: es un bug del renderer
+  'INTERNAL', // excepción no prevista en main (queda en el log)
+  // Comunes:
+  'NOT_FOUND',
+  'CONFLICT', // p. ej. baseRevision distinta (ADR 0002 D5)
+  'CANCELLED', // operación cancelada (ADR 0008 D6)
+  // IA (ADR 0006 D1 y D10):
+  'NO_API_KEY',
+  'INVALID_API_KEY',
+  'BUDGET_EXCEEDED',
+  'CONFIRMATION_REQUIRED',
+  'CREDIT_EXHAUSTED',
+  'PROVIDER_LIMIT'
+  // Los de red, fuentes externas y ficheros se añaden con el primer canal que los use.
+] as const
+
+export type IpcErrorCode = (typeof IPC_ERROR_CODES)[number]
+
+/** Errores que `dispatch` puede devolver en cualquier canal. */
+export type IpcGenericErrorCode = 'INVALID_INPUT' | 'INTERNAL'
+
+/** Un problema de validación. Nunca incluye el valor recibido. */
+export interface IpcValidationIssue {
+  /** Ruta del campo, con puntos (`document.measures.3`). Vacía si es la entrada entera. */
+  path: string
+  /** Código de zod (`invalid_type`, `unrecognized_keys`…) o propio (`too_many_arguments`). */
+  code: string
+}
+
+/** Datos extra de los códigos que los necesitan. El resto no lleva `details`. */
+export interface IpcErrorDetailsMap {
+  INVALID_INPUT: { issues: IpcValidationIssue[] }
+  CONFLICT: { currentRevision: number }
+  CONFIRMATION_REQUIRED: { typicalUsd: number; worstCaseUsd: number }
+  BUDGET_EXCEEDED: { monthUsd: number; limitEur: number; estimateUsd: number }
+}
+
+/** Error tal como viaja por IPC. Discriminado por `code`. */
+export type IpcError<E extends IpcErrorCode = IpcErrorCode> = {
+  [K in E]: { code: K; message: string } & (K extends keyof IpcErrorDetailsMap
+    ? { details: IpcErrorDetailsMap[K] }
+    : { details?: never })
+}[E]
+
+/** Comprueba en tiempo de ejecución si un valor es un código de error conocido. */
+export function isIpcErrorCode(value: unknown): value is IpcErrorCode {
+  return typeof value === 'string' && (IPC_ERROR_CODES as readonly string[]).includes(value)
+}

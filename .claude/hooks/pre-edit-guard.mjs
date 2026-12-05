@@ -27,7 +27,7 @@ if (agent === 'back' && rel.startsWith('src/renderer/')) {
 if (rel.startsWith('src/shared/')) {
   warnings.push(
     `Cambio en ${rel} (src/shared/: modelo de dominio y contrato IPC). Se coordina explícitamente entre front y back: ` +
-      'si cambia un canal IPC, actualiza a la vez src/shared/ipc.ts, el preload, el handler de main y sus tests, ' +
+      'si cambia un canal IPC, actualiza a la vez src/shared/ipc/ (contrato zod), el preload, el handler de main y sus tests, ' +
       'y anótalo en la sección "Coordinación" del PR.'
   )
 }

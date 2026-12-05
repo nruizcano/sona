@@ -1,0 +1,67 @@
+/**
+ * Nombres de los canales IPC (ADR 0008 D2). Única fuente de verdad.
+ *
+ * Propiedad de `back`. Cualquier cambio aquí debe comunicarse a `front`.
+ *
+ * Este fichero **no importa zod** ni nada con efectos: lo importa el preload
+ * (que se ejecuta con `sandbox: true`) como valor.
+ *
+ * Convenciones:
+ * - Petición/respuesta: `<dominio>:<acción>` (p. ej. `app:getVersion`) →
+ *   `window.sona.<dominio>.<acción>(input?)`. Cada canal recibe 0 o 1 argumento
+ *   y, si lo recibe, es un objeto.
+ * - Evento de `main` → renderer: `<dominio>:<hecho>` en pasado o `…Progress`
+ *   (p. ej. `ai:spendChanged`) → `window.sona.<dominio>.on<Hecho>(listener)`,
+ *   que devuelve la función para darse de baja.
+ */
+
+/** Forma de los mapas de canales: dominio → acción → nombre del canal. */
+export type ChannelMap = Readonly<Record<string, Readonly<Record<string, string>>>>
+
+/** Canales de petición/respuesta (`ipcRenderer.invoke` / `ipcMain.handle`). */
+export const IPC_CHANNELS = {
+  app: {
+    getVersion: 'app:getVersion'
+  }
+} as const satisfies ChannelMap
+
+/** Eventos de `main` → renderer (`webContents.send` / `ipcRenderer.on`). Aún no hay ninguno. */
+export const IPC_EVENTS = {} as const satisfies ChannelMap
+
+type ValuesOf<T> = T[keyof T]
+
+/** Unión de los nombres de canal de un mapa. */
+export type ChannelNames<M extends ChannelMap> = ValuesOf<{
+  [D in keyof M]: ValuesOf<M[D]>
+}>
+
+/** Unión de todos los canales de petición. */
+export type IpcChannel = ChannelNames<typeof IPC_CHANNELS>
+
+/** Unión de todos los eventos (hoy `never`: no hay eventos). */
+export type IpcEvent = ChannelNames<typeof IPC_EVENTS>
+
+function flatten<M extends ChannelMap>(map: M): readonly ChannelNames<M>[] {
+  return Object.values(map).flatMap((domain) => Object.values(domain)) as ChannelNames<M>[]
+}
+
+/** Lista plana de todos los canales de petición. */
+export const ALL_IPC_CHANNELS: readonly IpcChannel[] = flatten(IPC_CHANNELS)
+
+/** Lista plana de todos los eventos. */
+export const ALL_IPC_EVENTS: readonly IpcEvent[] = flatten(IPC_EVENTS)
+
+/** Comprueba en tiempo de ejecución si un valor es un canal de petición conocido. */
+export function isIpcChannel(value: unknown): value is IpcChannel {
+  return typeof value === 'string' && (ALL_IPC_CHANNELS as readonly string[]).includes(value)
+}
+
+/** Comprueba en tiempo de ejecución si un valor es un evento conocido. */
+export function isIpcEvent(value: unknown): value is IpcEvent {
+  return typeof value === 'string' && (ALL_IPC_EVENTS as readonly string[]).includes(value)
+}
+
+/** Nombre del método de suscripción de un evento: `spendChanged` → `onSpendChanged`. */
+export function eventListenerName<A extends string>(action: A): `on${Capitalize<A>}` {
+  return `on${action.charAt(0).toUpperCase()}${action.slice(1)}` as `on${Capitalize<A>}`
+}

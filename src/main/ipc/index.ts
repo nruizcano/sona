@@ -1,9 +1,16 @@
-import { app } from 'electron'
-import { IPC_CHANNELS } from '@shared/ipc'
-import { handle } from './handle'
-import { expectNoArgs } from './validate'
+import type { IpcHandlers } from './dispatch'
+import { createAppHandlers, type AppHandlersDeps } from './handlers/app'
 
-/** Registra todos los handlers IPC. Se llama una vez, antes de crear la ventana. */
-export function registerIpcHandlers(appEntryUrl: string): void {
-  handle(IPC_CHANNELS.app.getVersion, appEntryUrl, expectNoArgs, () => app.getVersion())
+export { registerIpcHandlers } from './router'
+
+/** Dependencias de todos los handlers (BD, clientes, `emit`…), inyectadas al crearlos. */
+export interface IpcHandlersDeps {
+  app: AppHandlersDeps
+}
+
+/** Junta los handlers de todos los dominios. Si falta un canal, el typecheck falla. */
+export function createIpcHandlers(deps: IpcHandlersDeps): IpcHandlers {
+  return {
+    ...createAppHandlers(deps.app)
+  }
 }

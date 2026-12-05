@@ -1,0 +1,76 @@
+import { describe, expect, it, vi, type Mock } from 'vitest'
+import { ALL_IPC_CHANNELS } from '@shared/ipc/channels'
+import { buildApi, createSonaApi, type IpcTransport } from './api'
+
+function fakeTransport(): { invoke: Mock<IpcTransport['invoke']>; on: Mock<IpcTransport['on']> } {
+  return {
+    invoke: vi.fn<IpcTransport['invoke']>(() => Promise.resolve({ ok: true, value: 'v' })),
+    on: vi.fn<IpcTransport['on']>(() => () => undefined)
+  }
+}
+
+describe('createSonaApi', () => {
+  it('tiene un método por cada canal del contrato', () => {
+    const api = createSonaApi(fakeTransport()) as unknown as Record<string, Record<string, unknown>>
+    const methods = Object.entries(api).flatMap(([domain, members]) =>
+      Object.keys(members).map((member) => `${domain}:${member}`)
+    )
+    expect(methods.sort()).toEqual([...ALL_IPC_CHANNELS].sort())
+  })
+
+  it('app.getVersion() llama a su canal sin argumento y devuelve el sobre tal cual', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    await expect(api.app.getVersion()).resolves.toEqual({ ok: true, value: 'v' })
+    expect(transport.invoke).toHaveBeenCalledWith('app:getVersion')
+    expect(transport.invoke.mock.calls[0]).toHaveLength(1)
+  })
+})
+
+describe('buildApi (canales y eventos de ejemplo)', () => {
+  const channels = { songs: { get: 'songs:get', list: 'songs:list' } }
+  const events = { ai: { spendChanged: 'ai:spendChanged' } }
+
+  it('envía la entrada como único argumento y omite undefined', async () => {
+    const transport = fakeTransport()
+    const api = buildApi(channels, events, transport)
+    const get = api['songs']?.['get'] as (input?: unknown) => Promise<unknown>
+    await get({ id: '1' })
+    await get()
+    expect(transport.invoke.mock.calls).toEqual([['songs:get', { id: '1' }], ['songs:get']])
+  })
+
+  it('on<Hecho> entrega solo el payload y la baja funciona', () => {
+    const listeners = new Map<string, (payload: unknown) => void>()
+    const unsubscribe = vi.fn()
+    const transport: IpcTransport = {
+      invoke: vi.fn<IpcTransport['invoke']>(),
+      on: (event, listener) => {
+        listeners.set(event, listener)
+        return () => {
+          listeners.delete(event)
+          unsubscribe()
+        }
+      }
+    }
+    const api = buildApi(channels, events, transport)
+    const onSpendChanged = api['ai']?.['onSpendChanged'] as (
+      listener: (payload: unknown) => void
+    ) => () => void
+    const received: unknown[] = []
+    const off = onSpendChanged((payload) => received.push(payload))
+
+    listeners.get('ai:spendChanged')?.({ monthUsd: 2 })
+    expect(received).toEqual([{ monthUsd: 2 }])
+
+    off()
+    expect(unsubscribe).toHaveBeenCalledOnce()
+    expect(listeners.has('ai:spendChanged')).toBe(false)
+  })
+
+  it('rechaza un listener que no es función', () => {
+    const api = buildApi(channels, events, fakeTransport())
+    const onSpendChanged = api['ai']?.['onSpendChanged'] as (listener: unknown) => unknown
+    expect(() => onSpendChanged('no')).toThrow(TypeError)
+  })
+})

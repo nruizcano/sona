@@ -1,0 +1,36 @@
+import * as z from 'zod'
+import type { IpcChannel, IpcEvent } from './channels'
+import type { IpcErrorCode } from './errors'
+
+/**
+ * Esquemas de cada canal y evento IPC (ADR 0008 D2 y D3).
+ *
+ * **Importa zod: el preload no puede importar este fichero como valor** (lo
+ * impide una regla de ESLint). `main` lo usa para validar y los tipos de
+ * `api.ts` se derivan de aquí.
+ *
+ * Reglas de los esquemas (ADR 0008 D3):
+ * - Entradas: `z.void()` (sin argumento) o `z.strictObject` (un objeto).
+ *   Salidas: `z.object`.
+ * - Sin `.transform`, `.pipe` ni `z.coerce`: tipo de entrada = tipo de salida.
+ * - Solo tipos compatibles con *structured clone* y `contextBridge` (sin `Date`,
+ *   `Map`, `Set`, clases ni funciones; fechas en ISO 8601; `null` para "sin valor").
+ * - Los esquemas del dominio viven en `src/shared/domain/` y se importan aquí.
+ */
+
+export interface ChannelSpec {
+  readonly input: z.ZodType
+  readonly output: z.ZodType
+  /** Errores de dominio que puede devolver el canal (además de `INVALID_INPUT` e `INTERNAL`). */
+  readonly errors: readonly IpcErrorCode[]
+}
+
+export interface EventSpec {
+  readonly payload: z.ZodType
+}
+
+export const ipcContract = {
+  'app:getVersion': { input: z.void(), output: z.string(), errors: [] }
+} as const satisfies Record<IpcChannel, ChannelSpec>
+
+export const ipcEvents = {} as const satisfies Record<IpcEvent, EventSpec>
