@@ -1,6 +1,6 @@
 # 0013 — Base de datos: copia de seguridad antes de migrar, migraciones seguras con claves foráneas y qué ve la usuaria si la BD no abre
 Estado: aceptada
-Fecha: 2026-12-05 (propuesta y aceptación), 2026-12-05 (actualización: precisiones de la implementación de `back`)
+Fecha: 2026-12-05 (propuesta y aceptación), 2026-12-05 (actualización: precisiones de la implementación de `back`), 2026-12-05 (actualización: FK tras el `COMMIT` y BD que falta, corregidos en el commit 073c26a)
 
 > Documento del agente `arquitecto`. Resuelve los tres pendientes que dejó `back` en SONA-10 (PR #14, ya fusionado en `develop`). **Precisa** la ADR 0009 (D5: "se aplican al arrancar con el *migrator* de Drizzle") sin cambiar el stack: SQLite + `better-sqlite3` 13 + Drizzle 0.45 + drizzle-kit 0.31. Los textos de los diálogos siguen la ADR 0012 (D5 y D6: catálogo de `main`, `es` y `en-GB`).
 > **Probado de verdad el 2026-12-05** en el PC de la autora (Windows 11, Node 24.23.0, `better-sqlite3` 13.2.0, `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11, SQLite 3.54.1), en una carpeta temporal **fuera del repo**, con migraciones generadas por el drizzle-kit real. Resultados en "Pruebas realizadas".
@@ -158,7 +158,7 @@ export function applyMigrations(sqlite: RawSqlite, pending: MigrationMeta[]): vo
 3. Para cada migración: cada sentencia (troceadas por `--> statement-breakpoint`, se saltan las vacías) e `INSERT INTO "__drizzle_migrations" ("hash", "created_at") VALUES (?, ?)`.
 4. `PRAGMA foreign_key_check`. Si devuelve filas → error `FOREIGN_KEY_CHECK` (con tabla y FK, sin datos).
 5. `COMMIT`; ante cualquier error, `ROLLBACK` y relanzar.
-6. `PRAGMA foreign_keys = ON` en un `finally`, y comprobar que vale 1.
+6. `PRAGMA foreign_keys = ON` en un `finally`, y comprobar que vale 1. Si esto falla **después de un `COMMIT` correcto**, la BD ya está migrada: no es un `MigrationError` sino `ForeignKeysNotRestoredError`, y el arranque reabre la conexión (ver "Precisiones de la implementación", D2 y D3).
 
 `readMigrationState` crea la tabla si no existe (como Drizzle) y considera **más nueva** una BD cuyo `max(created_at)` sea mayor que el `when` de la última entrada del *journal* de la app.
 
@@ -181,12 +181,12 @@ export function applyMigrations(sqlite: RawSqlite, pending: MigrationMeta[]): vo
 Todo síncrono, antes de `app.whenReady()`, como hoy:
 
 1. Borrar `backups/*.partial` que hayan quedado.
-2. Abrir `sona.db` y aplicar los `PRAGMA` (D5 de la ADR 0009). Un fichero que no es SQLite falla aquí (prueba 13).
+2. Si **falta** `sona.db` y hay rastro de una anterior → fallo `missing` **sin crear** una BD vacía (D4; detalle en "Precisiones de la implementación"). Abrir `sona.db` y aplicar los `PRAGMA` (D5 de la ADR 0009); un fichero que no es SQLite falla aquí (prueba 13). Comprobar que `PRAGMA foreign_keys` vale 1; si no → `unknown` (`FOREIGN_KEYS_OFF`).
 3. `readMigrationState`. Si `newerThanApp` → fallo `newer-version` **sin tocar nada**.
 4. Si hay pendientes y migraciones aplicadas → D1 (espacio, `quick_check`, copia).
 5. `applyMigrations` si hay pendientes.
 6. Rotar copias (D1).
-7. Copiar `settings.json` a `settings` (como hoy) y devolver el almacén SQLite.
+7. Copiar `settings.json` a `settings` (como hoy), escribir el marcador `userData/sona.db.created` si falta y devolver el almacén SQLite.
 
 Cualquier error de los pasos 2–6 cierra la conexión y devuelve un `StorageFailure` (D4). Igual que hoy, los ajustes pasan a memoria (con `settings.json` si existe) **solo** para elegir el idioma del diálogo.
 
@@ -198,6 +198,7 @@ export type StorageFailureKind =
   | 'inaccessible'     // permisos, carpeta inexistente, fichero de solo lectura, antivirus
   | 'disk-full'
   | 'corrupt'          // no es una BD SQLite o está dañada
+  | 'missing'          // falta sona.db pero hubo una antes: no se crea una vacía sin preguntar
   | 'newer-version'    // BD de una versión más nueva de Sona
   | 'backup-failed'    // no se pudo hacer la copia: no se ha migrado
   | 'migration-failed' // la migración falló y se deshizo
@@ -221,6 +222,7 @@ export function classifyStorageError(error: unknown, phase: 'open' | 'check' | '
 | `SQLITE_CANTOPEN*`, `SQLITE_READONLY*`, `SQLITE_PERM`, `SQLITE_AUTH`, `EACCES`, `EPERM` | `inaccessible` |
 | `SQLITE_FULL`, `ENOSPC`, o la comprobación de espacio de D1 | `disk-full` |
 | `SQLITE_NOTADB`, `SQLITE_CORRUPT*`, `quick_check` distinto de `ok` | `corrupt` |
+| Falta `sona.db` y hay rastro de una anterior (D3 paso 2) | `missing` (`DATABASE_MISSING`) |
 | `readMigrationState(...).newerThanApp` | `newer-version` |
 | Cualquier otro error en la fase `backup` | `backup-failed` |
 | Cualquier otro error en la fase `migrate` (incluido `FOREIGN_KEY_CHECK`) | `migration-failed` |
@@ -239,6 +241,8 @@ Si `startStorage` devuelve un fallo, en `app.whenReady()` y **antes** de crear l
 | `disk-full` | Reintentar · Abrir la carpeta de datos · Salir |
 | `corrupt` con copias | Restaurar copia… · Abrir la carpeta de datos · Salir |
 | `corrupt` sin copias | Empezar con una base de datos vacía… · Abrir la carpeta de datos · Salir |
+| `missing` con copias | Restaurar copia… · Reintentar · Abrir la carpeta de datos · Empezar con una base de datos vacía… · Salir |
+| `missing` sin copias | Reintentar · Abrir la carpeta de datos · Empezar con una base de datos vacía… · Salir |
 | `newer-version` | Salir · Abrir la carpeta de datos |
 | `backup-failed` | Reintentar · Abrir la carpeta de datos · Salir |
 | `migration-failed` | Abrir la carpeta de datos · Salir |
@@ -265,6 +269,9 @@ Si `startStorage` devuelve un fallo, en `app.whenReady()` y **antes** de crear l
 | `storage.corrupt.message` | La base de datos de Sona está dañada. | Sona's database is damaged. |
 | `storage.corrupt.detailWithBackup` | Puedes restaurar la copia de seguridad más reciente ({{date}}). Se perderán los cambios posteriores y el fichero dañado se guardará aparte. | You can restore the most recent backup ({{date}}). Any later changes will be lost, and the damaged file will be kept separately. |
 | `storage.corrupt.detailNoBackup` | No hay copias de seguridad. Puedes empezar con una base de datos vacía; el fichero dañado se guardará aparte por si se puede recuperar. | There are no backups. You can start with an empty database; the damaged file will be kept separately in case it can be recovered. |
+| `storage.missing.message` | No se encuentra la base de datos de Sona. | Sona can't find its database. |
+| `storage.missing.detailWithBackup` | Puede que se haya movido o borrado, o que el antivirus la haya puesto en cuarentena. Si la recuperas, déjala en la carpeta de datos con el nombre sona.db y pulsa Reintentar. También puedes restaurar la copia de seguridad más reciente ({{date}}) o empezar con una base de datos vacía. | It may have been moved or deleted, or quarantined by your antivirus. If you recover it, put it back in the data folder as sona.db and select Try again. You can also restore the most recent backup ({{date}}) or start with an empty database. |
+| `storage.missing.detailNoBackup` | Puede que se haya movido o borrado, o que el antivirus la haya puesto en cuarentena. Si la recuperas, déjala en la carpeta de datos con el nombre sona.db y pulsa Reintentar. También puedes empezar con una base de datos vacía. | It may have been moved or deleted, or quarantined by your antivirus. If you recover it, put it back in the data folder as sona.db and select Try again. You can also start with an empty database. |
 | `storage.newerVersion.message` | Esta base de datos es de una versión más reciente de Sona. | This database is from a newer version of Sona. |
 | `storage.newerVersion.detail` | Instala la última versión de Sona para abrirla. Tus datos no se han modificado. | Install the latest version of Sona to open it. Your data hasn't been changed. |
 | `storage.backupFailed.message` | No se ha podido hacer la copia de seguridad antes de actualizar la base de datos. | Sona couldn't make a backup before updating its database. |
@@ -278,6 +285,7 @@ Si `startStorage` devuelve un fallo, en `app.whenReady()` y **antes** de crear l
 | `storage.chooseBackup.message` | ¿Qué copia de seguridad quieres restaurar? | Which backup do you want to restore? |
 | `storage.startEmptyConfirm.message` | ¿Empezar con una base de datos vacía? | Start with an empty database? |
 | `storage.startEmptyConfirm.detail` | El fichero dañado se guardará en la carpeta de copias por si se puede recuperar. Empezarás sin canciones ni arreglos. | The damaged file will be kept in the backups folder in case it can be recovered. You'll start with no songs or arrangements. |
+| `storage.startEmptyConfirm.detailMissing` | Empezarás sin canciones ni arreglos. | You'll start with no songs or arrangements. |
 | `storage.button.retry` / `openFolder` / `quit` | Reintentar / Abrir la carpeta de datos / Salir | Try again / Open data folder / Quit |
 | `storage.button.restore` / `restoreConfirm` / `chooseOther` | Restaurar copia… / Restaurar / Elegir otra… | Restore backup… / Restore / Choose another… |
 | `storage.button.startEmpty` / `startEmptyConfirm` / `cancel` | Empezar con una base de datos vacía… / Empezar de cero / Cancelar | Start with an empty database… / Start afresh / Cancel |
@@ -316,11 +324,24 @@ Decisiones que tomó `back` al implementar esta ADR (PR #16) y que el texto ante
 - `readMigrationState` **solo crea** `__drizzle_migrations` **si falta** (comprueba `sqlite_master` antes): así no escribe nada en una BD que no se va a tocar, como la de una versión más nueva.
 - `MigrationState.pending` usa el tipo `Migration` (`MigrationMeta` de Drizzle + `tag`), que se obtiene emparejando `readMigrationFiles` con `meta/_journal.json`; si no coinciden, lanza.
 - `MigrationError.migrationTag`: en un error de SQL, la migración que se estaba aplicando; si falla el `BEGIN IMMEDIATE`, la primera pendiente; en `FOREIGN_KEY_CHECK`, **la última del lote**, porque la comprobación se hace una vez al final y no se puede saber qué migración rompió la FK.
-- Códigos propios de `MigrationError`: `FOREIGN_KEY_CHECK`, `FOREIGN_KEYS_NOT_RESTORED` (si tras el paso 6 `foreign_keys` no vale 1) y `NEWER_VERSION`.
+- Códigos propios de `MigrationError`: `FOREIGN_KEY_CHECK` y `NEWER_VERSION` (además de los de SQLite). `MigrationError` significa siempre "la transacción se deshizo".
+- **FK que no se reactivan tras un `COMMIT` correcto** (paso 6). La BD **ya está migrada**, así que no es un `MigrationError` ni un `migration-failed` (cuyo texto dice "la actualización se ha deshecho", que sería falso): `applyMigrations` lanza `ForeignKeysNotRestoredError` (`code = 'FOREIGN_KEYS_NOT_RESTORED'`, con el error original en `cause`), tanto si falla el `PRAGMA foreign_keys = ON` como si falla su lectura o no vale 1. `startStorage` lo captura, registra un aviso, **cierra la conexión y abre otra** (`openDatabase` activa las FK) y comprueba que `foreign_keys` vale 1. Si sigue sin FK → fallo `unknown` con código `FOREIGN_KEYS_OFF` (Reintentar · Abrir la carpeta de datos · Salir); Reintentar **no repite la migración**, porque ya no está pendiente. Si la reapertura lanza, se clasifica como fallo de la fase `open`. Si la reapertura va bien, el arranque sigue (rotación de copias incluida).
+- Si falla la migración (y se hace `ROLLBACK`) **y además** falla reactivar las FK, manda el error de la migración: `MigrationError` → `migration-failed`. La conexión se cierra igualmente y la siguiente vuelve a activar las FK al abrir.
 - `migrateToLatest(sqlite, folder)` (estado + aplicar, lanza si la BD es más nueva) es solo para tests y BD en memoria (`testDatabase.ts`); la app usa `readMigrationState` + `applyMigrations` desde `startup.ts`.
 
+**D3 (`startup.ts`)**
+- **FK en cada arranque.** Tras abrir la BD (paso 2) se comprueba que `PRAGMA foreign_keys` vale 1; si no → `unknown` (`FOREIGN_KEYS_OFF`), sin leer ni migrar nada. Es la misma comprobación que se hace tras reabrir en el caso de `ForeignKeysNotRestoredError` (D2).
+- **No crear una BD vacía por error** (`missing`). `new Database()` crea el fichero si no existe, así que una `sona.db` movida, borrada o puesta en cuarentena por el antivirus haría arrancar en silencio con una librería vacía (y, con el tiempo, la rotación borraría las copias buenas). Por eso, antes de abrir: si **falta** `sona.db` y hay **rastro** de una anterior (`hasPreviousDatabaseTraces` en `backup.ts`), fallo `missing` con código `DATABASE_MISSING`, sin crear nada. Cuenta como rastro cualquiera de:
+  - el **marcador** `userData/sona.db.created` (`DATABASE_MARKER_FILE_NAME`), un fichero de texto que el arranque escribe (si falta) cada vez que la BD abre bien, en el paso 7; si no se puede escribir, solo se registra un aviso;
+  - un `sona.db-wal` suelto;
+  - alguna copia en `backups/` (las que cumplen el patrón de D1);
+  - algún fichero `sona-*` en `backups/damaged/` (por ejemplo, tras apartar la BD sin poder devolverla a su sitio).
+  
+  Si no se puede leer alguna de esas carpetas (salvo que no exista), se lanza el error y se clasifica en la fase `open` (por ejemplo `inaccessible`): mejor un fallo que crear una BD vacía a ciegas.
+- **Solo se crea `sona.db`** en el primer arranque de verdad (sin ningún rastro) o con `startEmpty: true`, que solo pasa el diálogo tras confirmar "Empezar con una base de datos vacía" (desde `missing` o desde `corrupt`).
+
 **D4 (`failure.ts`)**
-- Las comprobaciones propias lanzan `StorageFailureError`, que `classifyStorageError` devuelve tal cual, con estos códigos: `DISK_SPACE` (comprobación de espacio, con `requiredMb`), `QUICK_CHECK` (`corrupt`) y `NEWER_VERSION`.
+- Las comprobaciones propias lanzan `StorageFailureError`, que `classifyStorageError` devuelve tal cual, con estos códigos: `DISK_SPACE` (comprobación de espacio, con `requiredMb`), `QUICK_CHECK` (`corrupt`), `NEWER_VERSION`, `DATABASE_MISSING` (`missing`) y `FOREIGN_KEYS_OFF` (`unknown`).
 - El código se busca también en la cadena de `cause` (hasta 5 niveles), para clasificar bien un `SQLITE_BUSY` envuelto en un `MigrationError`.
 - `safeErrorMessage` quita las rutas del mensaje que se registra; de los errores de `fs` de Node solo guarda la llamada (`open`, `rename`…).
 
@@ -330,10 +351,15 @@ Decisiones que tomó `back` al implementar esta ADR (PR #16) y que el texto ante
 - En `disk-full` sin `requiredMb` (error `SQLITE_FULL`/`ENOSPC` real, sin comprobación previa), el texto muestra 50 MB (el margen fijo).
 - Si restaurar o apartar la BD falla, el error se clasifica (como en la fase `open`), se registra sin rutas y se vuelve a mostrar el diálogo con ese fallo. El bucle nunca lanza por errores de la BD.
 - Si no se pueden listar las copias, se registra un aviso y se trata como "sin copias".
+- **Caso `missing`** (`type: 'error'`; Salir es el `cancelId`, como en el resto). Botones: con copias, **Restaurar copia… · Reintentar · Abrir la carpeta de datos · Empezar con una base de datos vacía… · Salir**; sin copias, **Reintentar · Abrir la carpeta de datos · Empezar con una base de datos vacía… · Salir**. Textos `main.storage.missing.message` y `detailWithBackup`/`detailNoBackup` (tabla de D5). Reintentar sirve para cuando la usuaria devuelve `sona.db` a la carpeta. "Restaurar copia…" usa la misma confirmación y lista que `corrupt`; como no hay `sona.db`, solo se apartan a `damaged/` los `-wal`/`-shm` sueltos, si los hay.
+- **"Empezar con una base de datos vacía…"** en `missing` usa la misma confirmación (Cancelar predeterminado) con el detalle `storage.startEmptyConfirm.detailMissing` ("Empezarás sin canciones ni arreglos.": no hay fichero dañado que guardar). Aparta los `-wal`/`-shm` sueltos a `damaged/` y reintenta con `startEmpty: true`.
+- `retry` recibe `{ restored, startEmpty }`: `restored: true` tras restaurar una copia, `startEmpty: true` tras confirmar "Empezar con una base de datos vacía" (en `corrupt` y en `missing`). En el resto de casos, los dos son `false`.
 
 **D7 (`index.ts`)**
 - El almacén de ajustes es **intercambiable** (`createSwitchableSettingsStore`): empieza con los ajustes en memoria si la BD falla y, tras recuperarla desde el diálogo (Reintentar, Restaurar o Empezar de cero), pasa a la tabla `settings` con `settingsStore.use(...)`.
 - **El idioma de la sesión no cambia** tras la recuperación: `--lang` ya está fijado y el servicio de i18n conserva el idioma efectivo con el que arrancó. La preferencia guardada en la BD se aplica en el **siguiente arranque**. Consecuencia aceptada: en ese caso raro, Ajustes puede mostrar como preferencia un idioma distinto del que se está usando hasta reiniciar.
+
+**Pregunta pendiente para la autora (sin decidir).** Si se empieza con una BD vacía teniendo copias de la anterior (desde `missing` o desde `corrupt`), esas copias siguen en `backups/` y la rotación de D1 (3 copias) las irá borrando: tras tres migraciones de la BD nueva ya no quedará ninguna de la anterior. Las de `damaged/` no se tocan nunca. Hasta que la autora responda, se mantiene el comportamiento actual (rotación normal).
 
 ---
 
