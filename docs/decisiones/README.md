@@ -26,5 +26,6 @@ Fecha: AAAA-MM-DD
 | [0009](0009-sqlite-electron-45.md) | SQLite en Electron 45: better-sqlite3 13 (Node-API, binario incluido) + Drizzle 0.45 sin recompilar; fuera `install-app-deps`; Node 24 LTS en desarrollo y CI; `node:sqlite` como sustituto futuro (precisa la ADR 0001 D7) | aceptada |
 | [0010](0010-protocolo-app-y-web-midi-sysex.md) | Cargar la app desde `app://sona/` (no `file://`), *fuses* endurecidos; `midiSysex` concedido (inevitable) con SysEx prohibido en el front | aceptada |
 | [0011](0011-tests-renderer.md) | Tests del renderer: proyectos de Vitest (`node` y `renderer`), jsdom + Testing Library, `window.sona` simulado; MIDI, audio y dibujo detrás de interfaces | aceptada |
+| [0012](0012-internacionalizacion.md) | Internacionalización: `es` y `en-GB` con i18next 27 + react-i18next 18, catálogos en TypeScript con paridad comprobada en CI, idioma del sistema o elegido en Ajustes (sin reiniciar), canales `i18n:*`, formateo musical en `src/shared/music/format/`, IA en el idioma de la interfaz, instalador en inglés y español | aceptada |
 
 Notas de viabilidad (no son ADRs): [vídeo MP4, Descubrir, PDF e importar PDF](../arquitectura/viabilidad-fases-3-4.md).

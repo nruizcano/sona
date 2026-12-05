@@ -40,7 +40,7 @@ Distinciones que la ficha debe hacer explícitas:
     {
       "id": "s1",
       "type": "intro",              // intro | verse | prechorus | chorus | postchorus | bridge | interlude | solo | breakdown | outro | other
-      "label": "Intro",             // texto libre que se muestra ("Verso 2", "Estribillo final")
+      "label": "Intro",             // texto libre que se muestra ("Estrofa 2", "Estribillo final")
       "occurrence": 1,
       "bars": 4,                    // null si no se conoce
       "key": null,                  // solo si difiere de la tonalidad de la canción
@@ -63,7 +63,7 @@ Distinciones que la ficha debe hacer explícitas:
 
 Ejemplo: "Let It Be"-tipo, do mayor:
 ```
-Verso (8c):  | C . G . | Am . F . | C . G . | F . C . |  (×2)
+Estrofa (8c): | C . G . | Am . F . | C . G . | F . C . |  (×2)
 Grados:      | I . V . | vi . IV . | I . V . | IV . I . |
 ```
 Los grados se **calculan** (Tonal, dada la tonalidad de la sección): no se piden al LLM, para no tener dos datos que puedan contradecirse.
@@ -72,9 +72,9 @@ Los grados se **calculan** (Tonal, dada la tonalidad de la sección): no se pide
 
 ### 4.1 Reglas sobre la letra sincronizada (LRCLIB), sin LLM
 LRCLIB devuelve muchas letras con marca de tiempo por línea (LRC). Con ellas se obtiene un esqueleto **objetivo**:
-1. **Estrofas:** separar líneas en bloques cuando hay una línea vacía o un hueco > 4 s entre líneas.
+1. **Bloques:** separar líneas en bloques cuando hay una línea vacía o un hueco > 4 s entre líneas.
 2. **Estribillo:** bloques cuyo texto se repite (similitud normalizada ≥ 0,8, sin mayúsculas ni puntuación) ≥ 2 veces. El bloque repetido más largo es el estribillo.
-3. **Versos:** bloques no repetidos de longitud parecida entre sí (mismo número de líneas ± 1).
+3. **Estrofas (`verse`):** bloques no repetidos de longitud parecida entre sí (mismo número de líneas ± 1).
 4. **Instrumentales:** el tiempo antes de la primera línea es la intro; huecos > 8 s entre bloques son interludio o solo; lo que queda tras la última línea, el outro.
 5. **Duración en compases:** `compases ≈ duraciónSegundos × tempo / 60 / pulsosPorCompás`, redondeado al múltiplo de 2 más cercano (las secciones de pop casi siempre tienen 4, 8 o 16 compases). Si el redondeo cambia más de un 15 %, marcar "duración dudosa".
 
