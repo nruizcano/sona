@@ -113,6 +113,31 @@ export default defineConfig(
     }
   },
 
+  // El driver de SQLite solo se importa en src/main/db/client.ts (ADR 0009 D1):
+  // el resto usa el tipo SonaDatabase. Si cambia el driver, cambia un fichero.
+  // src/shared repite estos patrones en su bloque (que sustituye a este).
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/main/db/client.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'better-sqlite3',
+                'drizzle-orm/better-sqlite3',
+                'drizzle-orm/better-sqlite3/*'
+              ],
+              message: 'El driver de SQLite solo se importa en src/main/db/client.ts (ADR 0009).'
+            }
+          ]
+        }
+      ]
+    }
+  },
+
   // Código compartido: ni Node ni DOM. Sí puede importar zod y las librerías
   // puras que nombren las ADRs (tonal, fast-xml-parser, @tonejs/midi, fflate…),
   // ADR 0008 D1.
@@ -124,7 +149,15 @@ export default defineConfig(
         {
           patterns: [
             {
-              group: ['node:*', 'electron', 'react', 'react-dom'],
+              group: [
+                'node:*',
+                'electron',
+                'react',
+                'react-dom',
+                'better-sqlite3',
+                'drizzle-orm/better-sqlite3',
+                'drizzle-orm/better-sqlite3/*'
+              ],
               message: 'src/shared debe ser código puro (sin Node, Electron ni React).'
             }
           ]

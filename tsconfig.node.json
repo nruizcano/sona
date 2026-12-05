@@ -5,6 +5,7 @@
     "electron.vite.config.ts",
     "vitest.config.mts",
     "i18next.config.ts",
+    "drizzle.config.ts",
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*"
