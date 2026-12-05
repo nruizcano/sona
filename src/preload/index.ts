@@ -1,26 +1,22 @@
-import { contextBridge, ipcRenderer } from 'electron'
-import {
-  IPC_CHANNELS,
-  type IpcArgs,
-  type IpcChannel,
-  type IpcResult,
-  type SonaApi
-} from '@shared/ipc'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { createSonaApi, type IpcTransport } from './api'
 
 /**
  * Preload (se ejecuta con `sandbox: true` y `contextIsolation: true`).
  * Expone solo funciones concretas y tipadas en `window.sona`; nunca
- * `ipcRenderer` ni objetos de Electron.
+ * `ipcRenderer`, el `IpcRendererEvent` ni otros objetos de Electron.
+ * No importa zod ni el contrato como valor (regla de ESLint, ADR 0008 D1).
  */
-
-function invoke<C extends IpcChannel>(channel: C, ...args: IpcArgs<C>): Promise<IpcResult<C>> {
-  return ipcRenderer.invoke(channel, ...args) as Promise<IpcResult<C>>
-}
-
-const api: SonaApi = {
-  app: {
-    getVersion: () => invoke(IPC_CHANNELS.app.getVersion)
+const transport: IpcTransport = {
+  invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args),
+  on: (event, listener) => {
+    // No se pasa nunca el IpcRendererEvent: da acceso a ipcRenderer.
+    const wrapped = (_event: IpcRendererEvent, payload: unknown): void => listener(payload)
+    ipcRenderer.on(event, wrapped)
+    return () => {
+      ipcRenderer.removeListener(event, wrapped)
+    }
   }
 }
 
-contextBridge.exposeInMainWorld('sona', api)
+contextBridge.exposeInMainWorld('sona', createSonaApi(transport))

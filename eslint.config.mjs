@@ -28,13 +28,14 @@ export default defineConfig(
     }
   },
 
-  // Proceso principal, preload y configuración: Node.
+  // Proceso principal, preload, configuración y scripts: Node.
   {
     files: [
       'src/main/**/*.ts',
       'src/preload/**/*.ts',
       '*.config.{ts,mts,mjs}',
-      '.claude/hooks/**/*.mjs'
+      '.claude/hooks/**/*.mjs',
+      'scripts/**/*.mjs'
     ],
     languageOptions: { globals: globals.node }
   },
@@ -46,7 +47,58 @@ export default defineConfig(
     languageOptions: { globals: globals.browser }
   },
 
-  // Código compartido: ni Node ni DOM.
+  // Web MIDI (ADR 0010 D7): solo midi/access.ts pide el acceso, y nunca con SysEx.
+  // Lo comprueba src/renderer/src/midi/lintRules.test.ts.
+  {
+    files: ['src/renderer/**/*.{ts,tsx}'],
+    ignores: ['src/renderer/src/midi/access.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'navigator',
+          property: 'requestMIDIAccess',
+          message: 'Usa requestMidiInputAccess() de src/renderer/src/midi/access.ts (ADR 0010).'
+        }
+      ]
+    }
+  },
+  {
+    files: ['src/renderer/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "Property[key.name='sysex'], Property[key.value='sysex']",
+          message: 'Sona no usa SysEx (ADR 0010).'
+        }
+      ]
+    }
+  },
+
+  // Preload (sandbox): no puede importar zod ni el contrato como valor (ADR 0008 D1).
+  {
+    files: ['src/preload/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['zod', 'zod/*', '@shared/ipc/contract', '@shared/domain', '@shared/domain/*'],
+              allowTypeImports: true,
+              message:
+                'El preload (sandbox) solo puede importar electron y @shared/ipc/channels. Usa import type para los tipos.'
+            }
+          ]
+        }
+      ]
+    }
+  },
+
+  // Código compartido: ni Node ni DOM. Sí puede importar zod y las librerías
+  // puras que nombren las ADRs (tonal, fast-xml-parser, @tonejs/midi, fflate…),
+  // ADR 0008 D1.
   {
     files: ['src/shared/**/*.ts'],
     rules: {

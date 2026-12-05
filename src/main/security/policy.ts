@@ -7,8 +7,11 @@
  *
  * - En desarrollo la app se sirve desde el servidor de Vite (http://localhost:…):
  *   se compara el origen.
- * - Empaquetada se carga desde `file://…/renderer/index.html`: el origen de
- *   `file:` es opaco, así que se compara la ruta exacta del `index.html`.
+ * - Empaquetada (y en `npm run preview`) se carga desde `app://sona/` (ADR 0010):
+ *   se comparan protocolo y host. No se usa `origin`, que en Node vale `'null'`
+ *   para los esquemas propios.
+ * - Ninguna URL `file://` se considera de la app: ni para navegar, ni para
+ *   conceder permisos, ni como remitente IPC.
  */
 export function isAppUrl(candidateUrl: string | undefined, appEntryUrl: string): boolean {
   if (!candidateUrl) return false
@@ -21,12 +24,8 @@ export function isAppUrl(candidateUrl: string | undefined, appEntryUrl: string):
     return false
   }
 
-  if (entry.protocol === 'file:') {
-    return (
-      candidate.protocol === 'file:' &&
-      candidate.host === entry.host &&
-      normalizeFilePath(candidate.pathname) === normalizeFilePath(entry.pathname)
-    )
+  if (entry.protocol === 'app:') {
+    return candidate.protocol === 'app:' && candidate.host === entry.host
   }
 
   if (entry.protocol === 'http:' || entry.protocol === 'https:') {
@@ -36,20 +35,21 @@ export function isAppUrl(candidateUrl: string | undefined, appEntryUrl: string):
   return false
 }
 
-// En Windows la letra de unidad y las mayúsculas de la ruta no son significativas.
-function normalizeFilePath(pathname: string): string {
-  return decodeURIComponent(pathname).toLowerCase()
-}
-
 /**
  * Permisos de Chromium que la app concede: solo Web MIDI (ADR 0001 D1).
  * Cualquier otro permiso se deniega.
  *
- * Por qué también `midiSysex`: comprobado en Electron 45.6.1 (Chromium 156),
- * un `navigator.requestMIDIAccess()` sin SysEx llega al request handler como
- * `midiSysex` (desde Chrome 124 todo Web MIDI pasa por ese permiso) y los
- * detalles no indican si se pidió SysEx. Si se deniega, falla también el MIDI
- * normal. El renderer no debe pedir `{ sysex: true }` salvo que una ADR lo justifique.
+ * Por qué también `midiSysex` (ADR 0010 D7, comprobado en Electron 45.6.1 /
+ * Chromium 156): `navigator.requestMIDIAccess()` y `requestMIDIAccess({ sysex: true })`
+ * llegan **igual** al request handler, como `midiSysex` y con los mismos
+ * detalles (solo `isMainFrame` y `requestingUrl`), así que `main` no puede
+ * distinguirlos. Si se deniega `midiSysex`, falla también el MIDI normal.
+ *
+ * Por eso se conceden solo a la URL de la app y la protección frente a SysEx
+ * está en el renderer: un único módulo de acceso que pide MIDI sin argumentos y
+ * rechaza un acceso con `sysexEnabled`, más reglas de ESLint y un test (tarea de
+ * `front`). Sin `{ sysex: true }`, el navegador desactiva el envío de SysEx.
+ * La F2 añadirá `media` (solo audio) según la ADR 0007.
  */
 export const GRANTED_PERMISSIONS: ReadonlySet<string> = new Set(['midi', 'midiSysex'])
 

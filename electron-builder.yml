@@ -30,9 +30,23 @@ nsis:
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
 
-# La recompilación de módulos nativos (better-sqlite3, más adelante) la hace
-# `electron-builder install-app-deps` en el postinstall.
+# No se recompilan módulos nativos: `better-sqlite3` 13 usa Node-API y trae el
+# binario de Windows x64 (ADR 0009). Solo se aceptan módulos nativos Node-API
+# con binario precompilado para win32-x64.
 npmRebuild: false
+
+# Fuses de Electron endurecidos (ADR 0010 D4). Solo cambian el ejecutable
+# empaquetado: `npm run dev`, `npm run preview` y `check:native` usan el
+# Electron de node_modules y no se ven afectados.
+# grantFileProtocolExtraPrivileges se puede desactivar porque la app ya no se
+# carga desde file:// sino desde app://sona/.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
 
 # Sin autoactualización por ahora.
 publish: null

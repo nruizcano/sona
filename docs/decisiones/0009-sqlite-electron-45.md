@@ -66,6 +66,7 @@ Comprobado también en npm (2026-12-04): Drizzle **0.45.4** (la estable, `latest
 ### D2. Sin recompilación de módulos nativos
 
 - `package.json`: el `postinstall` pasa de `install-electron && electron-builder install-app-deps` a **`install-electron`**.
+- `package.json`: **`"allowScripts": { "better-sqlite3": false }`** (lo escribe `npm install-scripts deny better-sqlite3`). Añadido en la implementación (2026-12-05): con npm 11, `npm ci` lanzaba por su cuenta el `node-gyp rebuild` implícito de `better-sqlite3`, porque el paquete trae `binding.gyp`. En un PC sin Visual Studio, `npm ci` fallaría. Con esta línea npm no ejecuta ese script y se usa el binario precompilado; `check:native` (D3) comprueba que carga. Si se actualiza `better-sqlite3`, hay que revisar que el paquete siga sin necesitar su script de instalación.
 - `electron-builder.yml`: se mantiene `npmRebuild: false` y se cambia su comentario: "No se recompilan módulos nativos: `better-sqlite3` 13 usa Node-API y trae el binario de Windows x64 (ADR 0009)".
 - **Regla para el futuro:** solo se aceptan módulos nativos que sean **Node-API con binario precompilado para `win32-x64`** (por ejemplo, los de `napi-rs`). Si alguno no lo fuera, hace falta una ADR que vuelva a introducir la recompilación.
 
@@ -144,6 +145,7 @@ La autora aceptó todas las recomendaciones.
 1. ¿Instalas **Node 24 LTS** en tu PC y pasamos el proyecto y la CI a Node 24 (D4)? Respuesta: **sí**. Alternativa: Node 22.22.2 o posterior.
 2. ¿Aceptas quitar `electron-builder install-app-deps` del `postinstall` en lugar de instalar Visual Studio Build Tools (D2)? Respuesta: **sí**.
 3. ¿Recortamos los binarios de otras plataformas del instalador (D6, unos 25 MB menos)? Respuesta: **sí, pero cuando haya instalador real**; no corre prisa.
+4. (Surgida en la implementación, 2026-12-05.) ¿Aceptas `allowScripts` con `better-sqlite3: false` para que `npm ci` no ejecute `node-gyp` (D2)? Respuesta: **sí**.
 
 ---
 

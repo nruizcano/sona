@@ -1,6 +1,7 @@
 # CI de Sona: comprueba tipos, estilo, tests y build en cada PR y en cada push
 # a develop/main. Corre en Windows porque la app se desarrolla y ejecuta allí
-# y porque habrá módulos nativos (better-sqlite3, ADR 0001 D7).
+# y porque tiene un módulo nativo (better-sqlite3 13, Node-API, ADR 0009).
+# Node 24 LTS (`.nvmrc`): el mismo Node que trae Electron 45 (ADR 0009 D4).
 name: CI
 
 on:
@@ -43,6 +44,10 @@ jobs:
 
       - name: Tests
         run: npm run test
+
+      # better-sqlite3 debe cargar con el Node de Electron sin recompilar (ADR 0009 D3).
+      - name: Módulo nativo con Electron
+        run: npm run check:native
 
       # `npm run build` repetiría el typecheck; aquí solo se compila.
       - name: Build
