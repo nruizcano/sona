@@ -12,6 +12,14 @@ files:
   - out/**/*
   - resources/**/*
   - '!resources/**/*.md'
+  # better-sqlite3 (ADR 0009 D6): solo se usa el binario precompilado de
+  # Windows x64 (prebuilds/win32-x64.node). Fuera el código fuente de SQLite y
+  # del módulo (deps/, src/, binding.gyp) y los binarios de otras plataformas:
+  # unos 25 MB menos. `lib/binding.js` carga prebuilds/win32-x64.node.
+  - '!node_modules/better-sqlite3/{deps,src}/**'
+  - '!node_modules/better-sqlite3/binding.gyp'
+  - '!node_modules/better-sqlite3/prebuilds/{darwin,linux,linuxmusl}-*.node'
+  - '!node_modules/better-sqlite3/prebuilds/win32-arm64.node'
 asarUnpack:
   - resources/**
 

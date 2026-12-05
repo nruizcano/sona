@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { Menu, app, ipcMain, session, type BrowserWindow } from 'electron'
+import { startStorage } from './db/startup'
 import { createIpcHandlers, registerIpcHandlers } from './ipc'
 import { startI18n } from './i18n/startup'
 import { APP_ENTRY_URL } from './security/appProtocol'
@@ -10,7 +11,6 @@ import {
   registerAppScheme
 } from './security/install'
 import { isAppUrl } from './security/policy'
-import { createJsonFileSettingsStore } from './settings/store'
 import { createMainWindow } from './window'
 
 const APP_USER_MODEL_ID = 'com.sona.app'
@@ -46,13 +46,22 @@ if (!app.requestSingleInstanceLock()) {
 
   installNavigationGuards(appEntryUrl)
 
-  // Idioma (ADR 0012 D3), antes de `ready`: lee la preferencia, calcula el
-  // idioma efectivo, fija `--lang` de Chromium e inicializa i18next de main.
-  // Provisional: los ajustes van en userData/settings.json hasta que exista la
-  // tabla `settings` de SQLite (ver src/main/settings/store.ts).
-  const settings = createJsonFileSettingsStore(join(app.getPath('userData'), 'settings.json'))
+  // Base de datos (ADR 0009 D5), antes de `ready` y antes del idioma: abre
+  // userData/sona.db, aplica las migraciones (el build las copia a
+  // out/main/migrations) y copia una vez el antiguo settings.json a la tabla
+  // `settings`. Solo la abre la instancia principal (bloqueo de instancia única).
+  const storage = startStorage({
+    userDataDir: app.getPath('userData'),
+    migrationsFolder: join(__dirname, 'migrations')
+  })
+  app.on('will-quit', () => {
+    storage.close()
+  })
+
+  // Idioma (ADR 0012 D3), antes de `ready`: lee la preferencia de `settings`,
+  // calcula el idioma efectivo, fija `--lang` de Chromium e inicializa i18next.
   const i18n = startI18n({
-    store: settings,
+    store: storage.settings,
     getSystemLanguages: () => app.getPreferredSystemLanguages(),
     setChromiumLanguage: (locale) => app.commandLine.appendSwitch('lang', locale)
   })

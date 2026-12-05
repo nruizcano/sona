@@ -8,3 +8,5 @@ docs
 .claude
 .github
 *.md
+# Migraciones generadas por drizzle-kit (no se reformatean)
+src/main/db/migrations
