@@ -28,7 +28,7 @@ export const BACKUPS_DIR_NAME = 'backups'
 export const DAMAGED_DIR_NAME = 'damaged'
 /**
  * Copias de la BD anterior, apartadas al empezar con una BD vacía para que la
- * rotación nunca las borre (decisión de la autora, 2026-12-05). Nunca se
+ * rotación nunca las borre (decisión de la autora, 2026-12-06). Nunca se
  * borran automáticamente ni se ofrecen en "Restaurar copia…".
  */
 export const PREVIOUS_DIR_NAME = 'previous'
