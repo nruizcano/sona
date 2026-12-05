@@ -22,5 +22,9 @@ Fecha: AAAA-MM-DD
 | [0005](0005-importar-exportar-musicxml-midi.md) | Importar/exportar MusicXML (conversor propio con fast-xml-parser) y MIDI (@tonejs/midi); sin OSMD; pruebas de ida y vuelta | aceptada |
 | [0006](0006-control-gasto-ia.md) | Control del gasto de IA: pasarela única, contabilidad local con `usage`, estimación previa, límite mensual en euros (tipo del BCE), saldo agotado como error tipado y coste por ficha | aceptada |
 | [0007](0007-grabacion-audio-interpretacion.md) | Audio de la interpretación (F2): getUserMedia + AudioWorklet, WAV 24 bits en disco, MIDI sincronizado, MP3 con Mediabunny; spike del FP-30X | aceptada |
+| [0008](0008-contrato-ipc.md) | Contrato IPC: esquemas con zod 4 en `src/shared/ipc/`, sobre `{ ok, value } \| { ok, error }`, errores con código (texto en el front), eventos, progreso y cancelación; preload sin zod | aceptada |
+| [0009](0009-sqlite-electron-45.md) | SQLite en Electron 45: better-sqlite3 13 (Node-API, binario incluido) + Drizzle 0.45 sin recompilar; fuera `install-app-deps`; Node 24 LTS en desarrollo y CI; `node:sqlite` como sustituto futuro (precisa la ADR 0001 D7) | aceptada |
+| [0010](0010-protocolo-app-y-web-midi-sysex.md) | Cargar la app desde `app://sona/` (no `file://`), *fuses* endurecidos; `midiSysex` concedido (inevitable) con SysEx prohibido en el front | aceptada |
+| [0011](0011-tests-renderer.md) | Tests del renderer: proyectos de Vitest (`node` y `renderer`), jsdom + Testing Library, `window.sona` simulado; MIDI, audio y dibujo detrás de interfaces | aceptada |
 
 Notas de viabilidad (no son ADRs): [vídeo MP4, Descubrir, PDF e importar PDF](../arquitectura/viabilidad-fases-3-4.md).
