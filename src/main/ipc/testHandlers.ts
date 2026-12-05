@@ -1,0 +1,18 @@
+import type { IpcHandlers } from './dispatch'
+
+/**
+ * Handlers para los tests del despacho y del router: cada canal falla si se
+ * llama. Cada test sustituye solo los que usa. Así, al añadir un canal al
+ * contrato, estos tests no cambian.
+ */
+export function failingHandlers(overrides: Partial<IpcHandlers> = {}): IpcHandlers {
+  const fail = (channel: string) => () => {
+    throw new Error(`handler de test sin implementar: ${channel}`)
+  }
+  return {
+    'app:getVersion': fail('app:getVersion'),
+    'i18n:getSettings': fail('i18n:getSettings'),
+    'i18n:setSettings': fail('i18n:setSettings'),
+    ...overrides
+  }
+}

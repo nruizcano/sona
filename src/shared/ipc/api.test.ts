@@ -1,5 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type { IpcChannelResult, SonaApi, SonaApiShape, Unsubscribe } from './api'
+import type { I18nSettings } from '../i18n/schema'
 import type { IpcError } from './errors'
 import type { IpcResult } from './result'
 
@@ -17,9 +18,36 @@ describe('SonaApi', () => {
     >()
   })
 
+  it('i18n.getSettings() no recibe argumentos y devuelve los ajustes', () => {
+    expectTypeOf<SonaApi['i18n']['getSettings']>().parameters.toEqualTypeOf<[]>()
+    expectTypeOf<SonaApi['i18n']['getSettings']>().returns.toEqualTypeOf<
+      Promise<IpcResult<I18nSettings, 'INVALID_INPUT' | 'INTERNAL'>>
+    >()
+  })
+
+  it('i18n.setSettings() recibe solo los campos que cambian (ADR 0012 D4)', () => {
+    type Input = Parameters<SonaApi['i18n']['setSettings']>[0]
+    expectTypeOf<Input>().toEqualTypeOf<{
+      localePreference?: 'system' | 'es' | 'en-GB' | undefined
+      noteNaming?: 'solfege' | 'letters' | undefined
+      chordNaming?: 'american' | 'latin' | undefined
+    }>()
+    expectTypeOf<SonaApi['i18n']['setSettings']>().returns.toEqualTypeOf<
+      Promise<IpcResult<I18nSettings, 'INVALID_INPUT' | 'INTERNAL'>>
+    >()
+    expectTypeOf<I18nSettings>().toEqualTypeOf<{
+      localePreference: 'system' | 'es' | 'en-GB'
+      effectiveLocale: 'es' | 'en-GB'
+      systemLanguages: string[]
+      noteNaming: 'solfege' | 'letters'
+      chordNaming: 'american' | 'latin'
+    }>()
+  })
+
   it('solo tiene los dominios del contrato', () => {
-    expectTypeOf<keyof SonaApi>().toEqualTypeOf<'app'>()
+    expectTypeOf<keyof SonaApi>().toEqualTypeOf<'app' | 'i18n'>()
     expectTypeOf<keyof SonaApi['app']>().toEqualTypeOf<'getVersion'>()
+    expectTypeOf<keyof SonaApi['i18n']>().toEqualTypeOf<'getSettings' | 'setSettings'>()
   })
 })
 

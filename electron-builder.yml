@@ -15,6 +15,13 @@ files:
 asarUnpack:
   - resources/**
 
+# Idiomas de Chromium que se empaquetan (ADR 0012 D6): los dos de la app y
+# en-US como reserva de Chromium. Ahorra unos 47 MB sin comprimir.
+electronLanguages:
+  - es
+  - en-GB
+  - en-US
+
 win:
   target:
     - target: nsis
@@ -29,6 +36,14 @@ nsis:
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
+  # Instalador en español o en inglés según el idioma de Windows, sin selector
+  # (ADR 0012 D6). en_GB no se puede usar: NSIS no tiene tabla de inglés
+  # británico y no compila; el inglés es el estándar (en_US).
+  installerLanguages:
+    - en_US
+    - es_ES
+  multiLanguageInstaller: true
+  displayLanguageSelector: false
 
 # No se recompilan módulos nativos: `better-sqlite3` 13 usa Node-API y trae el
 # binario de Windows x64 (ADR 0009). Solo se aceptan módulos nativos Node-API

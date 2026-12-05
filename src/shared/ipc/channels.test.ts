@@ -20,7 +20,8 @@ describe('canales IPC', () => {
     const maps: readonly ChannelMap[] = [IPC_CHANNELS, IPC_EVENTS]
     for (const map of maps) {
       for (const [domain, actions] of Object.entries(map)) {
-        expect(domain).toMatch(/^[a-z][a-zA-Z]*$/)
+        // Letras y dígitos (`i18n`), empezando por minúscula.
+        expect(domain).toMatch(/^[a-z][a-zA-Z0-9]*$/)
         for (const [action, channel] of Object.entries(actions)) {
           expect(action).toMatch(/^[a-z][a-zA-Z]*$/)
           expect(channel).toBe(`${domain}:${action}`)

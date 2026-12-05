@@ -63,6 +63,11 @@ export default defineConfig(
       ]
     }
   },
+  // `no-restricted-syntax` del renderer: todas las prohibiciones van en este
+  // bloque (si otro bloque declarara la regla, la sustituiría en vez de sumarse).
+  // - Web MIDI sin SysEx (ADR 0010 D7). Lo comprueba src/renderer/src/midi/lintRules.test.ts.
+  // - Sin toLocaleString/toLocaleDateString/toLocaleTimeString: usan el idioma por
+  //   defecto y no el de la app (ADR 0012 D7). Lo comprueba scripts/eslintRules.test.mjs.
   {
     files: ['src/renderer/**/*.{ts,tsx}'],
     rules: {
@@ -71,6 +76,11 @@ export default defineConfig(
         {
           selector: "Property[key.name='sysex'], Property[key.value='sysex']",
           message: 'Sona no usa SysEx (ADR 0010).'
+        },
+        {
+          selector:
+            'MemberExpression[property.name=/^toLocale(Date|Time)?String$/], MemberExpression[property.value=/^toLocale(Date|Time)?String$/]',
+          message: 'Usa useFormatters() (ADR 0012 D7).'
         }
       ]
     }
@@ -85,7 +95,14 @@ export default defineConfig(
         {
           patterns: [
             {
-              group: ['zod', 'zod/*', '@shared/ipc/contract', '@shared/domain', '@shared/domain/*'],
+              group: [
+                'zod',
+                'zod/*',
+                '@shared/ipc/contract',
+                '@shared/domain',
+                '@shared/domain/*',
+                '@shared/i18n/schema'
+              ],
               allowTypeImports: true,
               message:
                 'El preload (sandbox) solo puede importar electron y @shared/ipc/channels. Usa import type para los tipos.'

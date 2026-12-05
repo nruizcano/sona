@@ -23,6 +23,84 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
     invalidInputs: [null, {}, 'x', 1],
     validOutputs: ['0.1.0', '1.2.3-beta.1'],
     invalidOutputs: [undefined, null, 1, { version: '0.1.0' }]
+  },
+  'i18n:getSettings': {
+    validInputs: [undefined],
+    invalidInputs: [null, {}, 'es', 1],
+    validOutputs: [
+      {
+        localePreference: 'system',
+        effectiveLocale: 'es',
+        systemLanguages: ['es-ES', 'en-GB', 'de-DE'],
+        noteNaming: 'solfege',
+        chordNaming: 'american'
+      },
+      {
+        localePreference: 'en-GB',
+        effectiveLocale: 'en-GB',
+        systemLanguages: [],
+        noteNaming: 'letters',
+        chordNaming: 'latin'
+      }
+    ],
+    invalidOutputs: [
+      undefined,
+      'es',
+      // El idioma efectivo nunca es 'system'.
+      {
+        localePreference: 'system',
+        effectiveLocale: 'system',
+        systemLanguages: [],
+        noteNaming: 'solfege',
+        chordNaming: 'american'
+      },
+      // Falta systemLanguages.
+      {
+        localePreference: 'es',
+        effectiveLocale: 'es',
+        noteNaming: 'solfege',
+        chordNaming: 'american'
+      },
+      {
+        localePreference: 'en',
+        effectiveLocale: 'en-GB',
+        systemLanguages: [],
+        noteNaming: 'solfege',
+        chordNaming: 'american'
+      }
+    ]
+  },
+  'i18n:setSettings': {
+    validInputs: [
+      {},
+      { localePreference: 'system' },
+      { localePreference: 'en-GB' },
+      { noteNaming: 'letters' },
+      { localePreference: 'es', noteNaming: 'solfege', chordNaming: 'latin' }
+    ],
+    invalidInputs: [
+      undefined,
+      null,
+      'en-GB',
+      { localePreference: 'en' },
+      { localePreference: 'en-US' },
+      { localePreference: 'de' },
+      { noteNaming: 'german' },
+      { chordNaming: 'roman' },
+      // Solo main decide el idioma efectivo: el renderer no puede fijarlo.
+      { effectiveLocale: 'es' },
+      { systemLanguages: ['es-ES'] }
+    ],
+    validOutputs: [
+      {
+        localePreference: 'es',
+        effectiveLocale: 'es',
+        systemLanguages: ['en-US'],
+        noteNaming: 'solfege',
+        chordNaming: 'american'
+      }
+    ],
+    invalidOutputs: [undefined, {}, { localePreference: 'es' }]
   }
 }
 
