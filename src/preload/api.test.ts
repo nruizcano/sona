@@ -25,6 +25,17 @@ describe('createSonaApi', () => {
     expect(transport.invoke).toHaveBeenCalledWith('app:getVersion')
     expect(transport.invoke.mock.calls[0]).toHaveLength(1)
   })
+
+  it('i18n.getSettings() y i18n.setSettings(patch) llaman a sus canales (ADR 0012 D4)', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    await api.i18n.getSettings()
+    await api.i18n.setSettings({ localePreference: 'en-GB' })
+    expect(transport.invoke.mock.calls).toEqual([
+      ['i18n:getSettings'],
+      ['i18n:setSettings', { localePreference: 'en-GB' }]
+    ])
+  })
 })
 
 describe('buildApi (canales y eventos de ejemplo)', () => {

@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { I18nSettingsPatchSchema, I18nSettingsSchema } from '../i18n/schema'
 import type { IpcChannel, IpcEvent } from './channels'
 import type { IpcErrorCode } from './errors'
 
@@ -30,7 +31,10 @@ export interface EventSpec {
 }
 
 export const ipcContract = {
-  'app:getVersion': { input: z.void(), output: z.string(), errors: [] }
+  'app:getVersion': { input: z.void(), output: z.string(), errors: [] },
+  // ADR 0012 D4. `setSettings` solo cambia los campos que recibe y devuelve los ajustes completos.
+  'i18n:getSettings': { input: z.void(), output: I18nSettingsSchema, errors: [] },
+  'i18n:setSettings': { input: I18nSettingsPatchSchema, output: I18nSettingsSchema, errors: [] }
 } as const satisfies Record<IpcChannel, ChannelSpec>
 
 export const ipcEvents = {} as const satisfies Record<IpcEvent, EventSpec>

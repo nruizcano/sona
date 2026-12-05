@@ -42,6 +42,10 @@ jobs:
       - name: Formato (Prettier)
         run: npm run format:check
 
+      # Textos escritos a mano en JSX o en atributos del renderer (ADR 0012 D5).
+      - name: Textos sin traducir (i18next-cli lint)
+        run: npm run i18n:lint
+
       - name: Tests
         run: npm run test
 

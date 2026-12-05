@@ -22,6 +22,11 @@ export type ChannelMap = Readonly<Record<string, Readonly<Record<string, string>
 export const IPC_CHANNELS = {
   app: {
     getVersion: 'app:getVersion'
+  },
+  // Idioma y notación (ADR 0012 D4).
+  i18n: {
+    getSettings: 'i18n:getSettings',
+    setSettings: 'i18n:setSettings'
   }
 } as const satisfies ChannelMap
 

@@ -1,15 +1,25 @@
 import { useEffect, useState } from 'react'
-import { GENERIC_ERROR_TEXT, getErrorMessage } from './lib/errorMessages'
+import { useTranslation } from 'react-i18next'
+import type { IpcError } from '@shared/ipc/errors'
+import { APP_NAME } from './appInfo'
+import { useErrorMessage } from './lib/errorMessages'
 import { isMidiSupported } from './midi/access'
+import { LanguageSettings } from './settings/LanguageSettings'
 
 type VersionState =
-  { status: 'loading' } | { status: 'ready'; version: string } | { status: 'error'; text: string }
+  | { status: 'loading' }
+  | { status: 'ready'; version: string }
+  /** `error: null` si el puente rechazó la promesa. */
+  | { status: 'error'; error: IpcError | null }
 
 /**
  * Pantalla mínima del andamiaje: comprueba el puente `window.sona` y si
- * Web MIDI está disponible. Las pantallas reales son de `front`.
+ * Web MIDI está disponible, y monta el selector de idioma (ADR 0012) para
+ * poder probarlo a mano hasta que exista la pantalla de Ajustes.
  */
 export function App(): React.JSX.Element {
+  const { t } = useTranslation()
+  const errorMessage = useErrorMessage()
   const [version, setVersion] = useState<VersionState>({ status: 'loading' })
   const midiAvailable = isMidiSupported()
 
@@ -21,14 +31,14 @@ export function App(): React.JSX.Element {
         setVersion(
           result.ok
             ? { status: 'ready', version: result.value }
-            : { status: 'error', text: getErrorMessage(result.error).text }
+            : { status: 'error', error: result.error }
         )
       },
       (error: unknown) => {
         // El preload no lanza por errores de la operación (ADR 0008 D5): si la
         // promesa se rechaza es un fallo del puente.
         console.error('[ipc] app:getVersion rechazada', error)
-        if (!cancelled) setVersion({ status: 'error', text: GENERIC_ERROR_TEXT })
+        if (!cancelled) setVersion({ status: 'error', error: null })
       }
     )
     return () => {
@@ -38,19 +48,20 @@ export function App(): React.JSX.Element {
 
   return (
     <main className="app">
-      <h1>Sona</h1>
+      <h1>{APP_NAME}</h1>
       <dl>
-        <dt>Versión</dt>
+        <dt>{t('version')}</dt>
         <dd>
           {version.status === 'ready'
             ? version.version
             : version.status === 'error'
-              ? version.text
-              : '…'}
+              ? errorMessage(version.error).text
+              : t('loading')}
         </dd>
-        <dt>Web MIDI</dt>
-        <dd>{midiAvailable ? 'disponible' : 'no disponible'}</dd>
+        <dt>{t('webMidi')}</dt>
+        <dd>{midiAvailable ? t('midiAvailable') : t('midiUnavailable')}</dd>
       </dl>
+      <LanguageSettings />
     </main>
   )
 }

@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { describe, expect, it, vi, type Mock } from 'vitest'
 import { dispatch, toValidationIssues, type IpcHandlers, type IpcLogger } from './dispatch'
 import { AppError } from './errors'
+import { failingHandlers } from './testHandlers'
 
 type LogFn = IpcLogger['warn']
 
@@ -10,7 +11,7 @@ function fakeLogger(): { warn: Mock<LogFn>; error: Mock<LogFn> } {
 }
 
 function handlersWith(getVersion: IpcHandlers['app:getVersion']): IpcHandlers {
-  return { 'app:getVersion': getVersion }
+  return failingHandlers({ 'app:getVersion': getVersion })
 }
 
 const okHandlers = handlersWith(() => '1.2.3')

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ALL_IPC_CHANNELS } from '@shared/ipc/channels'
 import type { IpcHandlers, IpcLogger } from './dispatch'
 import { registerIpcHandlers } from './router'
+import { failingHandlers } from './testHandlers'
 
 type Listener = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
 
@@ -28,14 +29,14 @@ const silentLogger: IpcLogger = { warn: vi.fn(), error: vi.fn() }
 describe('registerIpcHandlers', () => {
   it('registra exactamente los canales del contrato', () => {
     const { ipcMain, listeners } = fakeIpcMain()
-    const handlers: IpcHandlers = { 'app:getVersion': () => '1.0.0' }
+    const handlers: IpcHandlers = failingHandlers({ 'app:getVersion': () => '1.0.0' })
     registerIpcHandlers(ipcMain, handlers, isTrusted, { validateOutput: true })
     expect([...listeners.keys()].sort()).toEqual([...ALL_IPC_CHANNELS].sort())
   })
 
   it('despacha las peticiones de la app y devuelve el sobre', async () => {
     const { ipcMain, listeners } = fakeIpcMain()
-    registerIpcHandlers(ipcMain, { 'app:getVersion': () => '1.0.0' }, isTrusted, {
+    registerIpcHandlers(ipcMain, failingHandlers({ 'app:getVersion': () => '1.0.0' }), isTrusted, {
       validateOutput: true
     })
     const listener = listeners.get('app:getVersion')
@@ -50,7 +51,7 @@ describe('registerIpcHandlers', () => {
   it('rechaza un remitente no fiable sin llamar al handler', () => {
     const { ipcMain, listeners } = fakeIpcMain()
     const handler = vi.fn(() => '1.0.0')
-    registerIpcHandlers(ipcMain, { 'app:getVersion': handler }, isTrusted, {
+    registerIpcHandlers(ipcMain, failingHandlers({ 'app:getVersion': handler }), isTrusted, {
       validateOutput: true,
       logger: silentLogger
     })

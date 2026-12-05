@@ -1,11 +1,18 @@
+import { useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import type { IpcError, IpcErrorCode } from '@shared/ipc/errors'
+import { useFormatters, type Formatters } from '../i18n/format'
 
 /**
- * Textos de la interfaz para los errores IPC (ADR 0008, opción A de "Mensajes
- * de error" y D7). `main` envía solo un código; el texto lo decide el front.
+ * Textos de la interfaz para los errores IPC (ADR 0008 D7 y ADR 0012 D12
+ * punto 3). `main` envía solo un código; el texto sale del *namespace*
+ * `errors` del catálogo del idioma efectivo, y las cantidades se formatean con
+ * `useFormatters()`.
  *
  * `ERROR_MESSAGES` es exhaustivo por tipo: si `back` añade un código a
- * `IPC_ERROR_CODES`, el typecheck del renderer falla hasta que se traduzca aquí.
+ * `IPC_ERROR_CODES`, el typecheck del renderer falla hasta que se traduzca aquí
+ * (y en los catálogos).
  */
 
 /** Acción que la interfaz puede ofrecer junto al mensaje (botón o enlace). */
@@ -23,67 +30,58 @@ export interface UiErrorMessage {
   readonly action?: UiErrorAction
 }
 
+/** Lo que necesita cada traductor: textos y formatos del idioma efectivo. */
+export interface ErrorMessageContext {
+  readonly t: TFunction<'errors'>
+  readonly fmt: Formatters
+}
+
 /** Traductor de cada código: recibe el error con sus `details` tipados. */
 export type ErrorMessageMap = {
-  readonly [K in IpcErrorCode]: (error: IpcError<K>) => UiErrorMessage
+  readonly [K in IpcErrorCode]: (error: IpcError<K>, context: ErrorMessageContext) => UiErrorMessage
 }
 
-/** Mensaje genérico para los errores que son bugs, no situaciones de la usuaria. */
-export const GENERIC_ERROR_TEXT = 'Algo ha fallado. Vuelve a intentarlo.'
-
-const amountFormat = new Intl.NumberFormat('es-ES', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2
+const generic = (_error: IpcError, { t }: ErrorMessageContext): UiErrorMessage => ({
+  text: t('generic')
 })
 
-/** `0.15` → `"0,15 USD"`. Anthropic factura en USD (ADR 0006 D3). */
-function formatUsd(amount: number): string {
-  return `${amountFormat.format(amount)} USD`
-}
-
-/** `12` → `"12,00 €"`. */
-function formatEur(amount: number): string {
-  return `${amountFormat.format(amount)} €`
-}
-
-const OPEN_SETTINGS: UiErrorAction = { kind: 'openSettings', label: 'Ir a Ajustes' }
+const openSettings = (t: TFunction<'errors'>): UiErrorAction => ({
+  kind: 'openSettings',
+  label: t('actions.openSettings')
+})
 
 export const ERROR_MESSAGES: ErrorMessageMap = {
   // Bugs (del renderer o de main): mensaje genérico (ADR 0008 D7).
-  INVALID_INPUT: () => ({ text: GENERIC_ERROR_TEXT }),
-  INTERNAL: () => ({ text: GENERIC_ERROR_TEXT }),
+  INVALID_INPUT: generic,
+  INTERNAL: generic,
 
   // Comunes.
-  NOT_FOUND: () => ({ text: 'No se ha encontrado. Puede que se haya borrado.' }),
-  CONFLICT: () => ({
-    text: 'Esto ha cambiado mientras lo editabas. Se recargará la última versión guardada.'
-  }),
-  CANCELLED: () => ({ text: 'Operación cancelada.' }),
+  NOT_FOUND: (_error, { t }) => ({ text: t('codes.NOT_FOUND') }),
+  CONFLICT: (_error, { t }) => ({ text: t('codes.CONFLICT') }),
+  CANCELLED: (_error, { t }) => ({ text: t('codes.CANCELLED') }),
 
   // IA (textos de la ADR 0006 D1).
-  NO_API_KEY: () => ({
-    text: 'Para usar la IA, añade tu clave de la API de Anthropic en Ajustes.',
-    action: OPEN_SETTINGS
+  NO_API_KEY: (_error, { t }) => ({ text: t('codes.NO_API_KEY'), action: openSettings(t) }),
+  INVALID_API_KEY: (_error, { t }) => ({
+    text: t('codes.INVALID_API_KEY'),
+    action: openSettings(t)
   }),
-  INVALID_API_KEY: () => ({
-    text: 'La clave de la API no es válida o ha caducado.',
-    action: OPEN_SETTINGS
+  BUDGET_EXCEEDED: ({ details }, { t, fmt }) => ({
+    text: t('codes.BUDGET_EXCEEDED', { limit: fmt.eur(details.limitEur) }),
+    action: openSettings(t)
   }),
-  BUDGET_EXCEEDED: ({ details }) => ({
-    text: `Esta acción superaría tu límite mensual de gasto en IA (${formatEur(details.limitEur)}). La IA queda en pausa hasta el mes que viene o hasta que subas el límite.`,
-    action: OPEN_SETTINGS
+  CONFIRMATION_REQUIRED: ({ details }, { t, fmt }) => ({
+    text: t('codes.CONFIRMATION_REQUIRED', {
+      typical: fmt.usd(details.typicalUsd),
+      worstCase: fmt.usd(details.worstCaseUsd)
+    }),
+    action: { kind: 'confirm', label: t('actions.confirm') }
   }),
-  CONFIRMATION_REQUIRED: ({ details }) => ({
-    text: `Esta acción costará unos ${formatUsd(details.typicalUsd)} (como mucho ${formatUsd(details.worstCaseUsd)}). ¿Quieres continuar?`,
-    action: { kind: 'confirm', label: 'Continuar' }
+  CREDIT_EXHAUSTED: (_error, { t }) => ({
+    text: t('codes.CREDIT_EXHAUSTED'),
+    action: { kind: 'openAnthropicConsole', label: t('actions.openAnthropicConsole') }
   }),
-  CREDIT_EXHAUSTED: () => ({
-    text: 'Tu cuenta de Anthropic se ha quedado sin saldo. Recarga créditos en la consola y vuelve a intentarlo.',
-    action: { kind: 'openAnthropicConsole', label: 'Abrir consola' }
-  }),
-  PROVIDER_LIMIT: () => ({
-    text: 'Has llegado al límite de gasto que fijaste en la consola de Anthropic.'
-  })
+  PROVIDER_LIMIT: (_error, { t }) => ({ text: t('codes.PROVIDER_LIMIT') })
 }
 
 /** Códigos que indican un bug: se registran en consola además de mostrar el genérico. */
@@ -93,12 +91,29 @@ const BUG_CODES: ReadonlySet<IpcErrorCode> = new Set<IpcErrorCode>(['INVALID_INP
  * Traduce un error IPC al mensaje que ve la usuaria. Nunca usa `error.message`
  * (es técnico). Para `INVALID_INPUT` e `INTERNAL` lo registra en consola.
  */
-export function getErrorMessage(error: IpcError): UiErrorMessage {
+export function getErrorMessage(error: IpcError, context: ErrorMessageContext): UiErrorMessage {
   if (BUG_CODES.has(error.code)) {
     console.error(`[ipc] ${error.code}: ${error.message}`, error.details)
   }
   // TypeScript no puede relacionar la clave con el tipo del error en una unión
   // (correlated union); el mapa ya garantiza la correspondencia por código.
-  const translate = ERROR_MESSAGES[error.code] as (error: IpcError) => UiErrorMessage
-  return translate(error)
+  const translate = ERROR_MESSAGES[error.code] as (
+    error: IpcError,
+    context: ErrorMessageContext
+  ) => UiErrorMessage
+  return translate(error, context)
+}
+
+/**
+ * `getErrorMessage` con los textos y formatos del idioma efectivo. La función
+ * devuelta cambia al cambiar de idioma. Sin error (el puente rechazó la
+ * promesa), devuelve el mensaje genérico.
+ */
+export function useErrorMessage(): (error: IpcError | null) => UiErrorMessage {
+  const { t } = useTranslation('errors')
+  const fmt = useFormatters()
+  return useCallback(
+    (error) => (error ? getErrorMessage(error, { t, fmt }) : { text: t('generic') }),
+    [t, fmt]
+  )
 }
