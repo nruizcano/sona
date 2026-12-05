@@ -93,7 +93,7 @@ describe('runStorageRecovery (ADR 0013 D5)', () => {
       cancelId: 1,
       noLink: true
     })
-    expect(deps.retry).toHaveBeenCalledExactlyOnceWith({ restored: false })
+    expect(deps.retry).toHaveBeenCalledExactlyOnceWith({ restored: false, startEmpty: false })
   })
 
   it('Salir termina sin reintentar', () => {
@@ -178,7 +178,7 @@ describe('runStorageRecovery: BD dañada', () => {
     })
     expect(shown[1]?.message).toMatch(/^¿Restaurar la copia del 5 dic 2026/)
     expect(deps.restoreBackup).toHaveBeenCalledExactlyOnceWith(USER_DATA, NEWEST.path)
-    expect(deps.retry).toHaveBeenCalledExactlyOnceWith({ restored: true })
+    expect(deps.retry).toHaveBeenCalledExactlyOnceWith({ restored: true, startEmpty: false })
   })
 
   it('Elegir otra… lista las copias y confirma la elegida', () => {
@@ -246,7 +246,8 @@ describe('runStorageRecovery: BD dañada', () => {
       cancelId: 1
     })
     expect(deps.moveDatabaseToDamaged).toHaveBeenCalledExactlyOnceWith(USER_DATA)
-    expect(deps.retry).toHaveBeenCalledExactlyOnceWith({ restored: false })
+    // Solo tras confirmar se permite crear una BD vacía (ADR 0013: nunca por error).
+    expect(deps.retry).toHaveBeenCalledExactlyOnceWith({ restored: false, startEmpty: true })
   })
 
   it('sin copias, Cancelar no aparta nada', () => {
@@ -281,5 +282,97 @@ describe('runStorageRecovery: BD dañada', () => {
     expect(shown[0]?.detail).toContain('(5 Dec 2026')
     expect(shown[0]?.detail).toMatch(/Code: SQLITE_NOTADB$/)
     expect(shown[1]?.buttons).toEqual(['Restore', 'Cancel', 'Choose another…'])
+  })
+})
+
+describe('runStorageRecovery: falta sona.db (missing)', () => {
+  const MISSING: StorageFailure = { kind: 'missing', code: 'DATABASE_MISSING' }
+
+  it('con copias: Restaurar copia… · Reintentar · Abrir carpeta · Empezar vacía… · Salir', () => {
+    const { run, shown } = setup(MISSING, ['Salir'])
+    expect(run()).toEqual({ status: 'quit' })
+    expect(shown[0]).toMatchObject({
+      type: 'error',
+      message: 'No se encuentra la base de datos de Sona.',
+      buttons: [
+        'Restaurar copia…',
+        'Reintentar',
+        'Abrir la carpeta de datos',
+        'Empezar con una base de datos vacía…',
+        'Salir'
+      ],
+      defaultId: 0,
+      cancelId: 4
+    })
+    expect(shown[0]?.detail).toContain('(5 dic 2026')
+    expect(shown[0]?.detail).toMatch(/Código: DATABASE_MISSING$/)
+  })
+
+  it('Reintentar no permite crear una BD vacía; si sigue faltando, vuelve el mismo diálogo', () => {
+    const { run, deps, shown } = setup(MISSING, ['Reintentar', 'Salir'], {
+      retry: vi.fn(() => failed(MISSING))
+    })
+    expect(run()).toEqual({ status: 'quit' })
+    expect(deps.retry).toHaveBeenCalledExactlyOnceWith({ restored: false, startEmpty: false })
+    expect(shown[1]).toEqual(shown[0])
+  })
+
+  it('Restaurar copia… restaura y reintenta como restaurada', () => {
+    const { run, deps } = setup(MISSING, ['Restaurar copia…', 'Restaurar'])
+    expect(run()).toEqual({ status: 'ready', storage: READY })
+    expect(deps.restoreBackup).toHaveBeenCalledExactlyOnceWith(USER_DATA, NEWEST.path)
+    expect(deps.retry).toHaveBeenCalledExactlyOnceWith({ restored: true, startEmpty: false })
+  })
+
+  it('sin copias: Reintentar · Abrir carpeta · Empezar vacía… · Salir; empezar pide confirmación', () => {
+    const { run, deps, shown } = setup(
+      MISSING,
+      ['Empezar con una base de datos vacía…', 'Empezar de cero'],
+      { listBackups: () => [] }
+    )
+    expect(run()).toEqual({ status: 'ready', storage: READY })
+    expect(shown[0]?.buttons).toEqual([
+      'Reintentar',
+      'Abrir la carpeta de datos',
+      'Empezar con una base de datos vacía…',
+      'Salir'
+    ])
+    expect(shown[0]?.detail).toMatch(/También puedes empezar con una base de datos vacía\./)
+    // Sin fichero dañado: la confirmación no habla de guardarlo aparte.
+    expect(shown[1]).toMatchObject({
+      detail: 'Empezarás sin canciones ni arreglos.',
+      buttons: ['Empezar de cero', 'Cancelar'],
+      defaultId: 1,
+      cancelId: 1
+    })
+    expect(deps.moveDatabaseToDamaged).toHaveBeenCalledExactlyOnceWith(USER_DATA)
+    expect(deps.retry).toHaveBeenCalledExactlyOnceWith({ restored: false, startEmpty: true })
+  })
+
+  it('si restaurar no pudo devolver la BD a su sitio, Reintentar lleva a missing y no a una BD vacía', () => {
+    const retry = vi.fn(() => failed(MISSING))
+    const { run, shown } = setup(
+      { kind: 'corrupt', code: 'SQLITE_NOTADB' },
+      ['Restaurar copia…', 'Restaurar', 'Reintentar', 'Salir'],
+      {
+        restoreBackup: vi.fn(() => {
+          throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' })
+        }),
+        retry
+      }
+    )
+    expect(run()).toEqual({ status: 'quit' })
+    expect(retry).toHaveBeenCalledExactlyOnceWith({ restored: false, startEmpty: false })
+    expect(shown[3]?.message).toBe('No se encuentra la base de datos de Sona.')
+  })
+
+  it('en inglés británico', () => {
+    const { run, shown } = setup(MISSING, ['Quit'], { listBackups: () => [] }, 'en-GB')
+    run()
+    expect(shown[0]).toMatchObject({
+      message: "Sona can't find its database.",
+      buttons: ['Try again', 'Open data folder', 'Start with an empty database…', 'Quit']
+    })
+    expect(shown[0]?.detail).toMatch(/Code: DATABASE_MISSING$/)
   })
 })

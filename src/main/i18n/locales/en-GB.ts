@@ -32,6 +32,13 @@ export const enGB = {
         detailNoBackup:
           'There are no backups. You can start with an empty database; the damaged file will be kept separately in case it can be recovered.'
       },
+      missing: {
+        message: "Sona can't find its database.",
+        detailWithBackup:
+          'It may have been moved or deleted, or quarantined by your antivirus. If you recover it, put it back in the data folder as sona.db and select Try again. You can also restore the most recent backup ({{date}}) or start with an empty database.',
+        detailNoBackup:
+          'It may have been moved or deleted, or quarantined by your antivirus. If you recover it, put it back in the data folder as sona.db and select Try again. You can also start with an empty database.'
+      },
       newerVersion: {
         message: 'This database is from a newer version of Sona.',
         detail: "Install the latest version of Sona to open it. Your data hasn't been changed."
@@ -58,7 +65,8 @@ export const enGB = {
       startEmptyConfirm: {
         message: 'Start with an empty database?',
         detail:
-          "The damaged file will be kept in the backups folder in case it can be recovered. You'll start with no songs or arrangements."
+          "The damaged file will be kept in the backups folder in case it can be recovered. You'll start with no songs or arrangements.",
+        detailMissing: "You'll start with no songs or arrangements."
       },
       button: {
         retry: 'Try again',

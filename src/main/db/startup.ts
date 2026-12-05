@@ -4,14 +4,21 @@
  * lee de la tabla `settings`. Todo síncrono:
  *
  * 1. Borra los `backups/*.partial` que hayan quedado.
- * 2. Abre `sona.db` y aplica los `PRAGMA` (un fichero que no es SQLite falla aquí).
+ * 2. Si falta `sona.db` pero hay rastro de que existió (marcador, copias,
+ *    `damaged/`), falla (`missing`) **sin crear** una BD vacía, salvo que la
+ *    usuaria haya elegido "Empezar con una base de datos vacía" (`startEmpty`).
+ *    Abre `sona.db`, aplica los `PRAGMA` (un fichero que no es SQLite falla
+ *    aquí) y comprueba que las claves foráneas están activas.
  * 3. Lee el estado de las migraciones. Si la BD es de una versión más nueva,
  *    falla (`newer-version`) **sin tocar nada**.
  * 4. Si hay migraciones pendientes y la BD ya tenía alguna aplicada: espacio
  *    libre, `quick_check` y copia de seguridad (`backup.ts`).
- * 5. Aplica las pendientes (`migrator.ts`).
+ * 5. Aplica las pendientes (`migrator.ts`). Si se confirmaron pero las FK no
+ *    vuelven a quedar activas, la BD ya está migrada: cierra y reabre la
+ *    conexión (que las activa) en vez de darlo por migración fallida.
  * 6. Rota las copias (solo si se hizo una y la migración fue bien).
- * 7. Copia una vez `settings.json` a la tabla `settings` y devuelve el almacén.
+ * 7. Copia una vez `settings.json` a la tabla `settings`, escribe el marcador
+ *    de BD creada (si falta) y devuelve el almacén.
  *
  * Si algo de 2–5 falla, cierra la conexión y devuelve un `StorageFailure`
  * (`failure.ts`); los ajustes pasan a memoria (con `settings.json` si existe)
@@ -20,6 +27,7 @@
  *
  * Sin Electron: recibe las rutas para poder testearlo.
  */
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { migrateLegacySettingsFile, readLegacySettingsFile } from '../settings/legacyFile'
 import { createMemorySettingsStore, type SettingsStore } from '../settings/store'
@@ -28,13 +36,20 @@ import {
   DATABASE_FILE_NAME,
   ensureFreeSpace,
   ensureNotCorrupt,
+  hasPreviousDatabaseTraces,
+  markDatabaseCreated,
   readFreeSpace,
   removePartialBackups,
   rotateBackups,
   type CreateBackupOptions,
   type FreeSpaceReader
 } from './backup'
-import { openDatabase, type DatabaseConnection, type OpenDatabaseOptions } from './client'
+import {
+  openDatabase,
+  type DatabaseConnection,
+  type OpenDatabaseOptions,
+  type RawSqlite
+} from './client'
 import {
   classifyStorageError,
   FAILURE_CODES,
@@ -43,7 +58,7 @@ import {
   type StorageFailure,
   type StoragePhase
 } from './failure'
-import { applyMigrations, readMigrationState } from './migrator'
+import { applyMigrations, ForeignKeysNotRestoredError, readMigrationState } from './migrator'
 import { createSqliteSettingsStore, insertMissingSettings } from './repositories/settings'
 
 export { DATABASE_FILE_NAME } from './backup'
@@ -76,6 +91,12 @@ export interface StorageStartupOptions {
    * 0013 D1).
    */
   restored?: boolean
+  /**
+   * `true` cuando la usuaria eligió "Empezar con una base de datos vacía": se
+   * crea `sona.db` aunque haya rastro de una anterior. Sin él, solo se crea en
+   * el primer arranque de verdad (sin rastro).
+   */
+  startEmpty?: boolean
   logger?: StorageLogger
   deps?: Partial<StorageStartupDeps>
 }
@@ -107,6 +128,17 @@ const DEFAULT_DEPS: StorageStartupDeps = {
   now: () => new Date()
 }
 
+/** Lanza `unknown` (`FOREIGN_KEYS_OFF`) si la conexión no tiene las FK activas. */
+function ensureForeignKeysOn(sqlite: RawSqlite): void {
+  const row = sqlite.prepare('PRAGMA foreign_keys').get() as { foreign_keys?: number } | undefined
+  if (row?.foreign_keys !== 1) {
+    throw new StorageFailureError(
+      { kind: 'unknown', code: FAILURE_CODES.foreignKeysOff },
+      'La conexión no tiene las claves foráneas activas'
+    )
+  }
+}
+
 function errorCode(error: unknown): string {
   const code = (error as NodeJS.ErrnoException | null)?.code
   return typeof code === 'string' ? code : error instanceof Error ? error.name : 'UNKNOWN'
@@ -117,11 +149,13 @@ export function startStorage({
   migrationsFolder,
   appVersion,
   restored = false,
+  startEmpty = false,
   logger = console,
   deps: overrides = {}
 }: StorageStartupOptions): StorageRuntime {
   const deps = { ...DEFAULT_DEPS, ...overrides }
   const legacyPath = join(userDataDir, LEGACY_SETTINGS_FILE_NAME)
+  const databaseFile = join(userDataDir, DATABASE_FILE_NAME)
 
   // 1. Restos de una copia a medias. No impide arrancar.
   try {
@@ -134,9 +168,16 @@ export function startStorage({
   let database: DatabaseConnection | null = null
   let backupPath: string | null = null
   try {
-    // 2. Abrir y PRAGMA.
-    database = deps.openDatabase({ filePath: join(userDataDir, DATABASE_FILE_NAME) })
+    // 2. No crear una BD vacía por error; abrir, PRAGMA y FK activas.
+    if (!startEmpty && !existsSync(databaseFile) && hasPreviousDatabaseTraces(userDataDir)) {
+      throw new StorageFailureError(
+        { kind: 'missing', code: FAILURE_CODES.databaseMissing },
+        'Falta sona.db y hay rastro de una anterior'
+      )
+    }
+    database = deps.openDatabase({ filePath: databaseFile })
     const { sqlite } = database
+    ensureForeignKeysOn(sqlite)
 
     // 3. Estado de las migraciones.
     const state = readMigrationState(sqlite, migrationsFolder)
@@ -167,7 +208,22 @@ export function startStorage({
 
       // 5. Migrar.
       phase = 'migrate'
-      applyMigrations(sqlite, state.pending)
+      try {
+        applyMigrations(sqlite, state.pending)
+      } catch (error) {
+        if (!(error instanceof ForeignKeysNotRestoredError)) throw error
+        // La BD ya está migrada (COMMIT hecho): no es una migración deshecha.
+        // Una conexión nueva vuelve a activar las FK; si tampoco, `unknown`
+        // con Reintentar (y la migración no se repite: ya no está pendiente).
+        logger.warn(
+          'db: migraciones aplicadas, pero las claves foráneas no se reactivaron; se reabre la conexión',
+          safeErrorMessage(error.cause)
+        )
+        phase = 'open'
+        database.close()
+        database = deps.openDatabase({ filePath: databaseFile })
+        ensureForeignKeysOn(database.sqlite)
+      }
       logger.info?.(
         'db: migraciones aplicadas',
         state.pending.map((migration) => migration.tag)
@@ -211,6 +267,13 @@ export function startStorage({
     },
     logger
   })
+
+  // Marcador de "aquí hubo una BD" (paso 2 de los siguientes arranques).
+  try {
+    markDatabaseCreated(userDataDir)
+  } catch (error) {
+    logger.warn('db: no se pudo escribir el marcador de la base de datos', errorCode(error))
+  }
 
   return {
     status: 'ready',

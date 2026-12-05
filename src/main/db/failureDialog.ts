@@ -43,8 +43,11 @@ export interface StorageRecoveryDeps {
   showMessageBox: (options: StorageMessageBoxOptions) => number
   /** `shell.openPath(userDataDir)`. */
   openDataFolder: () => void
-  /** Vuelve a ejecutar `startStorage` (`restored: true` tras restaurar una copia). */
-  retry: (options: { restored: boolean }) => StorageRuntime
+  /**
+   * Vuelve a ejecutar `startStorage` (`restored: true` tras restaurar una copia;
+   * `startEmpty: true` tras confirmar "Empezar con una base de datos vacía").
+   */
+  retry: (options: { restored: boolean; startEmpty: boolean }) => StorageRuntime
   logger?: StorageLogger
   // Para los tests (por defecto, las de backup.ts).
   listBackups?: (userDataDir: string) => BackupInfo[]
@@ -124,6 +127,22 @@ function viewOf(
             message: t('storage.corrupt.message'),
             detail: t('storage.corrupt.detailNoBackup'),
             actions: ['startEmpty', 'openFolder', 'quit']
+          }
+    case 'missing':
+      return newestBackup
+        ? {
+            type: 'error',
+            message: t('storage.missing.message'),
+            detail: t('storage.missing.detailWithBackup', {
+              date: formatDate(newestBackup.createdAt, locale)
+            }),
+            actions: ['restore', 'retry', 'openFolder', 'startEmpty', 'quit']
+          }
+        : {
+            type: 'error',
+            message: t('storage.missing.message'),
+            detail: t('storage.missing.detailNoBackup'),
+            actions: ['retry', 'openFolder', 'startEmpty', 'quit']
           }
     case 'newer-version':
       return {
@@ -207,8 +226,8 @@ export function runStorageRecovery(deps: StorageRecoveryDeps): StorageRecoveryOu
   }
 
   /** Ejecuta `startStorage` otra vez; devuelve el almacén si va bien. */
-  const tryStart = (restored: boolean): StorageReady | null => {
-    const result = retry({ restored })
+  const tryStart = (restored: boolean, startEmpty = false): StorageReady | null => {
+    const result = retry({ restored, startEmpty })
     if (result.status === 'ready') return result
     failure = result.failure
     return null
@@ -255,12 +274,14 @@ export function runStorageRecovery(deps: StorageRecoveryDeps): StorageRecoveryOu
     return null
   }
 
-  const confirmStartEmpty = (): boolean =>
+  const confirmStartEmpty = (missing: boolean): boolean =>
     showMessageBox({
       type: 'question',
       title,
       message: t('storage.startEmptyConfirm.message'),
-      detail: t('storage.startEmptyConfirm.detail'),
+      detail: missing
+        ? t('storage.startEmptyConfirm.detailMissing')
+        : t('storage.startEmptyConfirm.detail'),
       buttons: [t('storage.button.startEmptyConfirm'), t('storage.button.cancel')],
       defaultId: 1,
       cancelId: 1,
@@ -268,7 +289,8 @@ export function runStorageRecovery(deps: StorageRecoveryDeps): StorageRecoveryOu
     }) === 0
 
   for (;;) {
-    const backups = failure.kind === 'corrupt' ? safeListBackups() : []
+    const backups =
+      failure.kind === 'corrupt' || failure.kind === 'missing' ? safeListBackups() : []
     const view = viewOf(failure, t, locale, backups[0])
     const detail = [view.detail, t('storage.code', { code: technicalCode(failure) })]
       .filter((part) => part !== '')
@@ -316,8 +338,9 @@ export function runStorageRecovery(deps: StorageRecoveryDeps): StorageRecoveryOu
         break
       }
       case 'startEmpty': {
-        if (!confirmStartEmpty()) break
+        if (!confirmStartEmpty(failure.kind === 'missing')) break
         try {
+          // Si falta sona.db, aparta los -wal/-shm sueltos que pueda haber.
           moveDatabaseToDamaged(userDataDir)
         } catch (error) {
           failure = classifyStorageError(error, 'open')
@@ -328,7 +351,8 @@ export function runStorageRecovery(deps: StorageRecoveryDeps): StorageRecoveryOu
           })
           break
         }
-        const storage = tryStart(false)
+        // Solo aquí se permite crear una BD vacía habiendo rastro de una anterior.
+        const storage = tryStart(false, true)
         if (storage) return { status: 'ready', storage }
         break
       }

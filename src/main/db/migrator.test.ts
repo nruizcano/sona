@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { IN_MEMORY, openDatabase, type DatabaseConnection, type RawSqlite } from './client'
 import {
   applyMigrations,
+  ForeignKeysNotRestoredError,
   migrateToLatest,
   MigrationError,
   MIGRATIONS_TABLE,
@@ -72,6 +73,23 @@ const INTACT = { songs: 2, arrangements: 2, takes: 2, fieldValuesWithSong: 2 }
 
 function appliedMigrations(): number {
   return count(`SELECT count(*) AS n FROM "${MIGRATIONS_TABLE}"`)
+}
+
+/**
+ * `sqlite` con un fallo simulado al volver a activar las FK (paso 6):
+ * `'throw'` lanza; `'ignore'` no hace nada y la conexión se queda sin FK.
+ */
+function failingForeignKeysOn(mode: 'throw' | 'ignore'): RawSqlite {
+  return {
+    exec: (sql) => {
+      sqlite.exec(sql)
+    },
+    prepare: (sql) => {
+      if (sql !== 'PRAGMA foreign_keys = ON') return sqlite.prepare(sql)
+      if (mode === 'throw') throw new Error('fallo simulado al reactivar las FK')
+      return { get: () => undefined, all: () => [], run: () => ({ changes: 0 }) }
+    }
+  }
 }
 
 function foreignKeysOn(): boolean {
@@ -217,6 +235,45 @@ describe('applyMigrations', () => {
     expect(count("SELECT count(*) AS n FROM sqlite_master WHERE name = 'extra'")).toBe(0)
     expect(count('SELECT count(*) AS n FROM songs')).toBe(1)
     expect(foreignKeysOn()).toBe(true)
+  })
+
+  it.each(['throw', 'ignore'] as const)(
+    'si las FK no se reactivan tras el COMMIT (%s), la BD queda migrada y no es un MigrationError',
+    (mode) => {
+      setUpV0()
+      const pending = readMigrationState(sqlite, FK_REBUILD_FIXTURE_FOLDER).pending
+      let error: unknown
+      try {
+        applyMigrations(failingForeignKeysOn(mode), pending)
+      } catch (caught) {
+        error = caught
+      }
+      expect(error).toBeInstanceOf(ForeignKeysNotRestoredError)
+      expect(error).not.toBeInstanceOf(MigrationError)
+      expect(error).toMatchObject({ code: 'FOREIGN_KEYS_NOT_RESTORED' })
+      // El COMMIT se hizo: las dos migraciones están aplicadas y los datos intactos.
+      expect(appliedMigrations()).toBe(2)
+      expect(dataCounts()).toEqual(INTACT)
+      expect(foreignKeysOn()).toBe(false)
+    }
+  )
+
+  it('si falla la migración y además no se reactivan las FK, sigue siendo el error de la migración', () => {
+    const folder = createMigrationsFolder(
+      tempFolder(),
+      [{ tag: '0002_broken', sql: 'ALTER TABLE no_existe ADD COLUMN x text;' }],
+      FK_REBUILD_FIXTURE_FOLDER
+    )
+    setUpV0()
+    const pending = readMigrationState(sqlite, folder).pending
+    expect(() => applyMigrations(failingForeignKeysOn('throw'), pending)).toThrow(
+      expect.objectContaining({
+        name: 'MigrationError',
+        code: 'SQLITE_ERROR',
+        migrationTag: '0002_broken'
+      })
+    )
+    expect(appliedMigrations()).toBe(1)
   })
 
   it('sin pendientes no hace nada', () => {

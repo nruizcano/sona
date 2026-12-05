@@ -36,6 +36,13 @@ export const es = {
         detailNoBackup:
           'No hay copias de seguridad. Puedes empezar con una base de datos vacía; el fichero dañado se guardará aparte por si se puede recuperar.'
       },
+      missing: {
+        message: 'No se encuentra la base de datos de Sona.',
+        detailWithBackup:
+          'Puede que se haya movido o borrado, o que el antivirus la haya puesto en cuarentena. Si la recuperas, déjala en la carpeta de datos con el nombre sona.db y pulsa Reintentar. También puedes restaurar la copia de seguridad más reciente ({{date}}) o empezar con una base de datos vacía.',
+        detailNoBackup:
+          'Puede que se haya movido o borrado, o que el antivirus la haya puesto en cuarentena. Si la recuperas, déjala en la carpeta de datos con el nombre sona.db y pulsa Reintentar. También puedes empezar con una base de datos vacía.'
+      },
       newerVersion: {
         message: 'Esta base de datos es de una versión más reciente de Sona.',
         detail: 'Instala la última versión de Sona para abrirla. Tus datos no se han modificado.'
@@ -63,7 +70,8 @@ export const es = {
       startEmptyConfirm: {
         message: '¿Empezar con una base de datos vacía?',
         detail:
-          'El fichero dañado se guardará en la carpeta de copias por si se puede recuperar. Empezarás sin canciones ni arreglos.'
+          'El fichero dañado se guardará en la carpeta de copias por si se puede recuperar. Empezarás sin canciones ni arreglos.',
+        detailMissing: 'Empezarás sin canciones ni arreglos.'
       },
       button: {
         retry: 'Reintentar',

@@ -55,12 +55,13 @@ if (!app.requestSingleInstanceLock()) {
   // principal (bloqueo de instancia única). Si falla, no se abre la ventana:
   // se muestra el diálogo de la ADR 0013 D5 al llegar a `ready`.
   const userDataDir = app.getPath('userData')
-  const openStorage = (restored = false): StorageRuntime =>
+  const openStorage = ({ restored = false, startEmpty = false } = {}): StorageRuntime =>
     startStorage({
       userDataDir,
       migrationsFolder: join(__dirname, 'migrations'),
       appVersion: app.getVersion(),
-      restored
+      restored,
+      startEmpty
     })
   let storage = openStorage()
   app.on('will-quit', () => {
@@ -94,7 +95,7 @@ if (!app.requestSingleInstanceLock()) {
         openDataFolder: () => {
           void shell.openPath(userDataDir)
         },
-        retry: ({ restored }) => openStorage(restored)
+        retry: (options) => openStorage(options)
       })
       if (outcome.status === 'quit') {
         app.quit()

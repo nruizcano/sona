@@ -14,7 +14,8 @@ import {
   renameSync,
   rmSync,
   statfsSync,
-  statSync
+  statSync,
+  writeFileSync
 } from 'node:fs'
 import { join } from 'node:path'
 import { openReadonlyDatabase, type RawConnection, type RawSqlite } from './client'
@@ -24,6 +25,14 @@ import { MIGRATIONS_TABLE } from './migrator'
 export const DATABASE_FILE_NAME = 'sona.db'
 export const BACKUPS_DIR_NAME = 'backups'
 export const DAMAGED_DIR_NAME = 'damaged'
+/**
+ * Marcador junto a `sona.db`: se escribe al abrirla bien y dice que en esta
+ * carpeta ya hubo una BD. Si luego falta `sona.db`, no se crea otra vacía sin
+ * preguntar (ver `hasPreviousDatabaseTraces`).
+ */
+export const DATABASE_MARKER_FILE_NAME = 'sona.db.created'
+const DATABASE_MARKER_CONTENT =
+  'Sona uses this file to detect a missing database. Do not delete it.\n'
 /** Copias automáticas que se conservan (respuesta 1 de la autora). */
 export const BACKUPS_TO_KEEP = 3
 /** Margen fijo sobre `2 × tamaño de la BD` al comprobar el espacio libre. */
@@ -52,6 +61,40 @@ export function backupsDir(userDataDir: string): string {
 
 export function databasePath(userDataDir: string): string {
   return join(userDataDir, DATABASE_FILE_NAME)
+}
+
+function markerPath(userDataDir: string): string {
+  return join(userDataDir, DATABASE_MARKER_FILE_NAME)
+}
+
+/** Escribe el marcador si falta (tras abrir bien la BD). Puede lanzar. */
+export function markDatabaseCreated(userDataDir: string): void {
+  const path = markerPath(userDataDir)
+  if (!existsSync(path)) writeFileSync(path, DATABASE_MARKER_CONTENT, 'utf8')
+}
+
+function namesIn(dir: string): string[] {
+  try {
+    return readdirSync(dir)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  }
+}
+
+/**
+ * ¿Hay rastro de que en esta carpeta hubo una BD? (ADR 0013: nunca arrancar con
+ * una BD vacía por error). Sí si existe el marcador, un `sona.db-wal` suelto,
+ * alguna copia en `backups/` o algún fichero `sona-*` en `backups/damaged/`
+ * (p. ej. tras restaurar o apartar la BD sin poder devolverla a su sitio). Si
+ * no se puede leer una carpeta (salvo que no exista), lanza: mejor un fallo
+ * que crear una BD vacía a ciegas.
+ */
+export function hasPreviousDatabaseTraces(userDataDir: string): boolean {
+  if (existsSync(markerPath(userDataDir))) return true
+  if (existsSync(`${databasePath(userDataDir)}-wal`)) return true
+  if (listBackups(userDataDir).length > 0) return true
+  return namesIn(damagedDir(userDataDir)).some((name) => name.startsWith('sona-'))
 }
 
 /** `AAAAMMDD-HHmmss` en UTC. */

@@ -44,7 +44,7 @@ export interface MigrationState {
 /** Error al aplicar migraciones. La transacción ya se ha deshecho. */
 export class MigrationError extends Error {
   override readonly name = 'MigrationError'
-  /** `FOREIGN_KEY_CHECK`, `FOREIGN_KEYS_NOT_RESTORED` o el código de SQLite. */
+  /** `FOREIGN_KEY_CHECK`, `NEWER_VERSION` o el código de SQLite. */
   readonly code: string
   /** tag de la migración que falló (o de la última del lote en `FOREIGN_KEY_CHECK`). */
   readonly migrationTag: string | undefined
@@ -56,6 +56,23 @@ export class MigrationError extends Error {
     super(message, { cause: options.cause })
     this.code = options.code
     this.migrationTag = options.migrationTag
+  }
+}
+
+/**
+ * Las migraciones se **confirmaron** (COMMIT hecho, la BD ya está migrada), pero
+ * después no se pudieron volver a activar las claves foráneas en esta conexión.
+ * No es una migración deshecha: quien llama debe cerrar la conexión y abrir otra
+ * (`openDatabase` las activa), no presentarlo como `migration-failed`.
+ */
+export class ForeignKeysNotRestoredError extends Error {
+  override readonly name = 'ForeignKeysNotRestoredError'
+  readonly code = 'FOREIGN_KEYS_NOT_RESTORED'
+
+  constructor(options: { cause?: unknown } = {}) {
+    super('Migraciones aplicadas, pero no se pudieron volver a activar las claves foráneas', {
+      cause: options.cause
+    })
   }
 }
 
@@ -137,14 +154,17 @@ function foreignKeysEnabled(sqlite: RawSqlite): boolean {
 
 /**
  * Aplica `pending` como el procedimiento de 12 pasos de SQLite: o todas o
- * ninguna. Lanza `MigrationError` (con la transacción ya deshecha). No se puede
- * llamar dentro de una transacción.
+ * ninguna. Si falla antes de confirmar, lanza `MigrationError` (con la
+ * transacción ya deshecha). Si se confirmó pero las FK no vuelven a quedar
+ * activas, lanza `ForeignKeysNotRestoredError` (la BD **sí** está migrada). No
+ * se puede llamar dentro de una transacción.
  */
 export function applyMigrations(sqlite: RawSqlite, pending: readonly Migration[]): void {
   if (pending.length === 0) return
   ensureMigrationsTable(sqlite)
 
   let failure: unknown = null
+  let restoreError: unknown = null
   // 1. Fuera de la transacción: dentro, SQLite lo ignora.
   sqlite.prepare('PRAGMA foreign_keys = OFF').run()
   try {
@@ -203,19 +223,25 @@ export function applyMigrations(sqlite: RawSqlite, pending: readonly Migration[]
     try {
       sqlite.prepare('PRAGMA foreign_keys = ON').run()
     } catch (error) {
-      failure ??= error
+      restoreError = error
     }
   }
+  // Si la migración falló, eso es lo que importa (se deshizo): la conexión se
+  // cierra igualmente y la siguiente vuelve a activar las FK al abrir.
   if (failure) {
     throw failure instanceof Error
       ? failure
       : new MigrationError('Error desconocido al migrar', { code: 'UNKNOWN', cause: failure })
   }
-  if (!foreignKeysEnabled(sqlite)) {
-    throw new MigrationError('No se pudieron volver a activar las claves foráneas', {
-      code: 'FOREIGN_KEYS_NOT_RESTORED'
-    })
+  // COMMIT hecho: un fallo aquí no deshace nada, así que no es un MigrationError.
+  if (restoreError) throw new ForeignKeysNotRestoredError({ cause: restoreError })
+  let enabled: boolean
+  try {
+    enabled = foreignKeysEnabled(sqlite)
+  } catch (error) {
+    throw new ForeignKeysNotRestoredError({ cause: error })
   }
+  if (!enabled) throw new ForeignKeysNotRestoredError()
 }
 
 /** Lee el estado y aplica lo pendiente (tests y BD en memoria). Lanza si la BD es más nueva. */

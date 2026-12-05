@@ -12,8 +12,20 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startI18n } from '../i18n/startup'
-import { backupFileName, BACKUPS_DIR_NAME, listBackups } from './backup'
-import { openDatabase, type RawSqlite } from './client'
+import {
+  backupFileName,
+  BACKUPS_DIR_NAME,
+  DAMAGED_DIR_NAME,
+  DATABASE_MARKER_FILE_NAME,
+  listBackups,
+  moveDatabaseToDamaged
+} from './backup'
+import {
+  openDatabase,
+  type DatabaseConnection,
+  type OpenDatabaseOptions,
+  type RawSqlite
+} from './client'
 import { MIGRATIONS_TABLE } from './migrator'
 import {
   DATABASE_FILE_NAME,
@@ -124,6 +136,7 @@ describe('startStorage: arranque normal', () => {
   it('crea sona.db sin hacer copia (BD nueva) y guarda los ajustes entre arranques', () => {
     const first = ready(start())
     expect(first.backupPath).toBeNull()
+    expect(existsSync(join(userDataDir, DATABASE_MARKER_FILE_NAME))).toBe(true)
     first.settings.set({ 'ui.locale': 'en-GB' })
     closeRuntime()
     expect(existsSync(dbPath())).toBe(true)
@@ -364,5 +377,226 @@ describe('startStorage: fallos (ADR 0013 D3 y D4)', () => {
       kind: 'unknown',
       code: 'TypeError'
     })
+  })
+})
+
+/**
+ * Conexión real con un fallo simulado en las FK: `PRAGMA foreign_keys = ON` lanza
+ * (`'throw'`) o no hace nada (`'ignore'`), y `PRAGMA foreign_keys` responde según
+ * lo que se haya pedido (`startOff`: empieza sin FK, como si no se activaran al abrir).
+ */
+function faultyForeignKeys(
+  options: OpenDatabaseOptions,
+  mode: 'throw' | 'ignore',
+  startOff = false
+): DatabaseConnection {
+  const real = openDatabase(options)
+  let off = startOff
+  const stub = (value: unknown) => ({
+    get: () => value,
+    all: () => [value],
+    run: () => ({ changes: 0 })
+  })
+  const sqlite: RawSqlite = {
+    exec: (sql) => {
+      real.sqlite.exec(sql)
+    },
+    prepare: (sql) => {
+      if (sql === 'PRAGMA foreign_keys = OFF') off = true
+      if (sql === 'PRAGMA foreign_keys = ON') {
+        if (mode === 'throw') throw new Error('fallo simulado al reactivar las FK')
+        return stub(undefined)
+      }
+      if (sql === 'PRAGMA foreign_keys') return stub({ foreign_keys: off ? 0 : 1 })
+      return real.sqlite.prepare(sql)
+    }
+  }
+  return { db: real.db, sqlite, close: () => real.close() }
+}
+
+/** `openDatabase` que usa `first` en la primera llamada y `openDatabase` real (o `next`) después. */
+function openSequence(
+  first: (options: OpenDatabaseOptions) => DatabaseConnection,
+  next: (options: OpenDatabaseOptions) => DatabaseConnection = openDatabase
+) {
+  let calls = 0
+  return vi.fn((options: OpenDatabaseOptions) => (calls++ === 0 ? first : next)(options))
+}
+
+function foreignKeysOn(sqlite: RawSqlite): boolean {
+  return (
+    (sqlite.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number }).foreign_keys === 1
+  )
+}
+
+describe('startStorage: FK sin reactivar tras un COMMIT correcto', () => {
+  it.each(['throw', 'ignore'] as const)(
+    'no es migration-failed: reabre la conexión y sigue con la BD migrada (%s)',
+    (mode) => {
+      createV0Database()
+      const open = openSequence((options) => faultyForeignKeys(options, mode))
+      const storage = ready(
+        start({
+          migrationsFolder: withExtraMigrations(ADD_TABLE),
+          deps: { openDatabase: open, now: () => NOW }
+        })
+      )
+      expect(open).toHaveBeenCalledTimes(2)
+      expect(foreignKeysOn(storage.database.sqlite)).toBe(true)
+      expect(storage.backupPath).not.toBeNull()
+      expect(storage.settings.get('ui.locale')).toBe('en-GB')
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('se reabre la conexión'),
+        expect.anything()
+      )
+      closeRuntime()
+      expect(inspect(dbPath(), migrationCount)).toBe(2)
+      expect(listBackups(userDataDir)).toHaveLength(1)
+      expectNoPathInLogs()
+    }
+  )
+
+  it('si al reabrir siguen sin FK: unknown (FOREIGN_KEYS_OFF), con la BD ya migrada', () => {
+    createV0Database()
+    const result = start({
+      migrationsFolder: withExtraMigrations(ADD_TABLE),
+      deps: {
+        openDatabase: openSequence(
+          (options) => faultyForeignKeys(options, 'ignore'),
+          (options) => faultyForeignKeys(options, 'ignore', true)
+        )
+      }
+    })
+    expect(result.status === 'failed' && result.failure).toEqual({
+      kind: 'unknown',
+      code: 'FOREIGN_KEYS_OFF'
+    })
+    closeRuntime()
+    // Reintentar no repite la migración: ya no está pendiente.
+    expect(inspect(dbPath(), migrationCount)).toBe(2)
+    const retried = ready(start({ migrationsFolder: withExtraMigrations(ADD_TABLE) }))
+    expect(retried.backupPath).toBeNull()
+  })
+
+  it('si al reabrir la BD está bloqueada, es locked (con Reintentar), no migration-failed', () => {
+    createV0Database()
+    const result = start({
+      migrationsFolder: withExtraMigrations(ADD_TABLE),
+      deps: {
+        openDatabase: openSequence(
+          (options) => faultyForeignKeys(options, 'throw'),
+          () => {
+            throw Object.assign(new Error('database is locked'), { code: 'SQLITE_BUSY' })
+          }
+        )
+      }
+    })
+    expect(result.status === 'failed' && result.failure).toEqual({
+      kind: 'locked',
+      code: 'SQLITE_BUSY'
+    })
+  })
+
+  it('si la migración se deshizo y además fallan las FK, sigue siendo migration-failed', () => {
+    createV0Database()
+    const result = start({
+      migrationsFolder: withExtraMigrations(BROKEN),
+      deps: { openDatabase: openSequence((options) => faultyForeignKeys(options, 'throw')) }
+    })
+    expect(result.status === 'failed' && result.failure).toEqual({
+      kind: 'migration-failed',
+      code: 'SQLITE_ERROR',
+      migrationTag: '0001_broken'
+    })
+    closeRuntime()
+    expect(inspect(dbPath(), migrationCount)).toBe(1)
+  })
+
+  it('una conexión que abre sin FK no se usa: unknown (FOREIGN_KEYS_OFF)', () => {
+    createV0Database()
+    const result = start({
+      deps: { openDatabase: (options) => faultyForeignKeys(options, 'ignore', true) }
+    })
+    expect(result.status === 'failed' && result.failure).toEqual({
+      kind: 'unknown',
+      code: 'FOREIGN_KEYS_OFF'
+    })
+  })
+})
+
+describe('startStorage: nunca crea una BD vacía por error', () => {
+  const marker = (): string => join(userDataDir, DATABASE_MARKER_FILE_NAME)
+  const backups = (): string => join(userDataDir, BACKUPS_DIR_NAME)
+
+  function expectMissing(result: StorageRuntime): void {
+    expect(result.status === 'failed' && result.failure).toEqual({
+      kind: 'missing',
+      code: 'DATABASE_MISSING'
+    })
+    expect(existsSync(dbPath())).toBe(false)
+  }
+
+  it('primer arranque de verdad (sin sona.db ni rastro): la crea sin fallo', () => {
+    expect(existsSync(backups())).toBe(false)
+    ready(start())
+    expect(existsSync(dbPath())).toBe(true)
+  })
+
+  it('con settings.json pero sin BD anterior también es primer arranque', () => {
+    writeLegacy({ 'ui.locale': 'en-GB' })
+    expect(ready(start()).settings.get('ui.locale')).toBe('en-GB')
+  })
+
+  it('el marcador se escribe también con una BD que ya existía (versiones anteriores)', () => {
+    createV0Database()
+    rmSync(marker())
+    ready(start())
+    expect(existsSync(marker())).toBe(true)
+  })
+
+  it('si falta sona.db y está el marcador: missing, sin crearla', () => {
+    createV0Database()
+    rmSync(dbPath())
+    expectMissing(start())
+  })
+
+  it('si falta sona.db y quedó en damaged/ (restaurar o apartar no pudo devolverla): missing', () => {
+    createV0Database()
+    rmSync(marker())
+    // Lo que deja restoreBackup/moveDatabaseToDamaged si no puede devolverla a su sitio.
+    moveDatabaseToDamaged(userDataDir, NOW)
+    expect(readdirSync(join(backups(), DAMAGED_DIR_NAME))).not.toEqual([])
+    expectMissing(start())
+    // Y lo mismo en un "Reintentar" posterior.
+    expectMissing(start())
+  })
+
+  it('si falta sona.db y hay copias en backups/: missing', () => {
+    mkdirSync(backups())
+    writeFileSync(join(backups(), backupFileName(NOW, '0.1.0', '0000_init')), 'copia')
+    expectMissing(start())
+  })
+
+  it('si falta sona.db pero quedó su -wal: missing', () => {
+    writeFileSync(`${dbPath()}-wal`, 'wal suelto')
+    expectMissing(start())
+  })
+
+  it('backups/ vacía o con ficheros ajenos no cuenta como rastro', () => {
+    mkdirSync(join(backups(), DAMAGED_DIR_NAME), { recursive: true })
+    writeFileSync(join(backups(), 'mia.db'), 'de la autora')
+    writeFileSync(join(backups(), DAMAGED_DIR_NAME, 'nota.txt'), 'x')
+    ready(start())
+  })
+
+  it('con startEmpty (Empezar con una base de datos vacía) sí la crea', () => {
+    createV0Database()
+    rmSync(dbPath())
+    const storage = ready(start({ startEmpty: true }))
+    expect(storage.settings.get('ui.locale')).toBeUndefined()
+    closeRuntime()
+    expect(inspect(dbPath(), migrationCount)).toBe(1)
+    // Y los arranques siguientes la abren con normalidad.
+    ready(start())
   })
 })
