@@ -16,6 +16,7 @@
 | [pedal.md](pedal.md) | Pedal de resonancia (CC64) a partitura | F3 |
 | [epocas.md](epocas.md) | Taxonomía de "época" para Descubrir | F4 |
 | [modelo-dominio.md](modelo-dominio.md) | Revisión del modelo de la ADR 0001 (D3) y peticiones para `arquitecto` | M2 |
+| [terminologia.md](terminologia.md) | Terminología en español y en inglés británico (en-GB): notas, octavas, figuras, compases, acordes, piano y arreglo; tabla de equivalencias y reglas del formateo por idioma (SONA-9, con la ADR 0012) | Transversal |
 
 ## Decisiones de la autora (2026-12-04)
 
@@ -30,9 +31,11 @@
 | 7 | Pedal | Basta la indicación "Con pedal" | [pedal.md](pedal.md), 3 |
 | 8 | Lista de épocas | Válida para empezar | [epocas.md](epocas.md) |
 
-No quedan preguntas abiertas para la autora en estos documentos. Las pendientes son para `arquitecto` ([modelo-dominio.md](modelo-dominio.md)).
+Las decisiones sobre los dos idiomas de la interfaz (2026-12-05: cifrado americano con latino opcional en español, preferencia de solfeo o letras solo en español, "Estrofa" y "Outro", "voicing", ortografía -ise, grados en minúscula para menores, `♩ = 90` y "BPM") están en [terminologia.md](terminologia.md), sección 9. Las pendientes para `arquitecto` están en [modelo-dominio.md](modelo-dominio.md) y en [terminologia.md](terminologia.md).
 
 ## Convenciones de estos documentos
+
+Estos documentos se escriben en español. La interfaz de Sona está en español y en inglés británico (en-GB): las equivalencias y las reglas para mostrar notas, figuras y acordes en cada idioma están en [terminologia.md](terminologia.md).
 
 - **Alturas:** nombres en español con octava científica: **do4 = do central = MIDI 60** (la4 = 440 Hz = MIDI 69). Ojo: en parte de la tradición española el do central se llama do3; aquí siempre do4.
 - **Cifrado americano** entre paréntesis cuando ayuda: la menor (Am), sol séptima (G7).
