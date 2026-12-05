@@ -18,7 +18,8 @@ import {
   DAMAGED_DIR_NAME,
   DATABASE_MARKER_FILE_NAME,
   listBackups,
-  moveDatabaseToDamaged
+  moveDatabaseToDamaged,
+  PREVIOUS_DIR_NAME
 } from './backup'
 import {
   openDatabase,
@@ -598,5 +599,82 @@ describe('startStorage: nunca crea una BD vacía por error', () => {
     expect(inspect(dbPath(), migrationCount)).toBe(1)
     // Y los arranques siguientes la abren con normalidad.
     ready(start())
+  })
+
+  it('con startEmpty aparta las copias de la anterior a previous/ y la rotación ya no las toca', () => {
+    createV0Database()
+    rmSync(dbPath())
+    const old = [1, 2, 3].map((day) =>
+      backupFileName(new Date(Date.UTC(2026, 10, day)), '0.1.0', '0000_init')
+    )
+    mkdirSync(backups())
+    for (const name of old) writeFileSync(join(backups(), name), 'copia de la anterior')
+    const previous = join(backups(), PREVIOUS_DIR_NAME)
+
+    ready(start({ startEmpty: true }))
+    closeRuntime()
+    expect(readdirSync(previous).sort()).toEqual([...old].sort())
+    expect(listBackups(userDataDir)).toEqual([])
+    expect(existsSync(marker())).toBe(true)
+
+    // Arranque siguiente normal (sin startEmpty) y otro que migra, copia y rota.
+    ready(start())
+    closeRuntime()
+    for (const day of [1, 2, 3]) {
+      writeFileSync(
+        join(backups(), backupFileName(new Date(Date.UTC(2026, 11, day)), '0.1.0', '0000_init')),
+        'copia de la nueva'
+      )
+    }
+    const storage = ready(
+      start({ migrationsFolder: withExtraMigrations(ADD_TABLE), deps: { now: () => NOW } })
+    )
+    expect(storage.backupPath).not.toBeNull()
+    expect(listBackups(userDataDir)).toHaveLength(3)
+    expect(readdirSync(previous).sort()).toEqual([...old].sort())
+  })
+
+  it('con startEmpty y sin copias no crea previous/', () => {
+    createV0Database()
+    rmSync(dbPath())
+    ready(start({ startEmpty: true }))
+    expect(existsSync(join(backups(), PREVIOUS_DIR_NAME))).toBe(false)
+  })
+
+  it('si no se pueden apartar las copias, no crea la BD vacía y falla', () => {
+    createV0Database()
+    rmSync(dbPath())
+    const name = backupFileName(NOW, '0.1.0', '0000_init')
+    mkdirSync(backups())
+    writeFileSync(join(backups(), name), 'copia')
+    const result = start({
+      startEmpty: true,
+      deps: {
+        moveBackupsToPrevious: () => {
+          throw Object.assign(new Error(`EPERM: rename ${join(backups(), 'x')}`), {
+            code: 'EPERM',
+            syscall: 'rename'
+          })
+        }
+      }
+    })
+    expect(result.status === 'failed' && result.failure).toEqual({
+      kind: 'inaccessible',
+      code: 'EPERM'
+    })
+    expect(existsSync(dbPath())).toBe(false)
+    expect(existsSync(join(backups(), name))).toBe(true)
+    expectNoPathInLogs()
+    // Sin startEmpty, el siguiente intento sigue sin crearla.
+    expectMissing(start())
+  })
+
+  it('previous/ con copias cuenta como rastro de una BD anterior', () => {
+    mkdirSync(join(backups(), PREVIOUS_DIR_NAME), { recursive: true })
+    writeFileSync(
+      join(backups(), PREVIOUS_DIR_NAME, backupFileName(NOW, '0.1.0', '0000_init')),
+      'copia'
+    )
+    expectMissing(start())
   })
 })

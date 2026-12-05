@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync
 } from 'node:fs'
@@ -19,9 +20,12 @@ import {
   ensureFreeSpace,
   ensureNotCorrupt,
   FREE_SPACE_MARGIN_BYTES,
+  hasPreviousDatabaseTraces,
   listBackups,
+  moveBackupsToPrevious,
   moveDatabaseToDamaged,
   parseBackupFileName,
+  PREVIOUS_DIR_NAME,
   removePartialBackups,
   requiredFreeBytes,
   restoreBackup,
@@ -318,5 +322,105 @@ describe('apartar y restaurar (D1, "Restaurar una copia")', () => {
     expect(readFileSync(databasePath(dir), 'utf8')).toBe('dañada')
     expect(readFileSync(`${databasePath(dir)}-wal`, 'utf8')).toBe('wal')
     expect(readdirSync(join(backups(), DAMAGED_DIR_NAME))).toEqual([])
+  })
+})
+
+describe('apartar las copias de la BD anterior a previous/ (empezar con una BD vacía)', () => {
+  const previous = (): string => join(backups(), PREVIOUS_DIR_NAME)
+  const names = [1, 2, 3, 4].map((day) =>
+    backupFileName(new Date(Date.UTC(2026, 10, day)), '0.1.0', '0000_init')
+  )
+
+  function writeBackups(): void {
+    mkdirSync(backups(), { recursive: true })
+    for (const name of names) writeFileSync(join(backups(), name), `copia ${name}`)
+  }
+
+  it('mueve (no copia) solo las copias con el patrón; lo demás se queda en backups/', () => {
+    writeBackups()
+    writeFileSync(join(backups(), 'mia.db'), 'de la autora')
+    mkdirSync(join(backups(), DAMAGED_DIR_NAME))
+    writeFileSync(join(backups(), DAMAGED_DIR_NAME, 'sona-20261101-000000.db'), 'dañada')
+
+    const moved = moveBackupsToPrevious(dir)
+    expect(moved.map((path) => path.slice(previous().length + 1)).sort()).toEqual([...names].sort())
+    expect(readdirSync(previous()).sort()).toEqual([...names].sort())
+    for (const name of names) {
+      expect(readFileSync(join(previous(), name), 'utf8')).toBe(`copia ${name}`)
+      expect(existsSync(join(backups(), name))).toBe(false)
+    }
+    expect(existsSync(join(backups(), 'mia.db'))).toBe(true)
+    expect(readdirSync(join(backups(), DAMAGED_DIR_NAME))).toEqual(['sona-20261101-000000.db'])
+    // "Restaurar copia…" ya no las ofrece, pero siguen contando como rastro.
+    expect(listBackups(dir)).toEqual([])
+    expect(hasPreviousDatabaseTraces(dir)).toBe(true)
+  })
+
+  it('sin copias no hace nada (ni crea previous/)', () => {
+    expect(moveBackupsToPrevious(dir)).toEqual([])
+    mkdirSync(backups())
+    writeFileSync(join(backups(), 'mia.db'), 'de la autora')
+    expect(moveBackupsToPrevious(dir)).toEqual([])
+    expect(existsSync(previous())).toBe(false)
+  })
+
+  it('no pisa una copia que ya esté en previous/: le añade -2, -3…', () => {
+    const name = names[0] ?? ''
+    const stem = name.slice(0, -'.db'.length)
+    mkdirSync(previous(), { recursive: true })
+    writeFileSync(join(previous(), name), 'la de la primera vez')
+    writeFileSync(join(previous(), `${stem}-2.db`), 'la de la segunda vez')
+    mkdirSync(backups(), { recursive: true })
+    writeFileSync(join(backups(), name), 'la de ahora')
+
+    expect(moveBackupsToPrevious(dir)).toEqual([join(previous(), `${stem}-3.db`)])
+    expect(readFileSync(join(previous(), name), 'utf8')).toBe('la de la primera vez')
+    expect(readFileSync(join(previous(), `${stem}-2.db`), 'utf8')).toBe('la de la segunda vez')
+    expect(readFileSync(join(previous(), `${stem}-3.db`), 'utf8')).toBe('la de ahora')
+  })
+
+  it('si una no se puede mover, devuelve las ya movidas a backups/ y lanza', () => {
+    writeBackups()
+    let calls = 0
+    const rename = (from: string, to: string): void => {
+      calls++
+      if (calls === 3) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' })
+      renameSync(from, to)
+    }
+    expect(() => moveBackupsToPrevious(dir, rename)).toThrow('EBUSY')
+    expect(
+      listBackups(dir)
+        .map((b) => b.fileName)
+        .sort()
+    ).toEqual([...names].sort())
+    expect(readdirSync(previous())).toEqual([])
+  })
+
+  it('si tampoco se pueden devolver, se quedan en previous/: ninguna se pierde', () => {
+    writeBackups()
+    let calls = 0
+    const rename = (from: string, to: string): void => {
+      calls++
+      if (calls >= 3) throw Object.assign(new Error('EPERM'), { code: 'EPERM' })
+      renameSync(from, to)
+    }
+    expect(() => moveBackupsToPrevious(dir, rename)).toThrow('EPERM')
+    const left = [...readdirSync(backups()), ...readdirSync(previous())].filter((n) =>
+      n.endsWith('.db')
+    )
+    expect(left.sort()).toEqual([...names].sort())
+  })
+
+  it('la rotación posterior no toca previous/', () => {
+    writeBackups()
+    moveBackupsToPrevious(dir)
+    const newer = [1, 2, 3, 4, 5].map((day) =>
+      backupFileName(new Date(Date.UTC(2026, 11, day)), '0.2.0', '0001_x')
+    )
+    for (const name of newer) writeFileSync(join(backups(), name), 'copia nueva')
+
+    expect(rotateBackups(dir).sort()).toEqual([newer[0], newer[1]].sort())
+    expect(listBackups(dir)).toHaveLength(3)
+    expect(readdirSync(previous()).sort()).toEqual([...names].sort())
   })
 })

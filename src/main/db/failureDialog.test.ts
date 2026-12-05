@@ -317,6 +317,31 @@ describe('runStorageRecovery: falta sona.db (missing)', () => {
     expect(shown[1]).toEqual(shown[0])
   })
 
+  it('con copias, la confirmación de empezar vacía dice que se guardan en backups/previous', () => {
+    const { run, deps, shown } = setup(MISSING, [
+      'Empezar con una base de datos vacía…',
+      'Empezar de cero'
+    ])
+    expect(run()).toEqual({ status: 'ready', storage: READY })
+    expect(shown[1]?.detail).toBe(
+      'Empezarás sin canciones ni arreglos. Las copias de seguridad que hay se guardarán aparte, en backups\\previous, y no se borrarán.'
+    )
+    expect(deps.retry).toHaveBeenCalledExactlyOnceWith({ restored: false, startEmpty: true })
+  })
+
+  it('con copias, en inglés británico', () => {
+    const { run, shown } = setup(
+      MISSING,
+      ['Start with an empty database…', 'Cancel', 'Quit'],
+      {},
+      'en-GB'
+    )
+    expect(run()).toEqual({ status: 'quit' })
+    expect(shown[1]?.detail).toBe(
+      "You'll start with no songs or arrangements. The existing backups will be kept separately, in backups\\previous, and won't be deleted."
+    )
+  })
+
   it('Restaurar copia… restaura y reintenta como restaurada', () => {
     const { run, deps } = setup(MISSING, ['Restaurar copia…', 'Restaurar'])
     expect(run()).toEqual({ status: 'ready', storage: READY })

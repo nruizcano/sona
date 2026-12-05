@@ -274,14 +274,20 @@ export function runStorageRecovery(deps: StorageRecoveryDeps): StorageRecoveryOu
     return null
   }
 
-  const confirmStartEmpty = (missing: boolean): boolean =>
+  /** `hasBackups`: sus copias se apartarán a `backups/previous/` (`startStorage`). */
+  const confirmStartEmpty = (missing: boolean, hasBackups: boolean): boolean =>
     showMessageBox({
       type: 'question',
       title,
       message: t('storage.startEmptyConfirm.message'),
-      detail: missing
-        ? t('storage.startEmptyConfirm.detailMissing')
-        : t('storage.startEmptyConfirm.detail'),
+      detail: [
+        missing
+          ? t('storage.startEmptyConfirm.detailMissing')
+          : t('storage.startEmptyConfirm.detail'),
+        hasBackups ? t('storage.startEmptyConfirm.backupsKept') : ''
+      ]
+        .filter((part) => part !== '')
+        .join(' '),
       buttons: [t('storage.button.startEmptyConfirm'), t('storage.button.cancel')],
       defaultId: 1,
       cancelId: 1,
@@ -338,7 +344,7 @@ export function runStorageRecovery(deps: StorageRecoveryDeps): StorageRecoveryOu
         break
       }
       case 'startEmpty': {
-        if (!confirmStartEmpty(failure.kind === 'missing')) break
+        if (!confirmStartEmpty(failure.kind === 'missing', backups.length > 0)) break
         try {
           // Si falta sona.db, aparta los -wal/-shm sueltos que pueda haber.
           moveDatabaseToDamaged(userDataDir)

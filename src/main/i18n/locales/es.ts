@@ -71,7 +71,9 @@ export const es = {
         message: '¿Empezar con una base de datos vacía?',
         detail:
           'El fichero dañado se guardará en la carpeta de copias por si se puede recuperar. Empezarás sin canciones ni arreglos.',
-        detailMissing: 'Empezarás sin canciones ni arreglos.'
+        detailMissing: 'Empezarás sin canciones ni arreglos.',
+        backupsKept:
+          'Las copias de seguridad que hay se guardarán aparte, en backups\\previous, y no se borrarán.'
       },
       button: {
         retry: 'Reintentar',

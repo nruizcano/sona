@@ -66,7 +66,9 @@ export const enGB = {
         message: 'Start with an empty database?',
         detail:
           "The damaged file will be kept in the backups folder in case it can be recovered. You'll start with no songs or arrangements.",
-        detailMissing: "You'll start with no songs or arrangements."
+        detailMissing: "You'll start with no songs or arrangements.",
+        backupsKept:
+          "The existing backups will be kept separately, in backups\\previous, and won't be deleted."
       },
       button: {
         retry: 'Try again',

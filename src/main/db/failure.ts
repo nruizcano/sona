@@ -48,7 +48,7 @@ export const FAILURE_CODES = {
   diskSpace: 'DISK_SPACE',
   quickCheck: 'QUICK_CHECK',
   newerVersion: 'NEWER_VERSION',
-  /** Falta `sona.db` y hay rastro de que existió (marcador, copias o `damaged/`). */
+  /** Falta `sona.db` y hay rastro de que existió (marcador, copias, `damaged/` o `previous/`). */
   databaseMissing: 'DATABASE_MISSING',
   /** La conexión no tiene las claves foráneas activas (ni tras reabrirla). */
   foreignKeysOff: 'FOREIGN_KEYS_OFF',

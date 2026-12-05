@@ -5,8 +5,12 @@
  *
  * 1. Borra los `backups/*.partial` que hayan quedado.
  * 2. Si falta `sona.db` pero hay rastro de que existió (marcador, copias,
- *    `damaged/`), falla (`missing`) **sin crear** una BD vacía, salvo que la
- *    usuaria haya elegido "Empezar con una base de datos vacía" (`startEmpty`).
+ *    `damaged/`, `previous/`), falla (`missing`) **sin crear** una BD vacía,
+ *    salvo que la usuaria haya elegido "Empezar con una base de datos vacía"
+ *    (`startEmpty`).
+ *    En ese caso, antes de crearla aparta las copias de la anterior a
+ *    `backups/previous/` (que la rotación no toca); si no puede, falla sin
+ *    crearla.
  *    Abre `sona.db`, aplica los `PRAGMA` (un fichero que no es SQLite falla
  *    aquí) y comprueba que las claves foráneas están activas.
  * 3. Lee el estado de las migraciones. Si la BD es de una versión más nueva,
@@ -38,6 +42,7 @@ import {
   ensureNotCorrupt,
   hasPreviousDatabaseTraces,
   markDatabaseCreated,
+  moveBackupsToPrevious,
   readFreeSpace,
   removePartialBackups,
   rotateBackups,
@@ -75,6 +80,7 @@ export interface StorageStartupDeps {
   openDatabase: (options: OpenDatabaseOptions) => DatabaseConnection
   createBackup: (options: CreateBackupOptions) => string
   readFreeSpace: FreeSpaceReader
+  moveBackupsToPrevious: (userDataDir: string) => string[]
   now: () => Date
 }
 
@@ -93,8 +99,9 @@ export interface StorageStartupOptions {
   restored?: boolean
   /**
    * `true` cuando la usuaria eligió "Empezar con una base de datos vacía": se
-   * crea `sona.db` aunque haya rastro de una anterior. Sin él, solo se crea en
-   * el primer arranque de verdad (sin rastro).
+   * crea `sona.db` aunque haya rastro de una anterior, apartando antes sus
+   * copias a `backups/previous/`. Sin él, solo se crea en el primer arranque
+   * de verdad (sin rastro).
    */
   startEmpty?: boolean
   logger?: StorageLogger
@@ -125,6 +132,7 @@ const DEFAULT_DEPS: StorageStartupDeps = {
   openDatabase,
   createBackup,
   readFreeSpace,
+  moveBackupsToPrevious,
   now: () => new Date()
 }
 
@@ -169,11 +177,21 @@ export function startStorage({
   let backupPath: string | null = null
   try {
     // 2. No crear una BD vacía por error; abrir, PRAGMA y FK activas.
-    if (!startEmpty && !existsSync(databaseFile) && hasPreviousDatabaseTraces(userDataDir)) {
-      throw new StorageFailureError(
-        { kind: 'missing', code: FAILURE_CODES.databaseMissing },
-        'Falta sona.db y hay rastro de una anterior'
-      )
+    if (!existsSync(databaseFile)) {
+      if (!startEmpty && hasPreviousDatabaseTraces(userDataDir)) {
+        throw new StorageFailureError(
+          { kind: 'missing', code: FAILURE_CODES.databaseMissing },
+          'Falta sona.db y hay rastro de una anterior'
+        )
+      }
+      // Empezar de cero: las copias de la BD anterior, fuera del alcance de la
+      // rotación. Si no se pueden apartar, se falla sin crear la BD vacía.
+      if (startEmpty) {
+        const moved = deps.moveBackupsToPrevious(userDataDir)
+        if (moved.length > 0) {
+          logger.info?.('db: copias de la base de datos anterior apartadas', moved.length)
+        }
+      }
     }
     database = deps.openDatabase({ filePath: databaseFile })
     const { sqlite } = database

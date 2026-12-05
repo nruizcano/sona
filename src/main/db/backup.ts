@@ -1,7 +1,8 @@
 /**
  * Copias de seguridad de la BD (ADR 0013 D1): antes de migrar, con
  * `VACUUM INTO`, validadas y rotadas (se conservan `BACKUPS_TO_KEEP`). También
- * restaurar una copia y apartar una BD dañada en `backups/damaged/`.
+ * restaurar una copia, apartar una BD dañada en `backups/damaged/` y apartar
+ * las copias de la BD anterior en `backups/previous/` al empezar con una vacía.
  *
  * Todo síncrono (el arranque es síncrono antes de `ready`, ADR 0012 D3). Sin
  * Electron ni driver: recibe rutas y `RawSqlite`, para poder testearlo.
@@ -25,6 +26,12 @@ import { MIGRATIONS_TABLE } from './migrator'
 export const DATABASE_FILE_NAME = 'sona.db'
 export const BACKUPS_DIR_NAME = 'backups'
 export const DAMAGED_DIR_NAME = 'damaged'
+/**
+ * Copias de la BD anterior, apartadas al empezar con una BD vacía para que la
+ * rotación nunca las borre (decisión de la autora, 2026-12-05). Nunca se
+ * borran automáticamente ni se ofrecen en "Restaurar copia…".
+ */
+export const PREVIOUS_DIR_NAME = 'previous'
 /**
  * Marcador junto a `sona.db`: se escribe al abrirla bien y dice que en esta
  * carpeta ya hubo una BD. Si luego falta `sona.db`, no se crea otra vacía sin
@@ -86,7 +93,8 @@ function namesIn(dir: string): string[] {
  * ¿Hay rastro de que en esta carpeta hubo una BD? (ADR 0013: nunca arrancar con
  * una BD vacía por error). Sí si existe el marcador, un `sona.db-wal` suelto,
  * alguna copia en `backups/` o algún fichero `sona-*` en `backups/damaged/`
- * (p. ej. tras restaurar o apartar la BD sin poder devolverla a su sitio). Si
+ * (p. ej. tras restaurar o apartar la BD sin poder devolverla a su sitio) o en
+ * `backups/previous/` (copias apartadas al empezar con una BD vacía). Si
  * no se puede leer una carpeta (salvo que no exista), lanza: mejor un fallo
  * que crear una BD vacía a ciegas.
  */
@@ -94,7 +102,9 @@ export function hasPreviousDatabaseTraces(userDataDir: string): boolean {
   if (existsSync(markerPath(userDataDir))) return true
   if (existsSync(`${databasePath(userDataDir)}-wal`)) return true
   if (listBackups(userDataDir).length > 0) return true
-  return namesIn(damagedDir(userDataDir)).some((name) => name.startsWith('sona-'))
+  return [damagedDir(userDataDir), previousDir(userDataDir)].some((dir) =>
+    namesIn(dir).some((name) => name.startsWith('sona-'))
+  )
 }
 
 /** `AAAAMMDD-HHmmss` en UTC. */
@@ -309,7 +319,7 @@ export function createBackup({
 
 /**
  * Borra las copias más antiguas y deja `keep` (D1). Solo toca ficheros con el
- * patrón de nombre, nunca `damaged/`. Llamar **solo** tras una migración que
+ * patrón de nombre directamente en `backups/`, nunca `damaged/` ni `previous/`. Llamar **solo** tras una migración que
  * haya terminado bien. Devuelve los nombres borrados.
  */
 export function rotateBackups(userDataDir: string, keep = BACKUPS_TO_KEEP): string[] {
@@ -320,6 +330,62 @@ export function rotateBackups(userDataDir: string, keep = BACKUPS_TO_KEEP): stri
 
 function damagedDir(userDataDir: string): string {
   return join(backupsDir(userDataDir), DAMAGED_DIR_NAME)
+}
+
+function previousDir(userDataDir: string): string {
+  return join(backupsDir(userDataDir), PREVIOUS_DIR_NAME)
+}
+
+/** Un nombre libre en `dir` para `fileName` (`x.db`, `x-2.db`, `x-3.db`…). */
+function freeName(dir: string, fileName: string): string {
+  const stem = fileName.endsWith('.db') ? fileName.slice(0, -'.db'.length) : fileName
+  const extension = fileName.slice(stem.length)
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? fileName : `${stem}-${n}${extension}`
+    if (!existsSync(join(dir, name))) return name
+  }
+}
+
+/** `renameSync` sustituible en los tests. */
+export type RenameFile = (from: string, to: string) => void
+
+/**
+ * Aparta las copias de `backups/` (las que siguen el patrón) a
+ * `backups/previous/` sin pisar ninguna (sufijo `-2`, `-3`…). Se llama justo
+ * antes de crear una BD vacía (`startEmpty`), para que la rotación de las
+ * copias de la BD nueva nunca borre las de la anterior.
+ *
+ * Si una no se puede mover, devuelve a `backups/` las ya movidas (si tampoco
+ * se puede, se quedan en `previous/`: no se pierden) y lanza, para que **no**
+ * se cree la BD vacía con copias que la rotación podría borrar. Devuelve las
+ * rutas nuevas.
+ */
+export function moveBackupsToPrevious(
+  userDataDir: string,
+  rename: RenameFile = renameSync
+): string[] {
+  const backups = listBackups(userDataDir)
+  if (backups.length === 0) return []
+  const dir = previousDir(userDataDir)
+  mkdirSync(dir, { recursive: true })
+  const moved: [from: string, to: string][] = []
+  try {
+    for (const backup of backups) {
+      const to = join(dir, freeName(dir, backup.fileName))
+      rename(backup.path, to)
+      moved.push([backup.path, to])
+    }
+  } catch (error) {
+    for (const [from, to] of moved.reverse()) {
+      try {
+        if (!existsSync(from)) rename(to, from)
+      } catch {
+        // Se queda en previous/: no se pierde y la rotación no la toca.
+      }
+    }
+    throw error
+  }
+  return moved.map(([, to]) => to)
 }
 
 /** Un nombre libre en `damaged/` para la BD apartada (`sona-<fecha>.db`, `-2`, `-3`…). */
