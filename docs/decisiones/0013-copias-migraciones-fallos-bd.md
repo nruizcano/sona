@@ -1,6 +1,6 @@
 # 0013 — Base de datos: copia de seguridad antes de migrar, migraciones seguras con claves foráneas y qué ve la usuaria si la BD no abre
-Estado: propuesta
-Fecha: 2026-12-05
+Estado: aceptada
+Fecha: 2026-12-05 (propuesta y aceptación)
 
 > Documento del agente `arquitecto`. Resuelve los tres pendientes que dejó `back` en SONA-10 (PR #14, ya fusionado en `develop`). **Precisa** la ADR 0009 (D5: "se aplican al arrancar con el *migrator* de Drizzle") sin cambiar el stack: SQLite + `better-sqlite3` 13 + Drizzle 0.45 + drizzle-kit 0.31. Los textos de los diálogos siguen la ADR 0012 (D5 y D6: catálogo de `main`, `es` y `en-GB`).
 > **Probado de verdad el 2026-12-05** en el PC de la autora (Windows 11, Node 24.23.0, `better-sqlite3` 13.2.0, `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11, SQLite 3.54.1), en una carpeta temporal **fuera del repo**, con migraciones generadas por el drizzle-kit real. Resultados en "Pruebas realizadas".
@@ -344,7 +344,18 @@ Si `startStorage` devuelve un fallo, en `app.whenReady()` y **antes** de crear l
 
 ---
 
-## Preguntas para la autora
+## Respuestas de la autora (2026-12-05)
+
+La autora acepta las seis recomendaciones:
+
+1. **Copias automáticas al migrar:** se conservan **3**.
+2. **Copias periódicas:** **sí, más adelante**, cuando haya datos reales (MVP parte 1), en un ticket aparte. No entran en esta ADR.
+3. **Migrador:** **propio** (D2), no la alternativa mínima.
+4. **Modo degradado:** **se quita** (D6); no hay botón "Abrir sin guardar".
+5. **BD dañada sin copias:** se ofrece **"Empezar con una base de datos vacía"**, guardando aparte la dañada en `backups/damaged/`.
+6. **Pantalla de copias en Ajustes:** **más adelante**, cuando haya copias periódicas (trabajo de `front` y un dominio IPC nuevo).
+
+## Preguntas para la autora (respondidas arriba)
 
 1. **¿Cuántas copias automáticas conservamos?** Recomendado: **3** (unos 60 MB al principio).
 2. **¿Copias también periódicas, no solo al migrar?** Por ejemplo, una al arrancar si la última tiene más de 7 días, conservando 3 de este tipo aparte. Protege contra daños fuera de las actualizaciones y cuesta lo mismo en disco. Recomendado: **sí, pero cuando haya datos reales** (con el MVP parte 1), en un ticket aparte.
