@@ -1,6 +1,6 @@
 # 0009 — SQLite en Electron 45: better-sqlite3 13 (Node-API) sin recompilar, y Node 24 en desarrollo
 Estado: aceptada
-Fecha: 2026-12-04 (propuesta), 2026-12-05 (aceptación)
+Fecha: 2026-12-04 (propuesta), 2026-12-05 (aceptación), 2026-12-05 (actualización: nota en D5 sobre el migrador de la ADR 0013)
 
 > Documento del agente `arquitecto`. **Precisa** la ADR 0001 (D7) sin sustituirla: se mantienen SQLite, `better-sqlite3` y Drizzle. Cambia **cómo** se instala el módulo nativo y fija la versión de Node de desarrollo. También corrige una suposición de la D7: `node:sqlite` **no** se puede usar hoy "sin cambiar Drizzle".
 > **Probado de verdad el 2026-12-04** en el PC de la autora (Windows 11 x64), en carpetas temporales de `%TEMP%`, **fuera del repo** y sin tocar su `package.json` ni su `node_modules`. Los resultados están en "Pruebas realizadas".
@@ -106,7 +106,8 @@ process.exit(result.status ?? 1)
 - Al abrir: `journal_mode = WAL`, `foreign_keys = ON`, `busy_timeout = 5000`, `synchronous = NORMAL`.
 - Conexión única en `main`, creada en `src/main/db/client.ts` (único fichero que conoce el driver). Repositorios en `src/main/db/repositories/`.
 - Migraciones: `drizzle-kit generate` → SQL versionado en el repo; se aplican al arrancar con el *migrator* de Drizzle **antes** de registrar los handlers IPC. `back` decide cómo se copian a `out/` y lo comprueba con `npm run build:unpack` (los `fs` de Electron leen dentro de `app.asar`).
-- Tests de repositorios: `new Database(':memory:')` + migraciones, en el proyecto `node` de Vitest (ADR 0011).
+  > **Actualización (2026-12-05, ADR 0013 D2–D3).** Ya no se usa `migrate()` de Drizzle: abrir la BD (`openDatabase`) **no** migra. Las migraciones las aplica el migrador propio (`src/main/db/migrator.ts`) desde el arranque (`src/main/db/startup.ts`), con las claves foráneas desactivadas fuera de la transacción y `foreign_key_check` antes de confirmar, y con una copia de seguridad validada antes si la BD ya tenía migraciones aplicadas. Usa el mismo *journal* y la misma tabla `__drizzle_migrations` que Drizzle 0.45. drizzle-kit se sigue usando para **generar** las migraciones.
+- Tests de repositorios: `new Database(':memory:')` + migraciones (con `migrateToLatest` del migrador propio), en el proyecto `node` de Vitest (ADR 0011).
 
 ### D6. Tamaño del instalador (opcional, baja prioridad)
 
