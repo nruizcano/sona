@@ -159,7 +159,7 @@ Se prueba con la app en marcha (`npm run dev`, desde Windows), en la pantalla de
 
 ### Teclado y cascada (Canvas 2D)
 - Son `role="img"` con un `aria-label` fijo. **No se anuncian nota a nota** (sería ruido); lo tocado queda en la partitura, que sí es accesible.
-- **Manos sin depender del color:** relleno distinto por mano (p. ej. sólido frente a rayado) y, si se decide, letra "D"/"I" ("R"/"L" en `en-GB`). La tecla pulsada cambia de relleno y lleva una marca abajo.
+- **Manos sin depender del color:** relleno distinto por mano (p. ej. sólido frente a rayado) y, si se decide, abreviatura "MD"/"MI" ("RH"/"LH" en `en-GB`, `terminologia.md`). La tecla pulsada cambia de relleno y lleva una marca abajo.
 - Los rótulos (nombres de nota) **escalan** con el tamaño de texto y usan la fuente elegida.
 - **Tres modos de cascada** (ADR 0014 D13). Se dibuja siempre el **modo efectivo**, el más sencillo que permitan los ajustes:
 
