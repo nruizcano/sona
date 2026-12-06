@@ -207,7 +207,7 @@ No entra en el MVP, pero **se abordará** (decisión de la autora; [ADR 0014, "T
 - **Ya es obligatorio** que la interfaz **aguante** sin perder contenido ni funciones: interlineado 1,5 veces el tamaño de la fuente, espacio tras párrafo 2 veces, entre letras 0,12 veces y entre palabras 0,16 veces. Por eso los componentes usan los tokens de interlineado y no fijan alturas.
 - **Más adelante:** ajuste "Espaciado del texto" en "Apariencia y accesibilidad" (`ui.textSpacing`: `normal` | `wide`, aplicado como `data-text-spacing`), con tokens nuevos `--sona-leading-body`, `--sona-tracking-body`, `--sona-word-spacing` y `--sona-paragraph-spacing`. El nivel "amplio" usaría los valores de arriba, que también recomiendan las guías de dislexia.
 - Se probará igual que el tamaño de texto: página de muestra y prueba manual en los dos idiomas.
-- Conviene un ticket en Jira para no perderlo.
+- Ticket: [SONA-44](https://nerearuizcano.atlassian.net/browse/SONA-44).
 
 ---
 
