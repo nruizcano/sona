@@ -549,7 +549,7 @@ La autora acepta todas las recomendaciones. La de Storybook la respondió la úl
 8. **Movimiento reducido:** la cascada sigue y se puede ocultar, el cursor avanza a saltos y la partitura salta por sistema. Con los modos de la cascada (punto 13), "ocultar" es el modo sin animación, y la cascada mágica pasa a la simple (D13).
 9. **Fuentes:** **Segoe UI** (por defecto), **Atkinson Hyperlegible Next** y **Lexend**. OpenDyslexic **no** se incluye.
 10. **Niveles de texto:** 100, 125, 150, 175 y 200 %, y el grosor como interruptor normal/negrita.
-11. **Espaciado del texto:** no en el MVP, **pero se abordará en el futuro** y debe quedar escrito: ver "Trabajo futuro: espaciado del texto" (tras D13) y, cuando exista, `docs/accesibilidad.md`.
+11. **Espaciado del texto:** no en el MVP, **pero se abordará en el futuro** y debe quedar escrito: ver "Trabajo futuro: espaciado del texto" (tras D13) y [`docs/accesibilidad.md`](../accesibilidad.md).
 12. **`docs/accesibilidad.md`:** **sí**.
 13. **Iconos:** **Lucide**, trazo de 1,5.
 14. **Efectos de luz:** descritos en `estilo-visual.md` ("Efectos de luz"), con tres modos de cascada (sin animación, simple y una con efectos de nombre provisional). Se recogen en D13. El ajuste del modo es de la ADR o el ticket de P4. El nombre del modo con efectos lo decide ella. La pregunta 14 (fondo de la cascada en el tema claro) **no bloquea** esta ADR: se resuelve con la asignación de la paleta (D11) o en el ticket de la cascada. *Resuelta el 2026-12-06 con la asignación de la paleta: ver la sección siguiente.*

@@ -25,5 +25,6 @@ Electron + React 19 + TypeScript + Vite (electron-vite) + Zustand · VexFlow 5 s
 - Idioma: español en documentación e informes; código e identificadores en inglés.
 - Las decisiones importantes se registran como ADR en `docs/decisiones/`. Las aceptadas son obligatorias.
 - Cada agente lee `docs/` antes de trabajar y deja sus resultados ahí.
+- La interfaz cumple `docs/accesibilidad.md` (WCAG 2.2 AA como mínimo); su lista se revisa en cada PR que toque la interfaz.
 - `front` y `back` no tocan el territorio del otro; los cambios en `src/shared/` (contrato IPC) se coordinan explícitamente.
 - Hooks de Claude Code (`.claude/settings.json`, scripts en `.claude/hooks/`): tras editar un `.ts`/`.tsx` de `src/` se ejecutan el typecheck afectado y los tests relacionados (si fallan, hay que corregirlo); se bloquea `npm install`/`npm run dev` desde WSL; y se avisa si `front` o `back` entran en el territorio del otro o si se toca `src/shared/`.

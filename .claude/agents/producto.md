@@ -21,6 +21,7 @@ Entregables (en `docs/producto/`):
 
 Reglas:
 - Escribe en español.
+- Lee y aplica `docs/accesibilidad.md` (WCAG 2.2 AA): las pantallas, flujos e historias que propongas deben poder cumplirlo (teclado, lector de pantalla, nada solo por color, textos en `es` y `en-GB` sin cortes).
 - No decidas tecnología: si algo depende de ella, anótalo como pregunta para el agente `arquitecto`.
 - Si una funcionalidad necesita conocimiento musical (p. ej. cómo sugerir ornamentos), anótalo como pregunta para el agente `musicologo`.
 - Actualiza "Preguntas abiertas" en `docs/vision.md` cuando cierres o abras alguna.
