@@ -18,5 +18,6 @@ SONA-
 - [ ] Toca `src/shared/` (modelo de dominio o contrato IPC): descrito abajo para `front`/`back`
 - [ ] Cumple las ADRs aceptadas de `docs/decisiones/` (o añade/actualiza una ADR)
 - [ ] Documentación de `docs/` actualizada si cambia el comportamiento
+- [ ] Si toca la interfaz: cumple `docs/accesibilidad.md` (lista de la sección 2 y prueba manual)
 
 ## Notas
