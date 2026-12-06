@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, type Mock } from 'vitest'
-import { ALL_IPC_CHANNELS } from '@shared/ipc/channels'
+import { ALL_IPC_CHANNELS, ALL_IPC_EVENTS, eventListenerName } from '@shared/ipc/channels'
 import { buildApi, createSonaApi, type IpcTransport } from './api'
 
 function fakeTransport(): { invoke: Mock<IpcTransport['invoke']>; on: Mock<IpcTransport['on']> } {
@@ -10,12 +10,30 @@ function fakeTransport(): { invoke: Mock<IpcTransport['invoke']>; on: Mock<IpcTr
 }
 
 describe('createSonaApi', () => {
-  it('tiene un método por cada canal del contrato', () => {
+  it('tiene un método por cada canal y un on<Hecho> por cada evento del contrato', () => {
     const api = createSonaApi(fakeTransport()) as unknown as Record<string, Record<string, unknown>>
     const methods = Object.entries(api).flatMap(([domain, members]) =>
       Object.keys(members).map((member) => `${domain}:${member}`)
     )
-    expect(methods.sort()).toEqual([...ALL_IPC_CHANNELS].sort())
+    const subscribers = ALL_IPC_EVENTS.map((event) => {
+      const [domain = '', fact = ''] = event.split(':')
+      return `${domain}:${eventListenerName(fact)}`
+    })
+    expect(methods.sort()).toEqual([...ALL_IPC_CHANNELS, ...subscribers].sort())
+  })
+
+  it('appearance: getSettings, setSettings y onSettingsChanged (ADR 0014 D6)', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    await api.appearance.getSettings()
+    await api.appearance.setSettings({ theme: 'dark', textSize: '150' })
+    expect(transport.invoke.mock.calls).toEqual([
+      ['appearance:getSettings'],
+      ['appearance:setSettings', { theme: 'dark', textSize: '150' }]
+    ])
+    const unsubscribe = api.appearance.onSettingsChanged(() => undefined)
+    expect(transport.on).toHaveBeenCalledWith('appearance:settingsChanged', expect.any(Function))
+    expect(typeof unsubscribe).toBe('function')
   })
 
   it('app.getVersion() llama a su canal sin argumento y devuelve el sobre tal cual', async () => {

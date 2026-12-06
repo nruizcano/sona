@@ -1,7 +1,8 @@
 import * as z from 'zod'
 import { describe, expect, it } from 'vitest'
-import type { IpcInput, IpcOutput } from './api'
-import { ALL_IPC_CHANNELS, ALL_IPC_EVENTS, type IpcChannel } from './channels'
+import type { Appearance } from '../ui/appearance'
+import type { IpcEventPayload, IpcInput, IpcOutput } from './api'
+import { ALL_IPC_CHANNELS, ALL_IPC_EVENTS, type IpcChannel, type IpcEvent } from './channels'
 import { ipcContract, ipcEvents } from './contract'
 import { IPC_ERROR_CODES, isIpcErrorCode } from './errors'
 
@@ -15,6 +16,26 @@ interface ChannelFixtures<C extends IpcChannel> {
   invalidInputs: unknown[]
   validOutputs: IpcOutput<C>[]
   invalidOutputs: unknown[]
+}
+
+const DEFAULT_APPEARANCE_EXAMPLE: Appearance = {
+  theme: 'system',
+  contrast: 'system',
+  textSize: '100',
+  textWeight: 'normal',
+  font: 'segoe',
+  controlSize: 'normal',
+  motion: 'system'
+}
+
+const HIGH_CONTRAST_EXAMPLE: Appearance = {
+  theme: 'dark',
+  contrast: 'high',
+  textSize: '175',
+  textWeight: 'bold',
+  font: 'atkinson',
+  controlSize: 'large',
+  motion: 'reduce'
 }
 
 const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
@@ -101,6 +122,53 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       }
     ],
     invalidOutputs: [undefined, {}, { localePreference: 'es' }]
+  },
+  'appearance:getSettings': {
+    validInputs: [undefined],
+    invalidInputs: [null, {}, 'dark', 1],
+    validOutputs: [DEFAULT_APPEARANCE_EXAMPLE, HIGH_CONTRAST_EXAMPLE],
+    invalidOutputs: [
+      undefined,
+      'dark',
+      {},
+      { ...DEFAULT_APPEARANCE_EXAMPLE, textSize: 150 },
+      { ...DEFAULT_APPEARANCE_EXAMPLE, textSize: '110' },
+      { ...DEFAULT_APPEARANCE_EXAMPLE, theme: 'auto' },
+      { ...DEFAULT_APPEARANCE_EXAMPLE, font: 'opendyslexic' }
+    ]
+  },
+  'appearance:setSettings': {
+    validInputs: [
+      {},
+      { theme: 'dark' },
+      { contrast: 'high', motion: 'reduce' },
+      { textSize: '200', textWeight: 'bold', font: 'lexend', controlSize: 'large' },
+      DEFAULT_APPEARANCE_EXAMPLE
+    ],
+    invalidInputs: [
+      undefined,
+      null,
+      'dark',
+      { theme: 'Dark' },
+      { textSize: 150 },
+      { textSize: '90' },
+      { textWeight: 'light' },
+      { font: 'opendyslexic' },
+      { controlSize: 'huge' },
+      { motion: 'off' },
+      { contrast: 'more' },
+      { theme: 'dark', extra: true }
+    ],
+    validOutputs: [HIGH_CONTRAST_EXAMPLE],
+    invalidOutputs: [undefined, {}, { theme: 'dark' }]
+  }
+}
+
+/** Ejemplos de eventos válidos e inválidos (ADR 0008 D8). */
+const eventFixtures: { [E in IpcEvent]: { valid: IpcEventPayload<E>[]; invalid: unknown[] } } = {
+  'appearance:settingsChanged': {
+    valid: [DEFAULT_APPEARANCE_EXAMPLE, HIGH_CONTRAST_EXAMPLE],
+    invalid: [undefined, {}, { theme: 'dark' }, { ...HIGH_CONTRAST_EXAMPLE, motion: 'none' }]
   }
 }
 
@@ -160,6 +228,24 @@ describe('contrato IPC', () => {
     it('rechaza las salidas inválidas', () => {
       for (const output of examples.invalidOutputs) {
         expect(spec.output.safeParse(output).success).toBe(false)
+      }
+    })
+  })
+
+  describe.each(Object.keys(ipcEvents) as IpcEvent[])('evento %s', (event) => {
+    const spec = ipcEvents[event]
+    const examples = eventFixtures[event]
+
+    it('acepta los payloads válidos, que sobreviven a structuredClone', () => {
+      for (const payload of examples.valid) {
+        expect(spec.payload.safeParse(payload).success).toBe(true)
+        expect(structuredClone(payload)).toEqual(payload)
+      }
+    })
+
+    it('rechaza los payloads inválidos', () => {
+      for (const payload of examples.invalid) {
+        expect(spec.payload.safeParse(payload).success).toBe(false)
       }
     })
   })

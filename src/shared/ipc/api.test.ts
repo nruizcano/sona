@@ -1,6 +1,7 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type { IpcChannelResult, SonaApi, SonaApiShape, Unsubscribe } from './api'
 import type { I18nSettings } from '../i18n/schema'
+import type { Appearance, AppearancePatch } from '../ui/appearance'
 import type { IpcError } from './errors'
 import type { IpcResult } from './result'
 
@@ -45,9 +46,33 @@ describe('SonaApi', () => {
   })
 
   it('solo tiene los dominios del contrato', () => {
-    expectTypeOf<keyof SonaApi>().toEqualTypeOf<'app' | 'i18n'>()
+    expectTypeOf<keyof SonaApi>().toEqualTypeOf<'app' | 'i18n' | 'appearance'>()
     expectTypeOf<keyof SonaApi['app']>().toEqualTypeOf<'getVersion'>()
     expectTypeOf<keyof SonaApi['i18n']>().toEqualTypeOf<'getSettings' | 'setSettings'>()
+    expectTypeOf<keyof SonaApi['appearance']>().toEqualTypeOf<
+      'getSettings' | 'setSettings' | 'onSettingsChanged'
+    >()
+  })
+
+  it('appearance: leer, cambiar y suscribirse a los cambios (ADR 0014 D6)', () => {
+    expectTypeOf<SonaApi['appearance']['getSettings']>().toEqualTypeOf<
+      () => Promise<IpcResult<Appearance, 'INVALID_INPUT' | 'INTERNAL'>>
+    >()
+    expectTypeOf<SonaApi['appearance']['setSettings']>().toEqualTypeOf<
+      (input: AppearancePatch) => Promise<IpcResult<Appearance, 'INVALID_INPUT' | 'INTERNAL'>>
+    >()
+    expectTypeOf<SonaApi['appearance']['onSettingsChanged']>().toEqualTypeOf<
+      (listener: (payload: Appearance) => void) => Unsubscribe
+    >()
+    expectTypeOf<Appearance>().toEqualTypeOf<{
+      theme: 'system' | 'light' | 'dark'
+      contrast: 'system' | 'high' | 'standard'
+      textSize: '100' | '125' | '150' | '175' | '200'
+      textWeight: 'normal' | 'bold'
+      font: 'segoe' | 'atkinson' | 'lexend'
+      controlSize: 'compact' | 'normal' | 'large'
+      motion: 'system' | 'reduce' | 'normal'
+    }>()
   })
 })
 

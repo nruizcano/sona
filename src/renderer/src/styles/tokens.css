@@ -1,0 +1,353 @@
+/*
+ * Tokens de diseño de Sona (ADR 0014 D3, D11 y "Actualización 2026-12-06", U1–U7).
+ *
+ * ES EL ÚNICO SITIO DEL CÓDIGO CON VALORES LITERALES de color, tamaño, radio o
+ * sombra. Los componentes usan los nombres (vía las clases de `theme.css`), nunca
+ * los valores.
+ *
+ * Valores de color: los decidió la autora el 2026-12-06 ("Colores por rol" en
+ * docs/producto/estilo-visual.md; detalle en docs/producto/propuesta-colores.md y
+ * docs/musica/colores-musicales.md). Ningún agente los cambia sin su aprobación.
+ * - `/* calculado: … *\/`: valor sacado con `scripts/palette.mjs` siguiendo la
+ *   receta aprobada ("p9 un paso más oscuro", "p9 mezclado con surface ~20 %").
+ * - `/* provisional: … *\/`: token de la lista cerrada para el que la autora aún no
+ *   ha elegido valor propio; se usa uno de los ya aprobados. La autora dio el
+ *   visto bueno a los provisionales y calculados en la página de muestra el
+ *   2026-12-06; se pueden afinar en el ticket que los use.
+ *
+ * Reglas que comprueba `contrast.test.ts` (D9):
+ * - Los colores con significado se escriben `light-dark(claro, oscuro)`, con cada
+ *   lado en hexadecimal o como `var(--sona-palette-N)`.
+ * - Los tokens de escenario (U2) valen lo mismo en los dos temas: un solo valor.
+ * - `:root[data-contrast='high']` redefine los mismos tokens (los dos juegos de
+ *   alto contraste). Lo que no redefine hereda el valor estándar.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* ── Paleta de la autora (D11, capa 1). Iguales en los dos temas. ───────── */
+  --sona-palette-1: #f72585;
+  --sona-palette-2: #b5179e;
+  --sona-palette-3: #7209b7;
+  --sona-palette-4: #560bad;
+  --sona-palette-5: #480ca8;
+  --sona-palette-6: #3a0ca3;
+  --sona-palette-7: #3f37c9;
+  --sona-palette-8: #4361ee;
+  --sona-palette-9: #4895ef;
+  --sona-palette-10: #4cc9f0;
+
+  /* ── Superficies ─────────────────────────────────────────────────────────── */
+  --sona-color-bg: light-dark(#f5f5f5, #0a0a0a);
+  --sona-color-surface: light-dark(#ffffff, #121212);
+  --sona-color-surface-raised: light-dark(#ffffff, #18181b);
+  --sona-color-surface-sunken: light-dark(#ededed, #000000);
+
+  /* ── Texto ───────────────────────────────────────────────────────────────── */
+  --sona-color-text: light-dark(#18181b, #ededed);
+  --sona-color-text-muted: light-dark(#52525b, #a1a1aa);
+  --sona-color-text-on-accent: light-dark(#ffffff, #000000);
+  --sona-color-text-on-danger: light-dark(#ffffff, #0a0a0a);
+
+  /* ── Bordes ──────────────────────────────────────────────────────────────── */
+  --sona-color-border: light-dark(#e4e4e7, #27272a);
+  /* claro: paso siguiente del mismo gris (L 62 %), aprobado por la autora el 2026-12-06 */
+  --sona-color-border-control: light-dark(#85858e, #71717a);
+
+  /* ── Acento ──────────────────────────────────────────────────────────────── */
+  --sona-color-accent: light-dark(var(--sona-palette-7), var(--sona-palette-9));
+  --sona-color-accent-hover: light-dark(var(--sona-palette-6), var(--sona-palette-10));
+  /* calculado (oscuro): p9 un paso más oscuro, escala por defecto de palette.mjs (L 60,6 %) */
+  --sona-color-accent-active: light-dark(var(--sona-palette-5), #3583db);
+
+  /* ── Estados (rojo, ámbar y verde convencionales; info de la paleta) ─────── */
+  --sona-color-danger: light-dark(#b91c1c, #f87171);
+  --sona-color-danger-surface: light-dark(#fef2f2, #2a1215);
+  --sona-color-warning: light-dark(#b45309, #fbbf24);
+  --sona-color-warning-surface: light-dark(#fffbeb, #2a1f0a);
+  --sona-color-success: light-dark(#15803d, #4ade80);
+  --sona-color-success-surface: light-dark(#f0fdf4, #0f2418);
+  --sona-color-info: light-dark(var(--sona-palette-7), var(--sona-palette-10));
+  /* calculado: p7 / p10 al 12 % sobre surface en OKLCH (proporción a confirmar por la autora) */
+  --sona-color-info-surface: light-dark(#e4e8fb, #1b2428);
+
+  /* ── Foco y selección ────────────────────────────────────────────────────── */
+  --sona-color-focus-ring: light-dark(var(--sona-palette-6), var(--sona-palette-10));
+  /* calculado: p7 al 12 % (claro) y p9 al 20 % (oscuro) sobre surface, en OKLCH */
+  --sona-color-selection: light-dark(#e4e8fb, #1e2938);
+
+  /* ── Procedencia (siempre con texto e icono) ─────────────────────────────── */
+  --sona-color-provenance-source: light-dark(#52525b, #a1a1aa);
+  --sona-color-provenance-ai: light-dark(var(--sona-palette-2), var(--sona-palette-1));
+  --sona-color-provenance-user: light-dark(var(--sona-palette-7), var(--sona-palette-10));
+
+  /* ── Partitura (VexFlow, D4). score-bg = surface y score-ink = text ──────── */
+  --sona-color-score-bg: light-dark(#ffffff, #121212);
+  --sona-color-score-ink: light-dark(#18181b, #ededed);
+  /* provisional: gris de text-muted hasta que la autora elija el de V2 (SONA-45) */
+  --sona-color-score-ink-muted: light-dark(#52525b, #a1a1aa);
+  /* calculado: misma receta que selection (acento mezclado con score-bg) */
+  --sona-color-score-selection: light-dark(#e4e8fb, #1e2938);
+  /* provisional: surface-sunken (la autora no ha elegido el fondo del borrador) */
+  --sona-color-score-draft-bg: light-dark(#ededed, #000000);
+  /* provisional: mismo color que note-active (el cursor acompaña a la nota que suena) */
+  --sona-color-score-cursor: light-dark(var(--sona-palette-3), var(--sona-palette-10));
+  --sona-color-note-active: light-dark(var(--sona-palette-3), var(--sona-palette-10));
+  /* Voces V2 (U3): las dos en tinta; la voz no activa usa score-ink-muted. */
+  --sona-color-voice-1: light-dark(#18181b, #ededed);
+  --sona-color-voice-2: light-dark(#18181b, #ededed);
+
+  /* ── Escenario: cascada y teclado (U2). Un solo valor en los dos temas. ──── */
+  --sona-color-stage-bg: #0a0a0a;
+  /* text del tema oscuro: el escenario es oscuro en los dos temas */
+  --sona-color-stage-text: #ededed;
+  /* provisional: border decorativo del tema oscuro */
+  --sona-color-waterfall-grid: #27272a;
+  --sona-color-key-white: #ffffff;
+  --sona-color-key-black: #000000;
+  /* provisional: border-control del tema oscuro */
+  --sona-color-key-border: #71717a;
+  --sona-color-hand-right: var(--sona-palette-1);
+  --sona-color-hand-left: var(--sona-palette-8);
+  /* provisional: gris neutro (border-control del tema oscuro), sin tono (U3) */
+  --sona-color-hand-none: #71717a;
+  /* provisional: stage-text (sin acento dentro del escenario, U6) */
+  --sona-color-metronome-beat: #ededed;
+
+  /* ── Cascada mágica (D13, U7): halos por registro, del grave al agudo ────── */
+  --sona-fx-glow-1: var(--sona-palette-3);
+  --sona-fx-glow-2: var(--sona-palette-4);
+  --sona-fx-glow-3: var(--sona-palette-5);
+  --sona-fx-glow-4: var(--sona-palette-6);
+  --sona-fx-glow-5: var(--sona-palette-7);
+  --sona-fx-glow-6: var(--sona-palette-8);
+  --sona-fx-glow-7: var(--sona-palette-9);
+  --sona-fx-glow-8: var(--sona-palette-10);
+  --sona-fx-spark: var(--sona-palette-10);
+  /* provisional: tamaños e intensidad, a ajustar por la autora en el ticket de la cascada */
+  --sona-fx-glow-radius: 1.5rem;
+  --sona-fx-trail-length: 3rem;
+  --sona-fx-intensity: 1;
+
+  /* ── Tipografía ──────────────────────────────────────────────────────────── */
+  /* Las alteraciones (♯ ♭ ♮ 𝄪 𝄫) salen siempre de 'Sona Accidentals' (fonts.css). */
+  --sona-font-family: 'Segoe UI', 'Segoe UI Symbol', sans-serif;
+  --sona-font-ui: 'Sona Accidentals', var(--sona-font-family);
+  --sona-font-music-text: 'Sona Accidentals', var(--sona-font-family);
+  --sona-text-scale: 1;
+  --sona-text-xs: 0.875rem;
+  --sona-text-sm: 0.9375rem;
+  --sona-text-base: 1rem;
+  --sona-text-lg: 1.125rem;
+  --sona-text-xl: 1.375rem;
+  --sona-text-2xl: 1.75rem;
+  --sona-leading-tight: 1.25;
+  --sona-leading-normal: 1.5;
+  --sona-weight-normal: 400;
+  --sona-weight-strong: 600;
+  --sona-weight-heading: 600;
+
+  /* ── Controles (D6, nivel normal) ────────────────────────────────────────── */
+  --sona-control-height: 2.5rem;
+  --sona-control-padding-x: 1rem;
+  --sona-control-gap: 0.5rem;
+  --sona-control-icon: 1.25rem;
+  /* En px a propósito: ningún objetivo baja de 24 × 24 px (WCAG 2.5.8). */
+  --sona-target-min: 24px;
+
+  /* ── Radios y bordes (provisional: valores a decidir por la autora) ──────── */
+  --sona-radius-sm: 0.25rem;
+  --sona-radius-md: 0.5rem;
+  --sona-radius-lg: 0.75rem;
+  --sona-radius-full: 9999px;
+  --sona-border-width: 1px;
+  --sona-border-width-strong: 2px;
+  --sona-focus-width: 2px;
+  --sona-focus-offset: 2px;
+
+  /* ── Sombras y efectos de luz (siempre decorativos, D11) ─────────────────── */
+  --sona-shadow-raised:
+    0 1px 2px 0 light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.5)),
+    0 1px 3px 0 light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4));
+  --sona-shadow-overlay:
+    0 4px 6px -1px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.6)),
+    0 12px 24px -4px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6));
+  --sona-glow-accent: 0 0 0.75rem 0
+    light-dark(
+      color-mix(in oklch, var(--sona-palette-7) 25%, transparent),
+      color-mix(in oklch, var(--sona-palette-9) 45%, transparent)
+    );
+  --sona-glow-focus: 0 0 0.5rem 0
+    light-dark(
+      color-mix(in oklch, var(--sona-palette-6) 25%, transparent),
+      color-mix(in oklch, var(--sona-palette-10) 40%, transparent)
+    );
+  /* Degradado principal: p2 → p7 en claro; p10 → p8 → p3 en oscuro. */
+  --sona-gradient-accent: linear-gradient(
+    90deg,
+    light-dark(var(--sona-palette-2), var(--sona-palette-10)),
+    light-dark(
+      color-mix(in oklch, var(--sona-palette-2), var(--sona-palette-7)),
+      var(--sona-palette-8)
+    ),
+    light-dark(var(--sona-palette-7), var(--sona-palette-3))
+  );
+  /* Resplandor tenue de fondo (sitio 7 de propuesta-colores.md: "probarlo antes"). */
+  --sona-gradient-surface: radial-gradient(
+    circle at 100% 0%,
+    light-dark(
+        color-mix(in oklch, var(--sona-palette-7) 6%, transparent),
+        color-mix(in oklch, var(--sona-palette-3) 8%, transparent)
+      )
+      0%,
+    transparent 60%
+  );
+
+  /* ── Iconos (D12) ────────────────────────────────────────────────────────── */
+  --sona-icon-stroke: 1.5;
+
+  /* ── Capas (z-index) ─────────────────────────────────────────────────────── */
+  --sona-z-sticky: 10;
+  --sona-z-overlay: 40;
+  --sona-z-dialog: 50;
+  --sona-z-popover: 60;
+  --sona-z-toast: 70;
+  --sona-z-tooltip: 80;
+
+  /* ── Movimiento (suave, sin rebotes) ─────────────────────────────────────── */
+  --sona-duration-fast: 120ms;
+  --sona-duration-normal: 200ms;
+  --sona-duration-slow: 320ms;
+  --sona-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --sona-ease-enter: cubic-bezier(0, 0, 0, 1);
+  --sona-ease-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+/* ── Alto contraste propio (D5): claro y oscuro de alto contraste ─────────── */
+:root[data-contrast='high'] {
+  --sona-color-bg: light-dark(#ffffff, #000000);
+  --sona-color-surface: light-dark(#ffffff, #0a0a0a);
+  --sona-color-surface-raised: light-dark(#ffffff, #121212);
+  --sona-color-surface-sunken: light-dark(#f5f5f5, #000000);
+
+  --sona-color-text: light-dark(#000000, #ffffff);
+  --sona-color-text-muted: light-dark(#3f3f46, #d4d4d8);
+  --sona-color-text-on-accent: light-dark(#ffffff, #000000);
+  /* provisional: blanco / negro, como text-on-accent (la autora no fijó este par) */
+  --sona-color-text-on-danger: light-dark(#ffffff, #000000);
+
+  /* provisional: en alto contraste todo separador se ve; mismo valor que border-control */
+  --sona-color-border: light-dark(#52525b, #a1a1aa);
+  --sona-color-border-control: light-dark(#52525b, #a1a1aa);
+
+  --sona-color-accent: light-dark(var(--sona-palette-7), var(--sona-palette-10));
+  /* calculado (oscuro): p10 más claro, paso 2 de la escala por defecto (L 87,9 %) */
+  --sona-color-accent-hover: light-dark(var(--sona-palette-6), #7ae8ff);
+  --sona-color-accent-active: light-dark(var(--sona-palette-6), #7ae8ff);
+
+  --sona-color-danger: light-dark(#991b1b, #fca5a5);
+  --sona-color-warning: light-dark(#92400e, #fcd34d);
+  --sona-color-success: light-dark(#166534, #86efac);
+  --sona-color-info: light-dark(var(--sona-palette-7), var(--sona-palette-10));
+  /* calculado: p7 al 12 % sobre #FFFFFF (claro) y p10 al 20 % sobre #0A0A0A (oscuro) */
+  /* claro: fondos de aviso blancos (7:1), aprobado por la autora el 2026-12-06; el
+     borde y el icono del aviso lo separan del fondo */
+  --sona-color-warning-surface: light-dark(#ffffff, #2a1f0a);
+  --sona-color-success-surface: light-dark(#ffffff, #0f2418);
+  --sona-color-info-surface: light-dark(#ffffff, #192a30);
+
+  --sona-color-focus-ring: light-dark(var(--sona-palette-6), #ffffff);
+  /* calculado: misma receta que el estándar sobre las superficies de alto contraste */
+  --sona-color-selection: light-dark(#e4e8fb, #192a30);
+
+  --sona-color-provenance-source: light-dark(#3f3f46, #d4d4d8);
+  /* oscuro: text + borde + icono (p1 no llega a 7:1) */
+  --sona-color-provenance-ai: light-dark(var(--sona-palette-3), #ffffff);
+  --sona-color-provenance-user: light-dark(var(--sona-palette-7), var(--sona-palette-10));
+
+  --sona-color-score-bg: light-dark(#ffffff, #0a0a0a);
+  --sona-color-score-ink: light-dark(#000000, #ffffff);
+  --sona-color-score-ink-muted: light-dark(#3f3f46, #d4d4d8);
+  --sona-color-score-selection: light-dark(#e4e8fb, #192a30);
+  --sona-color-score-draft-bg: light-dark(#f5f5f5, #000000);
+  --sona-color-voice-1: light-dark(#000000, #ffffff);
+  --sona-color-voice-2: light-dark(#000000, #ffffff);
+
+  /* Escenario: negro puro en los dos temas de alto contraste (U2). */
+  --sona-color-stage-bg: #000000;
+  --sona-color-stage-text: #ffffff;
+  /* provisional */
+  --sona-color-waterfall-grid: #52525b;
+  --sona-color-key-border: #a1a1aa;
+  --sona-color-hand-right: var(--sona-palette-1);
+  /* p8 aclarado en OKLCH, aprobado por la autora el 2026-12-06 (U1) */
+  --sona-color-hand-left: #4868f5;
+  /* provisional: border-control del oscuro de alto contraste */
+  --sona-color-hand-none: #a1a1aa;
+  --sona-color-metronome-beat: #ffffff;
+  --sona-fx-intensity: 0;
+
+  /* Sin brillos ni degradados; las sombras pasan a bordes (D11). */
+  --sona-border-width: 2px;
+  --sona-focus-width: 3px;
+  --sona-shadow-raised: none;
+  --sona-shadow-overlay: none;
+  --sona-glow-accent: none;
+  --sona-glow-focus: none;
+  --sona-gradient-accent: none;
+  --sona-gradient-surface: none;
+  --sona-icon-stroke: 2;
+}
+
+/* ── Tamaño del texto (D6): toda la interfaz escala a la vez (todo en rem) ── */
+:root[data-text-size='125'] {
+  --sona-text-scale: 1.25;
+}
+:root[data-text-size='150'] {
+  --sona-text-scale: 1.5;
+}
+:root[data-text-size='175'] {
+  --sona-text-scale: 1.75;
+}
+:root[data-text-size='200'] {
+  --sona-text-scale: 2;
+}
+
+/* ── Grosor del texto (D6): interruptor normal / negrita ──────────────────── */
+:root[data-text-weight='bold'] {
+  --sona-weight-normal: 600;
+  --sona-weight-strong: 700;
+  --sona-weight-heading: 700;
+  --sona-icon-stroke: 2;
+}
+
+/* ── Fuente (D6) ──────────────────────────────────────────────────────────── */
+:root[data-font='atkinson'] {
+  --sona-font-family: 'Atkinson Hyperlegible Next', 'Segoe UI', 'Segoe UI Symbol', sans-serif;
+}
+:root[data-font='lexend'] {
+  --sona-font-family: 'Lexend', 'Segoe UI', 'Segoe UI Symbol', sans-serif;
+}
+
+/* ── Tamaño de los controles (D6) ─────────────────────────────────────────── */
+:root[data-control-size='compact'] {
+  --sona-control-height: 2rem;
+  --sona-control-padding-x: 0.75rem;
+  --sona-control-gap: 0.375rem;
+  --sona-control-icon: 1rem;
+}
+:root[data-control-size='large'] {
+  --sona-control-height: 3rem;
+  --sona-control-padding-x: 1.25rem;
+  --sona-control-gap: 0.625rem;
+  --sona-control-icon: 1.5rem;
+}
+
+/* ── Movimiento reducido (D6): sin duraciones, sin efectos ────────────────── */
+:root[data-motion='reduce'] {
+  --sona-duration-fast: 0s;
+  --sona-duration-normal: 0s;
+  --sona-duration-slow: 0s;
+  --sona-fx-intensity: 0;
+}

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import type { Plugin } from 'vite'
 
 // Alias compartidos por los tres procesos. `@shared` apunta a código puro
@@ -56,6 +57,7 @@ export default defineConfig({
         '@renderer': resolve(__dirname, 'src/renderer/src')
       }
     },
-    plugins: [react()]
+    // Tailwind CSS 4 (ADR 0014 D1). Vitest no lo necesita: los tests no evalúan CSS.
+    plugins: [react(), tailwindcss()]
   }
 })

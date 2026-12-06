@@ -27,11 +27,21 @@ export const IPC_CHANNELS = {
   i18n: {
     getSettings: 'i18n:getSettings',
     setSettings: 'i18n:setSettings'
+  },
+  // Apariencia y accesibilidad (ADR 0014 D6).
+  appearance: {
+    getSettings: 'appearance:getSettings',
+    setSettings: 'appearance:setSettings'
   }
 } as const satisfies ChannelMap
 
-/** Eventos de `main` → renderer (`webContents.send` / `ipcRenderer.on`). Aún no hay ninguno. */
-export const IPC_EVENTS = {} as const satisfies ChannelMap
+/** Eventos de `main` → renderer (`webContents.send` / `ipcRenderer.on`). */
+export const IPC_EVENTS = {
+  // Los ajustes de apariencia han cambiado (ADR 0014 D6).
+  appearance: {
+    settingsChanged: 'appearance:settingsChanged'
+  }
+} as const satisfies ChannelMap
 
 type ValuesOf<T> = T[keyof T]
 
@@ -43,7 +53,7 @@ export type ChannelNames<M extends ChannelMap> = ValuesOf<{
 /** Unión de todos los canales de petición. */
 export type IpcChannel = ChannelNames<typeof IPC_CHANNELS>
 
-/** Unión de todos los eventos (hoy `never`: no hay eventos). */
+/** Unión de todos los eventos. */
 export type IpcEvent = ChannelNames<typeof IPC_EVENTS>
 
 function flatten<M extends ChannelMap>(map: M): readonly ChannelNames<M>[] {

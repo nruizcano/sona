@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { IpcError } from '@shared/ipc/errors'
 import { APP_NAME } from './appInfo'
+import { UI_CATALOG_HASH } from './dev/route'
 import { useErrorMessage } from './lib/errorMessages'
 import { isMidiSupported } from './midi/access'
 import { LanguageSettings } from './settings/LanguageSettings'
+import { Card } from './ui/Card'
 
 type VersionState =
   | { status: 'loading' }
@@ -47,21 +49,32 @@ export function App(): React.JSX.Element {
   }, [])
 
   return (
-    <main className="app">
-      <h1>{APP_NAME}</h1>
-      <dl>
-        <dt>{t('version')}</dt>
-        <dd>
-          {version.status === 'ready'
-            ? version.version
-            : version.status === 'error'
-              ? errorMessage(version.error).text
-              : t('loading')}
-        </dd>
-        <dt>{t('webMidi')}</dt>
-        <dd>{midiAvailable ? t('midiAvailable') : t('midiUnavailable')}</dd>
-      </dl>
-      <LanguageSettings />
+    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-8">
+      <h1 className="text-2xl">{APP_NAME}</h1>
+      <Card>
+        <dl className="grid grid-cols-[max-content_auto] gap-x-4 gap-y-2">
+          <dt>{t('version')}</dt>
+          <dd>
+            {version.status === 'ready'
+              ? version.version
+              : version.status === 'error'
+                ? errorMessage(version.error).text
+                : t('loading')}
+          </dd>
+          <dt>{t('webMidi')}</dt>
+          <dd>{midiAvailable ? t('midiAvailable') : t('midiUnavailable')}</dd>
+        </dl>
+      </Card>
+      <Card as="section">
+        <LanguageSettings />
+      </Card>
+      {import.meta.env.DEV && (
+        <p>
+          <a href={UI_CATALOG_HASH} className="text-accent underline">
+            {t('uiCatalogLink')}
+          </a>
+        </p>
+      )}
     </main>
   )
 }

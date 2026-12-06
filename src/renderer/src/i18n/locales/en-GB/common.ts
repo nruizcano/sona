@@ -6,5 +6,6 @@ export const common = {
   webMidi: 'Web MIDI',
   midiAvailable: 'available',
   midiUnavailable: 'not available',
-  loading: 'Loading…'
+  loading: 'Loading…',
+  uiCatalogLink: 'Interface sample page (development)'
 } as const satisfies CatalogShape<typeof esCommon>

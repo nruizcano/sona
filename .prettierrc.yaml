@@ -2,3 +2,9 @@ singleQuote: true
 semi: false
 printWidth: 100
 trailingComma: none
+# Ordena las clases de Tailwind (ADR 0014 D1) con los tokens de Sona.
+plugins:
+  - prettier-plugin-tailwindcss
+tailwindStylesheet: ./src/renderer/src/styles/theme.css
+tailwindFunctions:
+  - clsx

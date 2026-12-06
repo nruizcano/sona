@@ -650,6 +650,13 @@ El acento del tema oscuro (p9) es un azul vecino del de la MI (p8) y es el candi
 - **Pedal:** el humo de una nota que el pedal de resonancia mantiene sigue flotando después de soltar la tecla y se desvanece al soltar el pedal, con la caída suave de D13. Ese humo **cuenta en el límite de 300 partículas** y es lo primero que se recorta si el rendimiento no llega (degradación de D13).
 - El fondo es `stage-bg` en todos los modos.
 
+### U8. Implementación de SONA-5: precisiones de D5 y D6
+
+- **`WINDOW_BACKGROUND` depende también del contraste** (amplía D5, que preveía `{ light, dark }`): `{ standard: { light, dark }, high: { light, dark } }` en `src/shared/ui/appearance.ts`, con `windowBackground(theme, contrast)`. Un test del proyecto `renderer` comprueba que coincide con `--sona-color-bg` de `tokens.css` en los cuatro juegos.
+- **Evento `appearance:settingsChanged`** (D6 no lo preveía): `main` emite los ajustes completos tras cada `setSettings` que cambie algún valor; el renderer vuelve a llamar a `applyAppearance`. Es el primer evento del contrato IPC (ADR 0008).
+- **Ajustes con valores no válidos:** al leerlos, cada clave no válida vuelve a su valor por defecto sin afectar a las demás.
+- **Colores ajustados con la autora (2026-12-06), tras el test de D9:** `border-control` claro `#85858E` (3:1 sobre `surface-sunken`) y fondos de aviso blancos en el alto contraste claro (7:1). Dio también el visto bueno a los valores calculados y provisionales de `tokens.css` en la página de muestra.
+
 ---
 
 ## Fuentes (consultadas el 2026-12-06)
