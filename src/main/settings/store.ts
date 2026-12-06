@@ -40,3 +40,28 @@ export function createMemorySettingsStore(
     }
   }
 }
+
+/** Almacén que delega en otro y se puede cambiar en caliente (ADR 0013 D7). */
+export interface SwitchableSettingsStore extends SettingsStore {
+  /** Pasa a usar `next` (p. ej. el de SQLite tras recuperar la BD en el diálogo de fallo). */
+  use(next: SettingsStore): void
+}
+
+/**
+ * Si la BD falla al arrancar, el idioma se calcula con ajustes en memoria. Si
+ * luego se recupera (Reintentar, Restaurar…), el servicio de idioma debe pasar
+ * a leer y guardar en SQLite sin volver a crearse (el `--lang` de Chromium ya
+ * no se puede cambiar).
+ */
+export function createSwitchableSettingsStore(initial: SettingsStore): SwitchableSettingsStore {
+  let current = initial
+  return {
+    get: (key) => current.get(key),
+    set: (entries) => {
+      current.set(entries)
+    },
+    use: (next) => {
+      current = next
+    }
+  }
+}
