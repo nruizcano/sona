@@ -1,6 +1,6 @@
 # 0014 — Estilos de la interfaz: Tailwind CSS 4 con tokens propios, primitivas accesibles de Base UI, tema claro y oscuro, y apariencia ajustable
 Estado: aceptada
-Fecha: 2026-12-06 (propuesta y aceptación)
+Fecha: 2026-12-06 (propuesta y aceptación); actualizada el 2026-12-06 con la asignación de la paleta (ver "Actualización 2026-12-06: asignación de la paleta")
 
 > Documento del agente `arquitecto`. Ticket SONA-5 ("Definir estilos base de la UI"), que bloquea SONA-23 (navegación y armazón) y SONA-6 (logo). Fija **cómo** se escriben los estilos, qué primitivas dan la accesibilidad de los componentes complejos, cómo se definen y exponen los tokens (también para VexFlow, la cascada y el teclado), los temas, los ajustes de apariencia y accesibilidad, y cómo se verifica la accesibilidad de forma continua.
 > **No fija valores**: la paleta, la estética y la "personalidad" visual las decide la autora (ver D3 y "Preguntas para la autora"). Esta ADR fija los nombres, la estructura, los umbrales de contraste y el mecanismo.
@@ -183,6 +183,8 @@ Reglas comunes:
 | Manos y voces | `hand-right`, `hand-left`, `voice-1`, `voice-2`, `note-active` | Cascada, teclado y modo Editar |
 | Teclado y cascada | `key-white`, `key-black`, `key-border`, `waterfall-bg`, `waterfall-grid`, `metronome-beat` | Canvas (D4) |
 
+> **Actualización 2026-12-06:** la lista se amplía con `hand-none`, `score-ink-muted` y `stage-text`, y `waterfall-bg` pasa a llamarse `stage-bg` (también sustituye a `--sona-fx-backdrop` de D13). Ver U3 en "Actualización 2026-12-06: asignación de la paleta".
+
 | Grupo | Tokens | Notas |
 |---|---|---|
 | Tipografía | `--sona-font-ui`, `--sona-font-music-text`; tamaños `--sona-text-xs` … `--sona-text-2xl` **en `rem`**; interlineado `--sona-leading-*`; pesos `--sona-weight-normal`, `--sona-weight-strong`, `--sona-weight-heading` | Cuerpo de texto ≥ 1 rem; nada por debajo de 0,875 rem. Interlineado ≥ 1,5 en párrafos (WCAG 1.4.12). |
@@ -210,7 +212,7 @@ Reglas comunes:
 | Información | Señal además del color | Quién concreta |
 |---|---|---|
 | Voz 1 / voz 2 (partitura) | Dirección de las plicas (`notacion-mvp.md` §3); en Editar, el selector de voz con texto y la voz activa en la barra de estado | Ya decidido |
-| Mano derecha / izquierda (cascada y teclado) | Relleno distinto (p. ej. sólido frente a rayado o contorneado) y, opcionalmente, letra "D"/"I" ("R"/"L" en `en-GB`) en las notas | `producto` y `musicologo` proponen; decide la autora |
+| Mano derecha / izquierda (cascada y teclado) | Relleno distinto (MD sólido; MI con contorno y rayas), leyenda fija "MD"/"MI" ("RH"/"LH" en `en-GB`, abreviaturas de [`terminologia.md`](../musica/terminologia.md)) y, opcionalmente, rótulo de mano en las notas | Decidido el 2026-12-06 (U4) |
 | Nota seleccionada | Caja de fondo `score-selection` detrás de la nota, no solo la nota coloreada | `front` |
 | Borrador en vista previa | Fondo del rango + marca con texto ("Toma 3") en la franja | Ya decidido (ADR 0003) |
 | Tecla pulsada | Cambio de relleno y una marca en la parte de abajo de la tecla | `front` |
@@ -353,6 +355,8 @@ Umbrales del test de contraste:
 | `border-control`, `focus-ring` y estados sobre su fondo (WCAG 1.4.11) | 3:1 | 4,5:1 |
 | `hand-*`, `voice-*`, `note-active`, `score-ink`, `score-cursor` sobre `waterfall-bg`/`score-bg`/`key-*` | 3:1 | 4,5:1 |
 
+> **Actualización 2026-12-06:** la última fila se precisa (pares por fondo, escenario oscuro y teclado en alto contraste medido por la marca en tinta) y el par `voice-1`/`voice-2` sale de la comprobación de daltonismo. Ver U5.
+
 **Manual (lista de comprobación en `docs/accesibilidad.md`, al cerrar cada ticket de interfaz):**
 - Todo el flujo **solo con teclado**, con el foco visible en todo momento.
 - **Narrador** de Windows y **NVDA**: nombres, roles, estados y avisos (`role="alert"`, *toasts*, selección en la partitura).
@@ -367,6 +371,8 @@ Umbrales del test de contraste:
 Se crea **`docs/accesibilidad.md`** (lo redacta `arquitecto` cuando se acepte esta ADR, y lo revisa `producto`): los criterios WCAG 2.2 AA que aplican a Sona traducidos a reglas concretas, la lista de comprobación manual de D9 y la "definición de hecho" de accesibilidad que se aplica a **todos los tickets de interfaz** (los de `front` la citan en su descripción). Esta ADR fija el mecanismo; ese documento es la guía de uso diario.
 
 ### D11. La paleta de la autora: escalas, efectos de luz y radios
+
+> **Actualización 2026-12-06:** la autora ya ha decidido qué tono va en cada token. Ver U1 y "Colores por rol" en [`estilo-visual.md`](../producto/estilo-visual.md).
 
 **Qué decide quién.** El mecanismo es de esta ADR. Qué tono va en cada token lo decide **la autora**, con propuestas de `producto` (interfaz) y `musicologo` (manos, voces y partitura), comprobadas con el test de D9.
 
@@ -429,7 +435,7 @@ La cascada mágica es **solo decoración**. Toda la información (qué nota, qu�
 - `--sona-fx-glow-1` … `--sona-fx-glow-n`: los colores de resplandor y estela, que apuntan a `--sona-palette-*` (el degradado de cian a morado de la referencia sale de ahí). El orden y cuáles se usan los decide la autora.
 - `--sona-fx-spark`: color de las chispas (normalmente el más claro).
 - `--sona-fx-glow-radius`, `--sona-fx-trail-length`, `--sona-fx-intensity` (0–1): tamaño del halo, longitud de la estela e intensidad general.
-- `--sona-fx-backdrop`: fondo de la cascada mágica. Los efectos de luz aditivos lucen sobre fondo oscuro y apenas se ven sobre blanco: **pregunta para la autora** (respuestas, punto 13) si la cascada tiene fondo oscuro también en el tema claro.
+- `--sona-fx-backdrop`: fondo de la cascada mágica. Los efectos de luz aditivos lucen sobre fondo oscuro y apenas se ven sobre blanco: **pregunta para la autora** (respuestas, punto 13) si la cascada tiene fondo oscuro también en el tema claro. **Actualización 2026-12-06:** respondida (escenario oscuro siempre); este token se sustituye por `stage-bg` (U2, U3) y los efectos se asignan por registro (U7).
 - En alto contraste y con movimiento reducido, `--sona-fx-intensity: 0` (refuerzo en CSS de lo que ya hace la tabla).
 - `readThemeColors()` (D4) añade un grupo `fx` con estos valores resueltos; el dibujo los recibe como parámetro, igual que los colores de las manos.
 
@@ -525,7 +531,7 @@ Decisión de la autora: **no en el MVP, pero se abordará más adelante.** Qué 
 11. **¿Un ajuste de espaciado del texto?** Las guías de dislexia insisten más en el espaciado que en la fuente. No lo has pedido; **recomendación:** no en el MVP, pero los tokens de interlineado y espaciado ya lo permitirían (y WCAG 1.4.12 obliga a que la interfaz lo aguante igualmente).
 12. **`docs/accesibilidad.md`** como guía común para todos los tickets de interfaz. **Recomendación: sí.**
 13. **Iconos: Lucide** (trazo fino configurable, la más usada), Phosphor (pesos *thin*/*light*) o Tabler. **Recomendación: Lucide** con trazo de 1,5. Si quieres compararlas, `front` puede poner los mismos diez iconos de cada una en la página de muestra.
-14. **Fondo de la cascada con efectos en el tema claro** (nueva, D13). Los resplandores y estelas lucen sobre fondo oscuro y casi desaparecen sobre blanco. **Recomendación:** la zona de la cascada y el teclado mantiene un fondo oscuro también en el tema claro (como un escenario), con sus propios tokens; el resto de la interfaz sigue el tema. ¿Te parece bien?
+14. **Fondo de la cascada con efectos en el tema claro** (nueva, D13). Los resplandores y estelas lucen sobre fondo oscuro y casi desaparecen sobre blanco. **Recomendación:** la zona de la cascada y el teclado mantiene un fondo oscuro también en el tema claro (como un escenario), con sus propios tokens; el resto de la interfaz sigue el tema. ¿Te parece bien? *Respondida el 2026-12-06: sí (U1, U2).*
 
 ---
 
@@ -546,7 +552,103 @@ La autora acepta todas las recomendaciones. La de Storybook la respondió la úl
 11. **Espaciado del texto:** no en el MVP, **pero se abordará en el futuro** y debe quedar escrito: ver "Trabajo futuro: espaciado del texto" (tras D13) y, cuando exista, `docs/accesibilidad.md`.
 12. **`docs/accesibilidad.md`:** **sí**.
 13. **Iconos:** **Lucide**, trazo de 1,5.
-14. **Efectos de luz:** descritos en `estilo-visual.md` ("Efectos de luz"), con tres modos de cascada (sin animación, simple y una con efectos de nombre provisional). Se recogen en D13. El ajuste del modo es de la ADR o el ticket de P4. El nombre del modo con efectos lo decide ella. La pregunta 14 (fondo de la cascada en el tema claro) **no bloquea** esta ADR: se resuelve con la asignación de la paleta (D11) o en el ticket de la cascada.
+14. **Efectos de luz:** descritos en `estilo-visual.md` ("Efectos de luz"), con tres modos de cascada (sin animación, simple y una con efectos de nombre provisional). Se recogen en D13. El ajuste del modo es de la ADR o el ticket de P4. El nombre del modo con efectos lo decide ella. La pregunta 14 (fondo de la cascada en el tema claro) **no bloquea** esta ADR: se resuelve con la asignación de la paleta (D11) o en el ticket de la cascada. *Resuelta el 2026-12-06 con la asignación de la paleta: ver la sección siguiente.*
+
+---
+
+## Actualización 2026-12-06: asignación de la paleta
+
+La autora ha decidido qué color de su paleta va en cada papel. Esta sección **no cambia las decisiones D1–D13**: las completa con lo que faltaba (D11 y pregunta 14), amplía la lista cerrada de tokens de D3 y precisa el test de D9. Material de partida:
+- [`propuesta-colores.md`](../producto/propuesta-colores.md) (`producto`: interfaz) y [`colores-musicales.md`](../musica/colores-musicales.md) (`musicologo`: manos, voces, partitura y cascada), con los datos de [`datos-contraste-paleta.md`](../producto/datos-contraste-paleta.md).
+- **Resultado consolidado: "Colores por rol" en [`estilo-visual.md`](../producto/estilo-visual.md)**, que mantiene `producto`. Es la referencia de valores para `tokens.css`.
+
+**Los valores no se copian en esta ADR.** La fuente de verdad en el código es `tokens.css`, validado por el test de D9.
+
+### U1. Asignación decidida (D11, pregunta 14)
+
+- **Interfaz:** todas las recomendaciones de `propuesta-colores.md`. Acento azul de la paleta (p9 en oscuro, p7 en claro), foco p10 en oscuro y p6 en claro, fondos casi negros en tres escalones en oscuro y gris claro con tarjetas blancas en claro, sin acento secundario (no se añade `accent-secondary`), estados con rojo, ámbar y verde convencionales.
+- **Manos, voces y cascada:** las recomendaciones de `colores-musicales.md`. MD rosa y MI azul, con señales sin color (U4). La partitura no lleva colores de mano. Voces con la opción V2 (U3), que se implementa en **SONA-45**. Cascada mágica con efectos por registro (E2), con velocidad y pedal (U7).
+- **Pregunta 14:** la cascada y el teclado van **siempre sobre un escenario oscuro**, también en el tema claro. El color del escenario es el fondo del tema oscuro (opción A1) y, en alto contraste, el fondo del oscuro de alto contraste (U2).
+- **MI en alto contraste (claro y oscuro):** `#4868F5`, p8 aclarado en OKLCH con el mismo tono (valor calculado, D11), aprobado por la autora el 2026-12-06. Da 4,57:1 sobre `#000000` y 4,59:1 sobre la tecla blanca. Ver `colores-musicales.md` §1.4.
+- **Valores "a verificar"** de las propuestas (grises, rojos, ámbares, verdes, mezclas): `front` los pasa a `tokens.css` y los valida con `scripts/palette.mjs` y el test de D9. Si uno no cumple, `producto` o `musicologo` proponen el paso siguiente de la escala del mismo color, y la autora lo aprueba. **Ningún agente cambia un valor sin su aprobación.**
+- Los grises provisionales de D3 se sustituyen por estos valores.
+
+### U2. Escenario oscuro
+
+El **escenario** es la zona de P4 con la cascada y la franja del teclado. También incluye su leyenda y sus rótulos y cualquier vista futura de notas en piano roll, como la de Ajustar pulso (H-045). Su aspecto **no sigue el tema**.
+
+- **HTML:** el escenario es un componente `Stage` (en `src/renderer/src/ui/`) cuyo contenedor lleva `color-scheme: dark`. Así, el HTML que haya dentro (la leyenda, un control superpuesto si algún día lo hay) resuelve los `light-dark()` del tema oscuro, incluido `focus-ring`. Es la misma técnica que la página de muestra (D7).
+- **Tokens de escenario:** `stage-bg`, `stage-text`, `waterfall-grid`, `key-white`, `key-black`, `key-border`, `hand-right`, `hand-left`, `hand-none`, `metronome-beat` (si se dibuja en el escenario) y los `--sona-fx-*` de D13.
+  - Se escriben **como un solo hexadecimal**, sin `light-dark()`, porque valen lo mismo en los dos temas. Excepción a D3: el test de D9 tiene la lista de tokens de escenario y acepta en ellos un valor único. Cualquier otro token de color sin `light-dark()` sigue haciendo fallar el test.
+  - En `:root[data-contrast="high"]` tienen su propio valor, también único (el escenario pasa al negro del alto contraste).
+- **Canvas:** `ThemeColors` (D4) agrupa estos colores en `stage: StageColors`. Las funciones de dibujo de la cascada y del teclado **reciben solo `StageColors`**, así que el tipo impide usar el acento u otros colores de la interfaz (U6).
+- **`forced-colors`:** como dice D5, el escenario usa colores del sistema, aunque el tema de contraste de Windows sea claro. Ahí prima la preferencia del sistema sobre el escenario oscuro.
+- `WINDOW_BACKGROUND` (D5) no cambia: sigue siendo el `bg` de cada tema.
+
+### U3. Tokens nuevos y cambios en la lista de D3
+
+| Token `--sona-color-*` | Grupo de D3 | Uso | Valor (lo fija `estilo-visual.md`) |
+|---|---|---|---|
+| `hand-none` | Manos y voces | Notas sin mano asignada (antes del reparto, piano roll de Ajustar pulso, H-045). Sin relleno de mano: ni sólido ni rayado | Gris neutro, sin tono |
+| `score-ink-muted` | Partitura | Tinta atenuada: en Editar, la voz que no se está editando (V2, SONA-45) | Gris de la partitura |
+| `stage-bg` | Teclado y cascada | Fondo del escenario. **Sustituye a `waterfall-bg`** y a `--sona-fx-backdrop` (D13), que se eliminan: la cascada simple, la mágica y la franja del teclado comparten fondo | Oscuro en los dos temas |
+| `stage-text` | Teclado y cascada | Rótulos dibujados en el Canvas del escenario (nombres de nota, rótulos de mano). El `text` del tema claro no se ve sobre fondo oscuro | Claro en los dos temas |
+
+- **Por qué `score-ink-muted` y no `ink-muted`:** D3 pone el prefijo del grupo en los tokens de dibujo (`score-ink`, `score-bg`…). La tinta atenuada solo existe en la partitura.
+- **`voice-1` y `voice-2` se mantienen** y los dos apuntan a `score-ink` (V2: la partitura va en tinta). La voz no activa en Editar se pinta con `score-ink-muted`. Una nota compartida por las dos voces (unísono) va siempre en `score-ink`.
+- **No se añade un token para la marca de la tecla pulsada:** se pinta con `key-black` sobre la tecla blanca y con `key-white` sobre la negra (U4). Un token aparte solo duplicaría esos dos valores.
+- **No se añade `accent-secondary`** (respuesta de la autora a la propuesta de `producto`).
+
+### U4. Señales de mano y tecla pulsada (D4)
+
+- **Cascada:** la MD lleva relleno sólido. La MI lleva contorno de 2 px y relleno rayado a 45° (rayas del color de la mano sobre el mismo color al 35 %). En alto contraste, el contorno pasa a 3 px y las rayas se ensanchan. Las notas sin mano usan `hand-none`, sin relleno de mano.
+- **Leyenda fija** en una esquina del escenario: "■ MD" y "▨ MI" ("RH"/"LH" en `en-GB`). Es HTML dentro de `Stage` y sus textos salen del catálogo de i18n.
+- **Abreviaturas:** **MD/MI** (RH/LH), como fija [`terminologia.md`](../musica/terminologia.md). No se usan "D"/"I" ni "R"/"L".
+- **Rótulos dentro de las notas:** son opcionales y por defecto no se muestran. Si `musicologo` necesita una forma de una sola letra para notas estrechas, la fija en `terminologia.md`, no aquí.
+- **Teclado:** la tecla pulsada se rellena con el color de su mano y lleva una **marca inferior** (alrededor del 20 % de la altura de la tecla). La marca es sólida para la MD y rayada para la MI, y va **en tinta**: `key-black` en la tecla blanca y `key-white` en la negra.
+  - Entre la marca y el relleno de color queda una **banda de separación** de al menos 1 px CSS del color base de la tecla. Así, lo que hay junto a la marca es siempre el color base de su tecla, y el par que se mide es tinta frente a color base, con independencia del color de la mano.
+  - Si dos manos pulsan la misma tecla en momentos que se solapan, la tecla muestra la mano del último ataque.
+- **Partitura:** sin colores de mano (mano = pentagrama en el MVP).
+
+### U5. Test de contraste (D9): pares nuevos y precisados
+
+La última fila de la tabla de umbrales de D9 se sustituye por estas:
+
+| Par | Estándar | Alto contraste |
+|---|---|---|
+| `hand-right`, `hand-left`, `hand-none` sobre `stage-bg` | 3:1 | 4,5:1 (`hand-left` de alto contraste: `#4868F5`, U1) |
+| `hand-right`, `hand-left`, `hand-none` sobre `key-white` y sobre `key-black` | 3:1 | **No se mide**: lo sustituye la fila siguiente |
+| **Marca de tecla pulsada:** `key-black` sobre `key-white` y `key-white` sobre `key-black` | 3:1 | 4,5:1 |
+| `stage-text` sobre `stage-bg` | 4,5:1 | 7:1 |
+| `metronome-beat` sobre `stage-bg` (si se dibuja en el escenario) | 3:1 | 4,5:1 |
+| `voice-*`, `score-ink`, `score-ink-muted`, `note-active`, `score-cursor` sobre `score-bg` | 3:1 | 4,5:1 |
+
+- **Por qué el teclado en alto contraste se mide por la marca y no por el relleno.** Para dar 4,5:1 a la vez frente a la tecla blanca y frente a la negra, un color necesitaría una luminancia relativa de entre 0,175 y 0,183, y ningún color de la paleta cae en esa franja. Por eso, en alto contraste, lo que dice "pulsada" es la marca en tinta (con la banda de U4). El relleno de color solo refuerza. Lo mismo vale para el estándar si algún día una mano no llega a 3:1 en una tecla: la señal que cuenta sigue siendo la marca.
+- **Los colores de mano solo se miden contra el escenario y las teclas.** Nunca se dibujan sobre `bg`, `surface` ni `score-bg` (U6).
+- **Daltonismo:**
+  - Se mantiene la distancia mínima entre `hand-right` y `hand-left`, en los juegos estándar y de alto contraste. El umbral es el criterio de `colores-musicales.md`: ΔE OKLab de al menos 0,10 en las tres simulaciones.
+  - **El par `voice-1`/`voice-2` sale** de esta comprobación: con V2 son el mismo color a propósito, y las voces se distinguen por las plicas y por la tinta atenuada.
+- `score-ink-muted` tiene que distinguirse de `score-ink` a simple vista. No hay un umbral normativo para eso: se revisa en la página de muestra (D7) con un compás de dos voces.
+
+### U6. Acento y manos: cada uno en su zona
+
+El acento del tema oscuro (p9) es un azul vecino del de la MI (p8) y es el candidato de `musicologo` para la MI en el alto contraste oscuro. Para que nunca se confundan:
+
+- **Dentro del escenario no se usan los colores de la interfaz:** `accent*`, `selection`, `info*`, `provenance-*` ni `note-active`. Solo se usan los tokens de escenario de U2. Lo garantiza el tipo `StageColors` en el Canvas. En el HTML de `Stage`, la regla se revisa en el código.
+  - La única excepción es `focus-ring`, si algún día hay un control enfocable dentro del escenario. Se distingue por la forma (un anillo separado 2 px), no por el color.
+  - La nota que llega a la tecla se aclara hacia el blanco a partir del color de su mano (`colores-musicales.md` §3), sin usar `note-active`.
+- **Fuera del escenario no se usan los colores de mano.** En la interfaz y en la partitura, las manos se nombran con texto ("mano derecha", "MD") e iconos en el color del texto. El selector de mano de Editar no lleva rosa ni azul.
+- **Selección en la partitura:** solo la caja `score-selection` usa el acento; las cabezas seleccionadas se quedan en `score-ink` (decisión de la autora, 2026-12-06), para que la nota activa sea el único estado que colorea cabezas (en claro, p3 y p7 casi coinciden con deuteranopía). No hay choque con las manos, porque la partitura no lleva colores de mano.
+- **Efectos de luz:** los halos por registro (U7) usan también p8 y p9, pero son decorativos y nunca sustituyen al color ni al relleno de la barra (D13).
+- Si en el futuro se quisiera el acento dentro del escenario (p. ej. un marcador de bucle sobre la cascada), habría que cambiar esta ADR y comprobar su distancia con las dos manos en las tres simulaciones de daltonismo.
+
+### U7. Cascada mágica (D13)
+
+- **Efectos por registro (E2):** `--sona-fx-glow-1` … `--sona-fx-glow-8` apuntan a `--sona-palette-3` … `--sona-palette-10`, del grave al agudo. El índice sale de la altura MIDI (21–108) con la fórmula de `colores-musicales.md` §4.1. El cálculo es una función pura en `src/renderer/` con su test.
+- `--sona-fx-spark` es un solo color. La MD puede llevar un filo luminoso de 2 a 4 px con su rosa a baja opacidad: es un detalle pequeño, que D13 permite.
+- **Velocidad:** el tamaño y la opacidad del halo son proporcionales a `velocity / 127`, con el tope de `--sona-fx-intensity`. Un acorde de 10 notas en ff a dos manos se añade a las pruebas de destellos de D13.
+- **Pedal:** el humo de una nota que el pedal de resonancia mantiene sigue flotando después de soltar la tecla y se desvanece al soltar el pedal, con la caída suave de D13. Ese humo **cuenta en el límite de 300 partículas** y es lo primero que se recorta si el rendimiento no llega (degradación de D13).
+- El fondo es `stage-bg` en todos los modos.
 
 ---
 
