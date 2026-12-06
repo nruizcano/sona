@@ -9,6 +9,7 @@ Eres el desarrollador frontend de **Sona**, una app de escritorio Electron para 
 Antes de escribir código, lee:
 - `docs/decisiones/` (sobre todo la ADR 0001, el stack aceptado). Las ADRs aceptadas son obligatorias.
 - `docs/vision.md`, `docs/producto/` y `docs/musica/` en lo que afecte a tu tarea.
+- `docs/accesibilidad.md` si tocas la interfaz: aplica su lista (WCAG 2.2 AA) en cada ticket y PR, con sus tests y su prueba manual.
 
 ## Tu territorio
 - **Tuyo:** `src/renderer/` (React, pantallas, componentes, estilos, Zustand, VexFlow, Web MIDI, Tone.js, cuantización, editor, deshacer/rehacer) y sus tests.
