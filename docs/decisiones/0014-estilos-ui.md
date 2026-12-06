@@ -1,6 +1,6 @@
 # 0014 — Estilos de la interfaz: Tailwind CSS 4 con tokens propios, primitivas accesibles de Base UI, tema claro y oscuro, y apariencia ajustable
-Estado: propuesta
-Fecha: 2026-12-06
+Estado: aceptada
+Fecha: 2026-12-06 (propuesta y aceptación)
 
 > Documento del agente `arquitecto`. Ticket SONA-5 ("Definir estilos base de la UI"), que bloquea SONA-23 (navegación y armazón) y SONA-6 (logo). Fija **cómo** se escriben los estilos, qué primitivas dan la accesibilidad de los componentes complejos, cómo se definen y exponen los tokens (también para VexFlow, la cascada y el teclado), los temas, los ajustes de apariencia y accesibilidad, y cómo se verifica la accesibilidad de forma continua.
 > **No fija valores**: la paleta, la estética y la "personalidad" visual las decide la autora (ver D3 y "Preguntas para la autora"). Esta ADR fija los nombres, la estructura, los umbrales de contraste y el mecanismo.
@@ -121,7 +121,7 @@ Fecha: 2026-12-06
 | Popularidad | — | `storybook`: 41 M/semana, muy valorado en ofertas de *front* |
 | Extras | — | Complemento de accesibilidad (axe) y pruebas visuales |
 
-**Elegida: A por ahora** (pregunta 3). Storybook aporta poco con una sola usuaria y una sola app, y la página de muestra prueba lo que importa en el entorno real (tema de Windows, fuentes, `nativeTheme`). Se reconsidera si se quieren pruebas de regresión visual.
+**Elegida: A** (respondida por la autora: solo la página de muestra, sin Storybook; puede añadirse más adelante). Storybook aporta poco con una sola usuaria y una sola app, y la página de muestra prueba lo que importa en el entorno real (tema de Windows, fuentes, `nativeTheme`). Se reconsidera si se quieren pruebas de regresión visual.
 
 ---
 
@@ -252,7 +252,7 @@ Todos los ajustes forman un bloque **"Apariencia y accesibilidad"** en Ajustes (
 | `ui.contrast` | `system` \| `high` \| `standard` | `system` | `data-contrast` (resuelto) |
 | `ui.textSize` | `100` \| `125` \| `150` \| `175` \| `200` | `100` | `data-text-size` |
 | `ui.textWeight` | `normal` \| `bold` | `normal` | `data-text-weight` |
-| `ui.font` | `segoe` \| `atkinson` \| `lexend` \| `opendyslexic` (según la pregunta 9) | `segoe` | `data-font` |
+| `ui.font` | `segoe` \| `atkinson` \| `lexend` | `segoe` | `data-font` |
 | `ui.controlSize` | `compact` \| `normal` \| `large` | `normal` | `data-control-size` |
 | `ui.motion` | `system` \| `reduce` \| `normal` | `system` | `data-motion` (resuelto) |
 
@@ -263,18 +263,18 @@ Todos los ajustes forman un bloque **"Apariencia y accesibilidad"** en Ajustes (
 
 **Grosor del texto.** Es un **interruptor** (normal/negrita), no una escala: con Segoe UI hay pesos 400, 600 y 700 (prueba 9), y más niveles no se distinguirían. `normal` → cuerpo 400, énfasis 600, títulos 600. `bold` → cuerpo 600, énfasis 700, títulos 700. Las fuentes alternativas (abajo) cubren esos pesos. Segoe UI Symbol solo tiene Regular: las alteraciones en negrita las engrosa Chromium de forma sintética. Se acepta si se ve bien en la página de muestra.
 
-**Fuente pensada para la dislexia (decidido que se ofrezca; cuál, pregunta 9).**
+**Fuente pensada para la dislexia (decidido: Segoe UI, Atkinson Hyperlegible Next y Lexend; OpenDyslexic no se incluye).**
 - **Evidencia, sin vender de más:** los estudios no encuentran una mejora fiable de la lectura con fuentes "para dislexia". OpenDyslexic no mejoró la velocidad ni la precisión frente a Arial y Times (Wery y Diliberto, 2017), y un metaanálisis de 2026 de 15 estudios no halla un efecto consistente de estas fuentes (Azzarello et al., *Annals of Dyslexia*). Las guías (British Dyslexia Association; Dyslexia Scotland) recomiendan fuentes sin remates claras y espaciado generoso, y recuerdan que **es cuestión de preferencia personal**. Por eso el ajuste se llama **"Fuente"** y no promete nada: ofrece alternativas para quien lea mejor con ellas.
 - **Candidatas** (todas con licencia SIL OFL 1.1, compatible con distribuirlas dentro de la app; paquetes de Fontsource):
   - **Atkinson Hyperlegible Next** (Braille Institute, 2025): diseñada para distinguir letras parecidas (l/I/1, b/d). Variable, pesos 200–800. `@fontsource-variable/atkinson-hyperlegible-next` 5.3.0. Sin nombre reservado.
   - **Lexend**: pensada para reducir la carga visual, con espaciado amplio. Variable, 100–900. `@fontsource-variable/lexend` 5.3.0. Sin nombre reservado.
-  - **OpenDyslexic**: la más conocida por su nombre, con evidencia nula; solo pesos 400 y 700 (el 600 se aproxima a 700). `@fontsource/opendyslexic` 5.3.0. **Tiene nombre reservado ("OpenDyslexic")**: se usan sus ficheros tal cual, **sin generar subconjuntos propios** (con la OFL, un subconjunto es una versión modificada y no podría llamarse igual).
+  - **OpenDyslexic** (**no se incluye**; queda como posible añadido si la autora la pide): la más conocida por su nombre, con evidencia nula; solo pesos 400 y 700. `@fontsource/opendyslexic` 5.3.0. **Tiene nombre reservado ("OpenDyslexic")**: si un día se añade, se usan sus ficheros tal cual, **sin generar subconjuntos propios** (con la OFL, un subconjunto es una versión modificada y no podría llamarse igual).
 - **Empaquetado:** `dependencies` de `front`; se importan solo los subconjuntos `latin` y `latin-ext` en `woff2` (bastan para `es` y `en-GB`), con `font-display: block`. Van dentro del paquete y se cargan desde `app://` (CSP `font-src 'self'`): **ninguna descarga en tiempo de ejecución**. Peso orientativo: 40–60 kB por fuente variable y subconjunto; unos 150–250 kB en total. Los créditos y las licencias van en "Acerca de" (SONA-33) y en los avisos de terceros del instalador.
 - **Alteraciones:** se crea una familia propia que solo cubre los símbolos musicales y sale de Segoe UI Symbol:
   `@font-face { font-family: 'Sona Accidentals'; src: local('Segoe UI Symbol'); unicode-range: U+266D-266F, U+1D12A-1D12B; }`
   `--sona-font-ui` y `--sona-font-music-text` empiezan por `'Sona Accidentals'` y siguen con la fuente elegida. Así ♯ ♭ ♮ 𝄪 𝄫 salen **siempre** de Segoe UI Symbol, todos con el mismo diseño, y las letras salen de la fuente elegida. Esto **precisa la ADR 0012 D8** (`.music-text` pasa a ser `font-family: var(--sona-font-music-text)`). A verificar: que `local()` funcione con la CSP actual.
 - **La fuente no afecta a VexFlow** (ni a los textos sobre el pentagrama de la F3: cifrado, tempo, "Con pedal"): la partitura mantiene su tipografía para que su maquetación y la del MusicXML exportado no dependan de un ajuste de lectura. Sí afecta a la cascada y al teclado (rótulos) y a toda la interfaz, incluida la ficha (acordes, letra).
-- Las métricas cambian entre fuentes (Lexend y OpenDyslexic son más anchas): por eso nada lleva ancho fijo (D2), y la página de muestra y la comprobación manual (D9) recorren las cuatro fuentes.
+- Las métricas cambian entre fuentes (Lexend es más ancha): por eso nada lleva ancho fijo (D2), y la página de muestra y la comprobación manual (D9) recorren las tres fuentes.
 
 **Tamaño de los controles (decidido; se aplica a todos los controles).**
 - Lo que pidió la autora fue "botones", pero **recomiendo que el ajuste sea "Tamaño de los controles"** y se aplique a botones, campos, selectores, casillas, interruptores, pestañas y filas de lista: un botón grande junto a un campo pequeño se ve roto y la zona clicable debe crecer igual en todos (pregunta 7).
@@ -288,7 +288,7 @@ Todos los ajustes forman un bloque **"Apariencia y accesibilidad"** en Ajustes (
 
 - `--sona-target-min: 24px` (en **px**, no en `rem`): ningún objetivo clicable baja de 24 × 24 px en ningún nivel (WCAG 2.5.8). Las casillas, interruptores e iconos pequeños amplían su zona clicable hasta ese mínimo.
 - Por defecto `normal`. La **barra de transporte de P4** (Grabar, Reproducir, Parar, metrónomo) usa siempre **un nivel más** que el elegido, porque se usa desde el piano, a distancia.
-- Se combina con el texto **multiplicando**: los tamaños de control van en `rem` y escalan con el texto, y como son `min-height` (no `height`), el texto nunca se sale. Combinaciones posibles: 5 tamaños de texto × 3 de control × 4 fuentes × 2 grosores × 2 idiomas.
+- Se combina con el texto **multiplicando**: los tamaños de control van en `rem` y escalan con el texto, y como son `min-height` (no `height`), el texto nunca se sale. Combinaciones posibles: 5 tamaños de texto × 3 de control × 3 fuentes × 2 grosores × 2 idiomas.
 
 **Movimiento (decidido: "Reducir animaciones" además de `prefers-reduced-motion`).**
 - `ui.motion`: `system` (sigue a "Efectos de animación" de Windows vía `prefers-reduced-motion`), `reduce` o `normal`. El renderer resuelve el efectivo y pone `data-motion="reduce"` o `"normal"` en `<html>`.
@@ -299,7 +299,7 @@ Todos los ajustes forman un bloque **"Apariencia y accesibilidad"** en Ajustes (
 
 | Elemento | Normal | Con movimiento reducido (recomendación) |
 |---|---|---|
-| Cascada de notas | Las notas suben o caen de forma continua | **Se mantiene**, porque es la función: avisa de lo que viene. Lo que cambia es que se puede **ocultar** (en cada modo queda el teclado iluminado) y que no hay efectos añadidos (estelas, rebotes). |
+| Cascada de notas | Las notas suben o caen de forma continua, en el modo de cascada elegido (D13) | **Se mantiene**, porque es la función: avisa de lo que viene. La cascada mágica pasa a la **simple** (D13) y se puede elegir "sin animación" (solo el teclado iluminado). |
 | Cursor de reproducción | Avanza de forma continua | Avanza **a saltos, por tiempo** |
 | Desplazamiento de la partitura | Continuo o suave | **Salta por sistema** (pasar página), sin animación |
 | Metrónomo visual | Indicador que late | Indicador que cambia de estado (número de tiempo 1-2-3-4) sin desvanecido |
@@ -357,7 +357,7 @@ Umbrales del test de contraste:
 - Todo el flujo **solo con teclado**, con el foco visible en todo momento.
 - **Narrador** de Windows y **NVDA**: nombres, roles, estados y avisos (`role="alert"`, *toasts*, selección en la partitura).
 - **Tema de contraste de Windows** (Configuración → Accesibilidad → Temas de contraste), en claro y en oscuro.
-- Los cinco tamaños de texto × tres tamaños de control en `es` y `en-GB` (en la página de muestra y en la pantalla del ticket), y las cuatro fuentes en el tamaño mayor: nada se corta ni se solapa.
+- Los cinco tamaños de texto × tres tamaños de control en `es` y `en-GB` (en la página de muestra y en la pantalla del ticket), y las tres fuentes en el tamaño mayor: nada se corta ni se solapa.
 - Escalado de pantalla de Windows al 150 % y zoom del texto de Windows.
 - "Efectos de animación" desactivados en Windows y `ui.motion = reduce`.
 - Lectura **a distancia desde el piano** (P4): los controles de transporte y el estado de grabación se distinguen desde la banqueta.
@@ -407,6 +407,56 @@ Se crea **`docs/accesibilidad.md`** (lo redacta `arquitecto` cuando se acepte es
 - **Accesibilidad:** el icono que acompaña a un texto lleva `aria-hidden="true"`, que `Icon` pone siempre. El botón de solo icono exige `label` (D2), que pasa a `aria-label` y se muestra en un *tooltip*. Ningún icono transmite información sin texto o sin nombre accesible.
 - Iconos que Lucide no tenga (metrónomo, manos, voces, pedal): SVG propios con la misma rejilla de 24 px, trazo y `currentColor`, en `src/renderer/src/ui/icons/`.
 - Dependencia: `lucide-react` (`dependencies`).
+
+### D13. Efectos de luz en la cascada: modos y límites
+
+La autora describe en [`estilo-visual.md`](../producto/estilo-visual.md) ("Efectos de luz") tres **modos de la cascada**: sin animación (no se muestran notas), cascada simple (rectángulos con poca decoración) y una cascada con chispas, resplandores y estelas cuando toca y las notas suben (nombre provisional "cascada mágica"; **el nombre lo decide ella**). Esta ADR fija cómo encaja con los tokens y los ajustes de apariencia. **El ajuste del modo y su sitio en P4 no son de esta ADR**: la cascada es de la ADR 0003 (D4, Canvas 2D y `hotState`) y la grabación de la ADR 0004. Lo recogerá la ADR o el ticket del espacio de trabajo P4 (nota abajo).
+
+**Cuándo se usa cada modo.** El modo elegido es una preferencia; el que se dibuja es el **efectivo**, el más sencillo que permitan los ajustes de accesibilidad:
+
+| Condición | Modo efectivo |
+|---|---|
+| Elegido "sin animación" | Sin animación (teclado iluminado) |
+| Movimiento reducido (D6) | Como mucho, **simple** |
+| Alto contraste (`data-contrast="high"`) | Como mucho, **simple**, con relleno sólido o rayado por mano y sin resplandores |
+| `forced-colors: active` | **Simple** con colores del sistema y relleno por mano (D5) |
+| Rendimiento insuficiente (abajo) | Baja a **simple** sola y lo indica una vez, sin interrumpir |
+| Al reproducir (notas que caen) | Simple; la decoración es solo para lo que la usuaria toca (decisión de la autora: "cuando toca y las notas suben") |
+
+La cascada mágica es **solo decoración**. Toda la información (qué nota, qué mano, cuándo) está ya en la simple: quitar los efectos nunca quita información.
+
+**Tokens** (en `tokens.css`, colores a partir de la paleta de la autora, D11):
+- `--sona-fx-glow-1` … `--sona-fx-glow-n`: los colores de resplandor y estela, que apuntan a `--sona-palette-*` (el degradado de cian a morado de la referencia sale de ahí). El orden y cuáles se usan los decide la autora.
+- `--sona-fx-spark`: color de las chispas (normalmente el más claro).
+- `--sona-fx-glow-radius`, `--sona-fx-trail-length`, `--sona-fx-intensity` (0–1): tamaño del halo, longitud de la estela e intensidad general.
+- `--sona-fx-backdrop`: fondo de la cascada mágica. Los efectos de luz aditivos lucen sobre fondo oscuro y apenas se ven sobre blanco: **pregunta para la autora** (respuestas, punto 13) si la cascada tiene fondo oscuro también en el tema claro.
+- En alto contraste y con movimiento reducido, `--sona-fx-intensity: 0` (refuerzo en CSS de lo que ya hace la tabla).
+- `readThemeColors()` (D4) añade un grupo `fx` con estos valores resueltos; el dibujo los recibe como parámetro, igual que los colores de las manos.
+
+**Destellos (WCAG 2.3.1, "tres destellos o por debajo del umbral").** Tocar rápido (trinos, trémolos) puede dar más de tres notas por segundo, así que la regla no puede depender de cuánto se toque:
+- Nada ocupa la pantalla entera ni el fondo de la cascada: **sin destellos de fondo por nota**. Las chispas y halos son locales a la tecla (el área total que cambia a la vez queda muy por debajo de la "zona segura" de WCAG, un cuarto de un campo de 10° de visión, unos 341 × 256 px a 1024 × 768).
+- La luminosidad de los halos sube y baja con **ataque y caída suaves** (≥ 150 ms; sin cambios bruscos de claro a oscuro), y los halos de notas repetidas en la misma tecla se **funden** en uno sostenido en lugar de volver a encenderse.
+- **Rojo saturado**: los tonos rosados más saturados de la paleta (`#F72585`, `#B5179E`) no se usan para halos grandes ni que parpadeen; quedan para detalles pequeños. Lo comprueba la página de muestra con una toma de prueba de notas rápidas.
+- Se revisa con la toma de prueba a 10 notas por segundo en la misma zona del teclado.
+
+**Rendimiento (Canvas 2D, ADR 0003 D4).**
+- **La entrada MIDI nunca espera al dibujo**: el manejador de mensajes solo escribe en `hotState` (ADR 0003/0004). Los efectos viven en el bucle de `requestAnimationFrame` y no añaden latencia. El presupuesto de la ADR 0003 se mantiene: de la tecla a la cascada, menos de 1 fotograma.
+- **Presupuesto**: los efectos usan como mucho **4 ms por fotograma** (de los 16,7 ms de 60 fps) en el PC de la autora, con **300 partículas vivas** como máximo, reservadas de antemano (sin crear objetos en cada fotograma).
+- Técnica: los halos son *sprites* pintados una vez por color en un `OffscreenCanvas` (degradado radial) y se componen con `globalCompositeOperation = 'lighter'`. **Nada de `shadowBlur` ni de `filter: blur()`** por nota, que son caros. Las estelas se pintan como trazos con opacidad decreciente.
+- **Degradación automática**: si la media de un segundo supera los 16,7 ms por fotograma, primero se reducen las partículas y después se baja a simple.
+- Se mide en el *spike* S1 o en el ticket de la cascada (no en SONA-5), con el teclado entero sonando.
+- **Vídeo MP4 (F4)**: el mismo código dibuja fotogramas (ADR 0003). Si el vídeo usa la cascada mágica se decidirá en la F4.
+
+**Nota para la ADR o el ticket del espacio de trabajo (P4):** el modo de cascada es un **ajuste de la cascada en P4** (no del bloque "Apariencia y accesibilidad"), con su valor por defecto y su persistencia (p. ej. `workspace.waterfallMode` en `settings`). Las reglas de "modo efectivo" de arriba son obligatorias para ese ajuste.
+
+### Trabajo futuro: espaciado del texto (no entra en el MVP)
+
+Decisión de la autora: **no en el MVP, pero se abordará más adelante.** Qué implicaría:
+- **Ajuste "Espaciado del texto"** en "Apariencia y accesibilidad" (p. ej. `ui.textSpacing`: `normal` \| `wide`), aplicado como `data-text-spacing` igual que los demás (D6).
+- **Tokens nuevos**: `--sona-leading-body` (interlineado), `--sona-tracking-body` (espacio entre letras), `--sona-word-spacing` y `--sona-paragraph-spacing`. Los componentes ya deben usar tokens de interlineado (D3) para que el cambio sea solo de valores.
+- **Referencia: WCAG 1.4.12 (Espaciado del texto, AA)**. La interfaz **ya tiene que aguantar** sin perder contenido ni funcionalidad que la usuaria aplique: interlineado de 1,5 veces el tamaño de la fuente, espacio tras párrafo de 2 veces, espacio entre letras de 0,12 veces y entre palabras de 0,16 veces. Es lo que habría que ofrecer como nivel "amplio" (y lo que recomiendan las guías de dislexia, que insisten más en el espaciado que en la fuente).
+- Se probará igual que el tamaño de texto: página de muestra y lista manual en los dos idiomas.
+- Al crear `docs/accesibilidad.md` (D10), este punto se recoge allí como trabajo pendiente, y conviene un ticket en Jira para no perderlo.
 
 ---
 
@@ -475,6 +525,28 @@ Se crea **`docs/accesibilidad.md`** (lo redacta `arquitecto` cuando se acepte es
 11. **¿Un ajuste de espaciado del texto?** Las guías de dislexia insisten más en el espaciado que en la fuente. No lo has pedido; **recomendación:** no en el MVP, pero los tokens de interlineado y espaciado ya lo permitirían (y WCAG 1.4.12 obliga a que la interfaz lo aguante igualmente).
 12. **`docs/accesibilidad.md`** como guía común para todos los tickets de interfaz. **Recomendación: sí.**
 13. **Iconos: Lucide** (trazo fino configurable, la más usada), Phosphor (pesos *thin*/*light*) o Tabler. **Recomendación: Lucide** con trazo de 1,5. Si quieres compararlas, `front` puede poner los mismos diez iconos de cada una en la página de muestra.
+14. **Fondo de la cascada con efectos en el tema claro** (nueva, D13). Los resplandores y estelas lucen sobre fondo oscuro y casi desaparecen sobre blanco. **Recomendación:** la zona de la cascada y el teclado mantiene un fondo oscuro también en el tema claro (como un escenario), con sus propios tokens; el resto de la interfaz sigue el tema. ¿Te parece bien?
+
+---
+
+## Respuestas de la autora (2026-12-06)
+
+La autora acepta todas las recomendaciones. La de Storybook la respondió la última, el mismo día, y con ella la ADR pasa a **aceptada**.
+
+1. **Paleta:** ideas en [`estilo-visual.md`](../producto/estilo-visual.md). **Estados con rojo, ámbar y verde convencionales** y su paleta para todo lo demás: de acuerdo. La asignación de tonos a cada token se la proponen `producto` y `musicologo` (D11).
+2. **Primitivas:** **Base UI**.
+3. **Storybook:** **no**. Solo la página de muestra dentro de la app (D7). Puede añadirse más adelante.
+4. **Modo oscuro en el MVP:** sí, según el sistema (respondida antes).
+5. **Selector Sistema / Claro / Oscuro en Ajustes:** **sí**.
+6. **Alto contraste:** en **claro y oscuro**.
+7. **Tamaño de los controles:** para **todos** los controles, tres niveles, por defecto normal y la barra de transporte un nivel por encima.
+8. **Movimiento reducido:** la cascada sigue y se puede ocultar, el cursor avanza a saltos y la partitura salta por sistema. Con los modos de la cascada (punto 13), "ocultar" es el modo sin animación, y la cascada mágica pasa a la simple (D13).
+9. **Fuentes:** **Segoe UI** (por defecto), **Atkinson Hyperlegible Next** y **Lexend**. OpenDyslexic **no** se incluye.
+10. **Niveles de texto:** 100, 125, 150, 175 y 200 %, y el grosor como interruptor normal/negrita.
+11. **Espaciado del texto:** no en el MVP, **pero se abordará en el futuro** y debe quedar escrito: ver "Trabajo futuro: espaciado del texto" (tras D13) y, cuando exista, `docs/accesibilidad.md`.
+12. **`docs/accesibilidad.md`:** **sí**.
+13. **Iconos:** **Lucide**, trazo de 1,5.
+14. **Efectos de luz:** descritos en `estilo-visual.md` ("Efectos de luz"), con tres modos de cascada (sin animación, simple y una con efectos de nombre provisional). Se recogen en D13. El ajuste del modo es de la ADR o el ticket de P4. El nombre del modo con efectos lo decide ella. La pregunta 14 (fondo de la cascada en el tema claro) **no bloquea** esta ADR: se resuelve con la asignación de la paleta (D11) o en el ticket de la cascada.
 
 ---
 

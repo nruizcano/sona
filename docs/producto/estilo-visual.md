@@ -13,6 +13,25 @@
 
 Todo esto se puede ajustar con las opciones de "Apariencia y accesibilidad" de Ajustes: tema (Sistema, Claro u Oscuro), alto contraste, tamaño y grosor del texto, fuente para dislexia, tamaño de los botones y reducir animaciones.
 
+## Efectos de luz (referencias de la autora, 2026-12-06)
+
+La autora pasó dos imágenes de referencia. No se guardan en el repo porque son de terceros; aquí se describen:
+
+1. **Estelas de luz.** Sobre un fondo casi negro, unas estelas curvas y brillantes giran en elipse, con los colores de la paleta (rosa, morado, azul, cian). Hay un destello horizontal en el centro, reflejos suaves en el suelo y pequeñas partículas de luz. Es la referencia del **estilo de los efectos**.
+2. **Cascada sobre un teclado.** Un piano visto de frente sobre fondo negro, con las notas como barras verticales luminosas que salen de las teclas hacia arriba. Al pulsar una tecla saltan chispas, y detrás hay humo o resplandores de color, de cian a morado. Es la referencia de la **forma de la cascada mágica**, que debe dibujarse con el estilo de la imagen 1.
+
+Uso:
+- **Decoraciones** puntuales de la interfaz (fondos, cabeceras, estados destacados), siempre decorativas.
+- **Modos de la cascada:**
+
+  | Modo | Qué se ve |
+  |---|---|
+  | **Sin animación** | No se muestran notas cayendo ni subiendo. |
+  | **Cascada simple** | Notas rectangulares, sin apenas decoración. Es la forma de la imagen 2, pero con los estilos de Sona. |
+  | **Cascada mágica** (nombre provisional) | Cuando la usuaria toca el piano y las notas suben. Lleva más decoración y efectos: forma de la imagen 2 con el estilo de la imagen 1. |
+
+  La cascada mágica es **decorativa**: se apaga o pasa a la simple si se reducen las animaciones o se activa el alto contraste.
+
 ## Paleta
 
 Los colores que dan tono a la aplicación, en este orden, de rosa a azul claro:
