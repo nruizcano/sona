@@ -13,6 +13,8 @@ export function failingHandlers(overrides: Partial<IpcHandlers> = {}): IpcHandle
     'app:getVersion': fail('app:getVersion'),
     'i18n:getSettings': fail('i18n:getSettings'),
     'i18n:setSettings': fail('i18n:setSettings'),
+    'appearance:getSettings': fail('appearance:getSettings'),
+    'appearance:setSettings': fail('appearance:setSettings'),
     ...overrides
   }
 }

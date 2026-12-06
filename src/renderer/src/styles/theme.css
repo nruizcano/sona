@@ -1,0 +1,213 @@
+/*
+ * Conexión de los tokens de Sona con Tailwind CSS 4 (ADR 0014 D1 y D3).
+ *
+ * - Se desactiva lo que trae Tailwind por defecto (paleta, radios, sombras,
+ *   tipografía): solo existen las clases de los tokens (`bg-surface`,
+ *   `text-muted`, `rounded-md`, `min-h-control`…). Lo comprueba ESLint
+ *   (`better-tailwindcss/no-unknown-classes`, D8).
+ * - `@theme inline` hace que cada clase use la variable `--sona-*` (y no una
+ *   copia), así que el tema, el contraste y los tamaños cambian sin recompilar.
+ * - Los valores viven en `tokens.css`; aquí no hay ninguno.
+ */
+@import 'tailwindcss';
+@import './fonts.css';
+@import './tokens.css';
+
+@theme {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --blur-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --font-weight-*: initial;
+  --leading-*: initial;
+  --tracking-*: initial;
+  --ease-*: initial;
+  --animate-*: initial;
+}
+
+@theme inline {
+  /* Colores con significado (D3 y U3). */
+  --color-bg: var(--sona-color-bg);
+  --color-surface: var(--sona-color-surface);
+  --color-surface-raised: var(--sona-color-surface-raised);
+  --color-surface-sunken: var(--sona-color-surface-sunken);
+  --color-text: var(--sona-color-text);
+  --color-muted: var(--sona-color-text-muted);
+  --color-on-accent: var(--sona-color-text-on-accent);
+  --color-on-danger: var(--sona-color-text-on-danger);
+  --color-border: var(--sona-color-border);
+  --color-border-control: var(--sona-color-border-control);
+  --color-accent: var(--sona-color-accent);
+  --color-accent-hover: var(--sona-color-accent-hover);
+  --color-accent-active: var(--sona-color-accent-active);
+  --color-danger: var(--sona-color-danger);
+  --color-danger-surface: var(--sona-color-danger-surface);
+  --color-warning: var(--sona-color-warning);
+  --color-warning-surface: var(--sona-color-warning-surface);
+  --color-success: var(--sona-color-success);
+  --color-success-surface: var(--sona-color-success-surface);
+  --color-info: var(--sona-color-info);
+  --color-info-surface: var(--sona-color-info-surface);
+  --color-focus-ring: var(--sona-color-focus-ring);
+  --color-selection: var(--sona-color-selection);
+  --color-provenance-source: var(--sona-color-provenance-source);
+  --color-provenance-ai: var(--sona-color-provenance-ai);
+  --color-provenance-user: var(--sona-color-provenance-user);
+  /* Escenario (U2): solo para el HTML que va dentro de `Stage`. */
+  --color-stage-bg: var(--sona-color-stage-bg);
+  --color-stage-text: var(--sona-color-stage-text);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* Tipografía. */
+  --default-font-family: var(--sona-font-ui);
+  --font-ui: var(--sona-font-ui);
+  --font-music: var(--sona-font-music-text);
+  --text-xs: var(--sona-text-xs);
+  --text-xs--line-height: var(--sona-leading-normal);
+  --text-sm: var(--sona-text-sm);
+  --text-sm--line-height: var(--sona-leading-normal);
+  --text-base: var(--sona-text-base);
+  --text-base--line-height: var(--sona-leading-normal);
+  --text-lg: var(--sona-text-lg);
+  --text-lg--line-height: var(--sona-leading-normal);
+  --text-xl: var(--sona-text-xl);
+  --text-xl--line-height: var(--sona-leading-tight);
+  --text-2xl: var(--sona-text-2xl);
+  --text-2xl--line-height: var(--sona-leading-tight);
+  --leading-tight: var(--sona-leading-tight);
+  --leading-normal: var(--sona-leading-normal);
+  --font-weight-normal: var(--sona-weight-normal);
+  --font-weight-strong: var(--sona-weight-strong);
+  --font-weight-heading: var(--sona-weight-heading);
+
+  /* Controles (D6): min-h-control, px-control-x, gap-control-gap, size-icon, min-h-target… */
+  --spacing-control: var(--sona-control-height);
+  --spacing-control-x: var(--sona-control-padding-x);
+  --spacing-control-gap: var(--sona-control-gap);
+  --spacing-icon: var(--sona-control-icon);
+  --spacing-target: var(--sona-target-min);
+
+  /* Radios, sombras y efectos de luz. */
+  --radius-sm: var(--sona-radius-sm);
+  --radius-md: var(--sona-radius-md);
+  --radius-lg: var(--sona-radius-lg);
+  --radius-full: var(--sona-radius-full);
+  --shadow-raised: var(--sona-shadow-raised);
+  --shadow-overlay: var(--sona-shadow-overlay);
+  --shadow-glow-accent: var(--sona-glow-accent);
+  --shadow-glow-focus: var(--sona-glow-focus);
+
+  /* Movimiento: la clase `transition` ya respeta "Reducir animaciones". */
+  --ease-standard: var(--sona-ease-standard);
+  --ease-enter: var(--sona-ease-enter);
+  --ease-exit: var(--sona-ease-exit);
+  --default-transition-duration: var(--sona-duration-normal);
+  --default-transition-timing-function: var(--sona-ease-standard);
+}
+
+/* Borde fino de Sona (2 px en alto contraste). */
+@utility border-thin {
+  border-style: solid;
+  border-width: var(--sona-border-width);
+}
+
+/* Separador inferior fino (filas, cabeceras). */
+@utility border-b-thin {
+  border-bottom-style: solid;
+  border-bottom-width: var(--sona-border-width);
+}
+
+/* Degradados de la paleta (decorativos; `none` en alto contraste). */
+@utility bg-gradient-accent {
+  background-image: var(--sona-gradient-accent);
+}
+@utility bg-gradient-surface {
+  background-image: var(--sona-gradient-surface);
+}
+
+/* Duraciones de los tokens (valen 0 s con movimiento reducido). */
+@utility duration-fast {
+  transition-duration: var(--sona-duration-fast);
+}
+@utility duration-slow {
+  transition-duration: var(--sona-duration-slow);
+}
+
+/*
+ * Iconos de Lucide (D12): trazo fino desde `--sona-icon-stroke` (1,5; 2 en
+ * negrita y en alto contraste) que no engorda al escalar el icono (equivale a
+ * `absoluteStrokeWidth`), y color con `currentColor`.
+ */
+@utility icon-stroke {
+  flex-shrink: 0;
+  stroke-width: var(--sona-icon-stroke);
+  & * {
+    vector-effect: non-scaling-stroke;
+  }
+}
+
+/* `appearance: base-select` (Chromium ≥ 135): selector nativo estilable (D2, a verificar). */
+@utility appearance-base-select {
+  appearance: base-select;
+  &::picker(select) {
+    appearance: base-select;
+  }
+}
+
+/*
+ * Etiquetas con alteraciones (nombres de notas, tonalidades, cifrado). Precisa
+ * la ADR 0012 D8: la familia empieza por 'Sona Accidentals' (fonts.css).
+ */
+@utility music-text {
+  font-family: var(--sona-font-music-text);
+}
+
+@layer base {
+  html {
+    /* D6: tamaño del texto. Todo va en rem, así que toda la interfaz escala. */
+    font-size: calc(100% * var(--sona-text-scale));
+    font-family: var(--sona-font-ui);
+    font-weight: var(--sona-weight-normal);
+    line-height: var(--sona-leading-normal);
+    background-color: var(--sona-color-bg);
+    color: var(--sona-color-text);
+  }
+
+  :root[data-motion='reduce'] {
+    scroll-behavior: auto;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: var(--sona-weight-heading);
+    line-height: var(--sona-leading-tight);
+  }
+
+  b,
+  strong,
+  dt {
+    font-weight: var(--sona-weight-strong);
+  }
+
+  /*
+   * Foco visible siempre (D2): outline (no box-shadow) para que se vea también
+   * con los temas de contraste de Windows; 3 px en alto contraste.
+   */
+  :focus-visible {
+    outline: var(--sona-focus-width) solid var(--sona-color-focus-ring);
+    outline-offset: var(--sona-focus-offset);
+  }
+
+  ::selection {
+    background-color: var(--sona-color-selection);
+    color: var(--sona-color-text);
+  }
+}

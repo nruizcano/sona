@@ -1,15 +1,29 @@
 import { join } from 'node:path'
 import { BrowserWindow } from 'electron'
 
+export interface MainWindowOptions {
+  /**
+   * Fondo nativo de la ventana (`WINDOW_BACKGROUND` del tema y contraste
+   * efectivos, ADR 0014 D5): es lo que se ve antes de que pinte el renderer.
+   */
+  backgroundColor: string
+}
+
 /** Crea la ventana principal con las opciones de seguridad de la ADR 0001. */
-export function createMainWindow(appEntryUrl: string, isDev: boolean): BrowserWindow {
+export function createMainWindow(
+  appEntryUrl: string,
+  isDev: boolean,
+  options: MainWindowOptions
+): BrowserWindow {
   const window = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 960,
     minHeight: 600,
     title: 'Sona',
+    // Se muestra en `ready-to-show`, con el fondo ya correcto (sin destello).
     show: false,
+    backgroundColor: options.backgroundColor,
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

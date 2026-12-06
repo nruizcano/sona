@@ -1,0 +1,181 @@
+import type { CatalogShape } from '@shared/i18n/catalog'
+import type { uiCatalog as esUiCatalog } from '../es/uiCatalog'
+
+export const uiCatalog = {
+  title: 'Interface sample page',
+  intro:
+    'Development only. The appearance controls change this window locally: they do not touch the saved settings.',
+  back: 'Back to the app',
+  appearance: {
+    title: 'Appearance (local)',
+    contrast: 'Contrast',
+    contrastOptions: {
+      system: 'System',
+      standard: 'Standard',
+      high: 'High'
+    },
+    textSize: 'Text size',
+    textWeight: 'Text weight',
+    textWeightOptions: {
+      normal: 'Normal',
+      bold: 'Bold'
+    },
+    font: 'Font',
+    controlSize: 'Control size',
+    controlSizeOptions: {
+      compact: 'Compact',
+      normal: 'Normal',
+      large: 'Large'
+    },
+    motion: 'Animations',
+    motionOptions: {
+      system: 'System',
+      reduce: 'Reduced',
+      normal: 'Normal'
+    },
+    language: 'Page language'
+  },
+  themes: {
+    light: 'Light theme',
+    dark: 'Dark theme'
+  },
+  buttons: {
+    title: 'Buttons',
+    primary: 'Save',
+    secondary: 'Cancel',
+    danger: 'Delete',
+    quiet: 'View details',
+    disabled: 'Not available',
+    loading: 'Saving',
+    withIcon: 'Export',
+    iconOnly: 'Add song'
+  },
+  fields: {
+    title: 'Fields and selectors',
+    name: 'Arrangement title',
+    nameDescription: 'You will see it in your library.',
+    nameError: 'The title cannot be empty. Type at least one character.',
+    disabled: 'Disabled field',
+    select: 'Native selector',
+    selectCustom: 'Selector with appearance: base-select',
+    options: {
+      first: 'First option',
+      second: 'Second option, with quite a lot more text',
+      third: 'Third option'
+    },
+    checkbox: 'Show chord symbols',
+    checkboxDescription: 'Above the stave.',
+    checkboxDisabled: 'Disabled checkbox',
+    switch: 'Metronome',
+    switchDescription: 'Applies straight away.'
+  },
+  tabs: {
+    title: 'Tabs',
+    label: 'Song sections',
+    profile: 'Profile',
+    score: 'Score',
+    notes: 'Notes',
+    profileText: 'Profile content.',
+    scoreText: 'Score content.',
+    notesText: 'Notes content.'
+  },
+  list: {
+    title: 'Cards and list rows',
+    firstSong: 'A song with a long title to see how the line wraps',
+    secondSong: 'Another song',
+    meta: 'Edited 2 days ago',
+    delete: 'Delete',
+    deleteTitle: 'Delete the arrangement?',
+    deleteDescription: 'It will be deleted with its takes. This cannot be undone.',
+    deleteConfirm: 'Delete arrangement'
+  },
+  alerts: {
+    title: 'Notices',
+    danger: 'It could not be saved. Please try again.',
+    warning: 'The piano is not connected.',
+    success: 'Saved.',
+    info: 'AI is paused until next month.',
+    retry: 'Try again'
+  },
+  dialogs: {
+    title: 'Dialogues',
+    open: 'Open dialogue',
+    dialogTitle: 'Take details',
+    dialogText: 'A normal dialogue: Escape closes it and focus returns to the button.',
+    confirmOpen: 'Generate profile',
+    confirmTitle: 'Generate the profile with AI?',
+    confirmDescription: 'It will cost about USD 0.15 (€0.14). Focus starts on Cancel.',
+    confirmAction: 'Generate'
+  },
+  provenance: {
+    title: 'Provenance labels'
+  },
+  effects: {
+    title: 'Light effects',
+    text: 'Decorative only: they disappear with high contrast and with Windows contrast themes.',
+    hover: 'Hover over the primary button to see its glow.'
+  },
+  score: {
+    title: 'Score colours',
+    ink: 'Ink',
+    inkMuted: 'Muted ink (inactive voice)',
+    noteActive: 'Sounding note',
+    cursor: 'Cursor',
+    selection: 'Selection (background box)',
+    draft: 'Draft in preview'
+  },
+  stage: {
+    title: 'Stage: waterfall and keyboard',
+    text: 'Always dark, also in the light theme. The waterfall will be drawn in its own ticket; only its colours are here.',
+    noHand: 'no hand',
+    keys: 'Pressed keys (with the ink mark at the bottom)',
+    glows: 'Magic waterfall glows, from low to high'
+  },
+  contrast: {
+    title: 'Token contrast',
+    caption: 'tokens.css pairs in the four sets, calculated live (ADR 0014 D9).',
+    onlyFailing: 'Show only the failing ones',
+    set: 'Set',
+    pair: 'Pair',
+    ratio: 'Contrast',
+    required: 'Minimum',
+    result: 'Result',
+    passes: 'Passes',
+    fails: 'Fails',
+    sets: {
+      light: 'Light',
+      dark: 'Dark',
+      highLight: 'Light, high contrast',
+      highDark: 'Dark, high contrast'
+    }
+  },
+  checks: {
+    title: 'Manual checks (ADR 0014, step 8)',
+    intro: 'Try them in the app with npm run dev and write the result in ADR 0014.',
+    baseSelect: {
+      title: 'Selector with appearance: base-select',
+      text: 'Open the selector below: the list should use the Sona colours and borders and work with the keyboard and Narrator.',
+      supported: 'The browser says it supports it: {{value}}'
+    },
+    localFont: {
+      title: 'local() with the CSP',
+      text: 'The Sona Accidentals family comes from Segoe UI Symbol through local(). If the CSP blocks it, a warning will appear in the DevTools console.',
+      loaded: 'Sona Accidentals faces loaded: {{count, number}}',
+      violations: 'CSP warnings since you opened this page: {{count, number}}'
+    },
+    boldSymbol: {
+      title: 'Segoe UI Symbol in bold',
+      text: 'Segoe UI Symbol only has Regular: in bold, Chromium thickens it. Compare the two lines and decide whether it looks right.',
+      normal: 'Normal:',
+      bold: 'Bold:'
+    },
+    windowsTextSize: {
+      title: 'Windows text size',
+      text: 'Settings → Accessibility → Text size, for example at 150%. Open the app again and see whether the root font size changes.',
+      rootFontSize: 'Root font size: {{value}}',
+      pixelRatio: 'Display scale (devicePixelRatio): {{value}}'
+    },
+    yes: 'yes',
+    no: 'no'
+  }
+} as const satisfies CatalogShape<typeof esUiCatalog>

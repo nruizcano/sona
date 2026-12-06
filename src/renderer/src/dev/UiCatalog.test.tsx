@@ -1,0 +1,61 @@
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { APPEARANCE_ATTRIBUTES } from '../theme/appearance'
+import { expectNoAxeViolations } from '../test/axe'
+import { renderWithProviders } from '../test/render'
+import { createSonaMock } from '../test/sonaMock'
+import { UiCatalog } from './UiCatalog'
+
+afterEach(() => {
+  for (const name of APPEARANCE_ATTRIBUTES) document.documentElement.removeAttribute(name)
+})
+
+describe('UiCatalog (página de muestra, ADR 0014 D7)', () => {
+  it('muestra los componentes en claro y en oscuro sin infracciones de axe', async () => {
+    vi.stubGlobal('sona', createSonaMock())
+    const { container } = renderWithProviders(<UiCatalog />)
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Página de muestra de la interfaz' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Tema claro' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Tema oscuro' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Guardar' })).toHaveLength(2)
+    // La tabla de contrastes se calcula con el tokens.css real.
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    await expectNoAxeViolations(container, { region: true })
+  })
+
+  it('los controles cambian los data-* de <html> sin guardar y se restauran al salir', async () => {
+    const user = userEvent.setup()
+    // Sin mocks: cualquier llamada a window.sona (p. ej. setSettings) rechazaría.
+    const sona = createSonaMock()
+    const setSettings = vi.spyOn(sona.appearance, 'setSettings')
+    vi.stubGlobal('sona', sona)
+    const root = document.documentElement
+    root.setAttribute('data-text-size', '100')
+
+    const { unmount } = renderWithProviders(<UiCatalog />)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Tamaño del texto' }), '150')
+    expect(root.dataset['textSize']).toBe('150')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Contraste' }), 'high')
+    expect(root.dataset['contrast']).toBe('high')
+    expect(setSettings).not.toHaveBeenCalled()
+
+    unmount()
+    expect(root.dataset['textSize']).toBe('100')
+    expect(root.dataset['contrast']).toBeUndefined()
+  })
+
+  it('cambia el idioma solo dentro de la página', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('sona', createSonaMock())
+    const { i18n } = renderWithProviders(<UiCatalog />)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Idioma de la página' }), 'en-GB')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Interface sample page' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('main')).toHaveAttribute('lang', 'en-GB')
+    expect(i18n.language).toBe('es')
+  })
+})

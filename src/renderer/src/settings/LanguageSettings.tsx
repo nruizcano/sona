@@ -14,6 +14,8 @@ import { LOCALE_NATIVE_NAMES } from '../i18n/localeNames'
 import { useI18nSettings } from '../i18n/settingsContext'
 import { useLocale } from '../i18n/useLocale'
 import { useErrorMessage } from '../lib/errorMessages'
+import { Alert } from '../ui/Alert'
+import { Select } from '../ui/Select'
 
 /** Clave del nombre de cada idioma en el idioma de la interfaz ("español" / "Spanish"). */
 const LANGUAGE_NAME_KEYS = {
@@ -51,8 +53,6 @@ export function LanguageSettings(): React.JSX.Element {
   const [saving, setSaving] = useState(false)
   const [errorText, setErrorText] = useState<string | null>(null)
   const headingId = useId()
-  const languageId = useId()
-  const noteNamingId = useId()
 
   const systemLocale = resolveLocale('system', settings.systemLanguages)
 
@@ -71,51 +71,47 @@ export function LanguageSettings(): React.JSX.Element {
   }
 
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId}>{t('title')}</h2>
-      <div className="settings-field">
-        <label htmlFor={languageId}>{t('language')}</label>
-        <select
-          id={languageId}
-          value={settings.localePreference}
+    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+      <h2 id={headingId} className="text-xl">
+        {t('title')}
+      </h2>
+      <Select
+        label={t('language')}
+        value={settings.localePreference}
+        disabled={saving}
+        onChange={(event) => {
+          const value = event.target.value
+          if (isLocalePreference(value)) void save({ localePreference: value })
+        }}
+      >
+        <option value="system">
+          {t('systemLanguage', { language: t(LANGUAGE_NAME_KEYS[systemLocale]) })}
+        </option>
+        <option value="es" lang="es">
+          {LOCALE_NATIVE_NAMES.es}
+        </option>
+        <option value="en-GB" lang="en-GB">
+          {LOCALE_NATIVE_NAMES['en-GB']}
+        </option>
+      </Select>
+      {locale === 'es' && (
+        <Select
+          label={t('noteNaming')}
+          value={settings.noteNaming}
           disabled={saving}
           onChange={(event) => {
             const value = event.target.value
-            if (isLocalePreference(value)) void save({ localePreference: value })
+            if (isNoteNaming(value)) void save({ noteNaming: value })
           }}
         >
-          <option value="system">
-            {t('systemLanguage', { language: t(LANGUAGE_NAME_KEYS[systemLocale]) })}
-          </option>
-          <option value="es" lang="es">
-            {LOCALE_NATIVE_NAMES.es}
-          </option>
-          <option value="en-GB" lang="en-GB">
-            {LOCALE_NATIVE_NAMES['en-GB']}
-          </option>
-        </select>
-      </div>
-      {locale === 'es' && (
-        <div className="settings-field">
-          <label htmlFor={noteNamingId}>{t('noteNaming')}</label>
-          <select
-            id={noteNamingId}
-            value={settings.noteNaming}
-            disabled={saving}
-            onChange={(event) => {
-              const value = event.target.value
-              if (isNoteNaming(value)) void save({ noteNaming: value })
-            }}
-          >
-            {NOTE_NAMINGS.map((noteNaming) => (
-              <option key={noteNaming} value={noteNaming}>
-                {NOTE_NAMING_EXAMPLES[noteNaming]}
-              </option>
-            ))}
-          </select>
-        </div>
+          {NOTE_NAMINGS.map((noteNaming) => (
+            <option key={noteNaming} value={noteNaming}>
+              {NOTE_NAMING_EXAMPLES[noteNaming]}
+            </option>
+          ))}
+        </Select>
       )}
-      {errorText && <p role="alert">{errorText}</p>}
+      {errorText && <Alert tone="danger">{errorText}</Alert>}
     </section>
   )
 }

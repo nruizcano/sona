@@ -31,7 +31,10 @@ export default defineConfig({
           name: 'renderer',
           environment: 'jsdom',
           include: ['src/renderer/**/*.test.{ts,tsx}'],
-          setupFiles: ['src/renderer/src/test/setup.ts']
+          setupFiles: ['src/renderer/src/test/setup.ts'],
+          // El test de contraste (ADR 0014 D9) lee tokens.css con `?raw`: sin esto,
+          // Vitest sustituye los .css por un módulo vacío.
+          css: { include: [/styles[\\/]tokens\.css/] }
         }
       }
     ]

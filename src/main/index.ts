@@ -1,8 +1,21 @@
 import { join } from 'node:path'
-import { Menu, app, dialog, ipcMain, session, shell, type BrowserWindow } from 'electron'
+import {
+  Menu,
+  app,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  session,
+  shell,
+  type BrowserWindow
+} from 'electron'
+import { createNativeThemeController, type NativeThemeController } from './appearance/nativeTheme'
+import { readStartupAppearance } from './appearance/preferences'
+import { createAppearanceService } from './appearance/service'
 import { runStorageRecovery } from './db/failureDialog'
 import { startStorage, type StorageRuntime } from './db/startup'
 import { createIpcHandlers, registerIpcHandlers } from './ipc'
+import { createEmitter } from './ipc/emit'
 import { startI18n } from './i18n/startup'
 import { APP_ENTRY_URL } from './security/appProtocol'
 import {
@@ -80,6 +93,18 @@ if (!app.requestSingleInstanceLock()) {
     setChromiumLanguage: (locale) => app.commandLine.appendSwitch('lang', locale)
   })
 
+  // Apariencia (ADR 0014 D5 y D6). Cada cambio guardado se aplica al tema
+  // nativo y al fondo de la ventana, y se avisa al renderer.
+  let themeController: NativeThemeController | null = null
+  const emit = createEmitter(() => mainWindow?.webContents, { validatePayload: isDev })
+  const appearance = createAppearanceService({
+    store: settingsStore,
+    onChange: (settings) => {
+      themeController?.apply(settings)
+      emit('appearance:settingsChanged', settings)
+    }
+  })
+
   void app.whenReady().then(() => {
     app.setAppUserModelId(APP_USER_MODEL_ID)
 
@@ -116,14 +141,25 @@ if (!app.requestSingleInstanceLock()) {
       ipcMain,
       createIpcHandlers({
         app: { getVersion: () => app.getVersion() },
-        i18n: { service: i18n.service }
+        i18n: { service: i18n.service },
+        appearance: { service: appearance }
       }),
       (frame) => isAppUrl(frame?.url, appEntryUrl),
       // Validar la salida de los handlers solo fuera de la app empaquetada.
       { validateOutput: isDev }
     )
 
-    mainWindow = createMainWindow(appEntryUrl, isDev)
+    // Antes de crear la ventana: `themeSource` y el fondo del tema efectivo,
+    // para que no haya destello al arrancar (D5). Se lee aquí (y no antes de
+    // `ready`) para usar la BD ya recuperada si falló al abrirla.
+    themeController = createNativeThemeController(
+      { nativeTheme, getWindows: () => (mainWindow ? [mainWindow] : []) },
+      readStartupAppearance(settingsStore)
+    )
+
+    mainWindow = createMainWindow(appEntryUrl, isDev, {
+      backgroundColor: themeController.backgroundColor()
+    })
     mainWindow.on('closed', () => {
       mainWindow = null
     })
