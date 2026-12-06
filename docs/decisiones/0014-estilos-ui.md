@@ -656,6 +656,14 @@ El acento del tema oscuro (p9) es un azul vecino del de la MI (p8) y es el candi
 - **Evento `appearance:settingsChanged`** (D6 no lo preveía): `main` emite los ajustes completos tras cada `setSettings` que cambie algún valor; el renderer vuelve a llamar a `applyAppearance`. Es el primer evento del contrato IPC (ADR 0008).
 - **Ajustes con valores no válidos:** al leerlos, cada clave no válida vuelve a su valor por defecto sin afectar a las demás.
 - **Colores ajustados con la autora (2026-12-06), tras el test de D9:** `border-control` claro `#85858E` (3:1 sobre `surface-sunken`) y fondos de aviso blancos en el alto contraste claro (7:1). Dio también el visto bueno a los valores calculados y provisionales de `tokens.css` en la página de muestra.
+- **Comprobaciones a mano de la autora (2026-12-06, `npm run dev` en Windows 11), todas correctas:**
+  - `appearance: base-select`: el selector se ve con los estilos de Sona y funciona con teclado y Narrador (D2).
+  - `local()` con la CSP: `Sona Accidentals` carga sin avisos de la CSP (D6).
+  - Segoe UI Symbol en negrita: las alteraciones se ven bien en normal y en negrita (D6).
+  - "Tamaño del texto" de Windows: la app lo respeta (D6).
+  - Barra de título y diálogos nativos: siguen a `themeSource` cuando el tema de la app es el contrario al de Windows (D5).
+  - Sin destello al arrancar con el tema guardado (D5).
+  - Lista de `docs/accesibilidad.md` §4 sobre la página de muestra: teclado, Narrador, temas de contraste de Windows, tamaños de texto, controles y fuentes.
 
 ---
 
