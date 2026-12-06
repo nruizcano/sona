@@ -79,4 +79,34 @@ Mínimos de WCAG 2.2 AA:
 Lo que se ve en la tabla:
 - Los morados oscuros (3 a 7) destacan mucho sobre fondo claro y casi nada sobre fondo negro.
 - El rosa (1) y los azules claros (9 y 10) funcionan al revés: destacan sobre negro y poco sobre claro.
-- Es probable que cada tema necesite tomar de la paleta tonos distintos para los textos y controles de acento. La autora decide cómo, con la ayuda de `producto`.
+- Cada tema toma de la paleta tonos distintos para los textos y controles de acento: el lado luminoso (p9, p10, p1) en oscuro y el lado profundo (p6, p7, p2) en claro. La autora lo decidió el 2026-12-06 (sección siguiente).
+
+## Colores por rol (decididos)
+
+> Decididos por la autora el 2026-12-06. Detalle, alternativas y contrastes en [`propuesta-colores.md`](propuesta-colores.md) (interfaz) y [`colores-musicales.md`](../musica/colores-musicales.md) (manos, voces, partitura y cascada). `pN` = color N de la paleta. Los valores marcados con * no están en la tabla de datos y los confirma el test de contraste (ADR 0014, D9) antes de pasar a `tokens.css`. AC = alto contraste.
+
+| Rol | Oscuro | Claro | AC oscuro | AC claro |
+|---|---|---|---|---|
+| Fondo (`bg`) | `#0A0A0A` | `#F5F5F5` | `#000000` | `#FFFFFF` |
+| Superficie / elevada | `#121212` / `#18181B` | `#FFFFFF` / `#FFFFFF` + sombra | `#0A0A0A` / `#121212` + borde | `#FFFFFF` / `#FFFFFF` + borde |
+| Superficie hundida | `#000000` | `#EDEDED` | `#000000` | `#F5F5F5` |
+| Texto / secundario | `#EDEDED`* / `#A1A1AA`* | `#18181B`* / `#52525B`* | `#FFFFFF` / `#D4D4D8`* | `#000000` / `#3F3F46`* |
+| Borde decorativo / de control | `#27272A`* / `#71717A`* | `#E4E4E7`* / `#8A8A93`* | — / `#A1A1AA`* | — / `#52525B`* |
+| Acento (texto encima) | p9 `#4895EF` (negro) | p7 `#3F37C9` (blanco) | p10 `#4CC9F0` (negro) | p7 `#3F37C9` (blanco) |
+| Acento al pasar / pulsado | p10 / p9 más oscuro* | p6 / p5 | p10 más claro* | p6 |
+| Foco | p10 `#4CC9F0` | p6 `#3A0CA3` | `#FFFFFF` (3 px) | p6 `#3A0CA3` (3 px) |
+| Info | p10 | p7 | p10 | p7 |
+| Peligro / aviso / éxito | `#F87171` / `#FBBF24` / `#4ADE80`* | `#B91C1C` / `#B45309` / `#15803D`* | `#FCA5A5` / `#FCD34D` / `#86EFAC`* | `#991B1B` / `#92400E` / `#166534`* |
+| Etiqueta "IA, por verificar" | p1 `#F72585` | p2 `#B5179E` | `text` + borde + icono | p3 `#7209B7` |
+| Etiqueta "Editado por mí" | p10 | p7 | p10 | p7 |
+| Etiqueta de fuente con nombre | `text-muted` | `text-muted` | `text-muted` | `text-muted` |
+| Degradado principal | p10 → p8 → p3 | p2 → p7 | sin degradados | sin degradados |
+| Fondo de la cascada y el teclado (escenario) | `#0A0A0A` | `#0A0A0A` (escenario oscuro siempre) | `#000000` | `#000000` |
+| Mano derecha (MD) | p1 `#F72585`, relleno sólido | p1 (sobre el escenario oscuro) | p1 `#F72585` | p1 (sobre el escenario `#000000`) |
+| Mano izquierda (MI) | p8 `#4361EE`, contorno y rayas | p8 (sobre el escenario oscuro) | `#4868F5` (p8 aclarado; 4,57:1 sobre `#000000`) | `#4868F5` (mismo escenario `#000000`) |
+| Cascada mágica | Halos por registro (E2): p3 grave → p10 agudo; chispas p10; luz según la velocidad; humo con el pedal | Igual (escenario oscuro) | Se vuelve a la cascada simple | Se vuelve a la cascada simple |
+
+Notas:
+- La partitura no lleva colores de mano (la mano la dice el pentagrama). Las voces siguen la opción V2 de `musicologo` (en Editar se atenúa la voz que no se edita), a futuro (SONA-45).
+- Las manos se distinguen también sin color: MD relleno sólido, MI contorno y rayas, marca inferior en la tecla iluminada y leyenda fija "■ MD / ▨ MI"; sin rótulos en las notas por defecto.
+- El acento (p9 / p7) queda cerca del azul de la MI (ΔE 0,132 / 0,107; 0,092 con p7 en deuteranopía). Se acepta porque las manos solo aparecen en la cascada y el teclado y llevan señales sin color.
