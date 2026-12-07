@@ -32,6 +32,16 @@ describe('createSqliteSettingsStore', () => {
     expect(() => store.set({})).not.toThrow()
   })
 
+  it('remove borra las claves indicadas e ignora las que no existen', () => {
+    const store = createSqliteSettingsStore(connection.db)
+    store.set({ a: '1', b: '2', c: '3' })
+    store.remove(['a', 'c', 'nope'])
+    store.remove([])
+    expect(store.get('a')).toBeUndefined()
+    expect(store.get('b')).toBe('2')
+    expect(store.get('c')).toBeUndefined()
+  })
+
   it('todas o ninguna: si una fila falla, no se guarda ninguna', () => {
     const store = createSqliteSettingsStore(connection.db)
     store.set({ a: '1' })

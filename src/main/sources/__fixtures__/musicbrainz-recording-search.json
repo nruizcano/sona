@@ -1,0 +1,163 @@
+{
+  "created": "2026-12-07T14:48:24.899Z",
+  "count": 236,
+  "offset": 0,
+  "recordings": [
+    {
+      "id": "cc3e8691-321f-49af-98a1-d4a11f363e1d",
+      "score": 100,
+      "artist-credit-id": "edbf1ee2-3861-3d95-b971-8f243cbc7e54",
+      "title": "Bohemian Rhapsody",
+      "length": 145800,
+      "disambiguation": "live",
+      "video": null,
+      "artist-credit": [
+        {
+          "name": "Queen",
+          "artist": {
+            "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+            "name": "Queen",
+            "sort-name": "Queen",
+            "disambiguation": "UK rock group"
+          }
+        }
+      ],
+      "first-release-date": "1991-03-01",
+      "releases": [
+        {
+          "id": "3763af37-0dea-41d2-a54e-1ce6ffde9a5e",
+          "status-id": "1156806e-d06a-38bd-83f0-cf2284a808b9",
+          "artist-credit-id": "edbf1ee2-3861-3d95-b971-8f243cbc7e54",
+          "count": 1,
+          "title": "Merry Christmas",
+          "status": "Bootleg",
+          "artist-credit": [
+            {
+              "name": "Queen",
+              "artist": {
+                "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+                "name": "Queen",
+                "sort-name": "Queen",
+                "disambiguation": "UK rock group"
+              }
+            }
+          ],
+          "release-group": {
+            "id": "9bef2f1c-6231-4dac-a899-421929dd63e8",
+            "type-id": "6fd474e2-6b58-3102-9d17-d6f7eb7da0a0",
+            "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+            "title": "1975-12-24: Hammersmith Odeon, London, England, UK",
+            "primary-type": "Album",
+            "secondary-types": ["Live"],
+            "secondary-type-ids": ["6fd474e2-6b58-3102-9d17-d6f7eb7da0a0"]
+          },
+          "date": "1991-03-01",
+          "country": "IT",
+          "track-count": 12
+        }
+      ]
+    },
+    {
+      "id": "ca78c946-7258-452a-ad3d-deab4524c178",
+      "score": 100,
+      "artist-credit-id": "edbf1ee2-3861-3d95-b971-8f243cbc7e54",
+      "title": "Bohemian Rhapsody",
+      "length": 362000,
+      "disambiguation": "live, 1982-04-16: Hallenstadion, Zürich, Switzerland",
+      "video": null,
+      "artist-credit": [
+        {
+          "name": "Queen",
+          "artist": {
+            "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+            "name": "Queen",
+            "sort-name": "Queen",
+            "disambiguation": "UK rock group"
+          }
+        }
+      ],
+      "first-release-date": "2009",
+      "releases": [
+        {
+          "id": "8d3f612c-cfab-47fe-912e-ec8de03c2268",
+          "status-id": "1156806e-d06a-38bd-83f0-cf2284a808b9",
+          "artist-credit-id": "edbf1ee2-3861-3d95-b971-8f243cbc7e54",
+          "count": 1,
+          "title": "Good Evening Zürich",
+          "status": "Bootleg",
+          "artist-credit": [
+            {
+              "name": "Queen",
+              "artist": {
+                "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+                "name": "Queen",
+                "sort-name": "Queen",
+                "disambiguation": "UK rock group"
+              }
+            }
+          ],
+          "release-group": {
+            "id": "47bea7b6-11ff-48e6-8817-4bc5dd1e7294",
+            "type-id": "6fd474e2-6b58-3102-9d17-d6f7eb7da0a0",
+            "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+            "title": "Good Evening Zürich",
+            "primary-type": "Album",
+            "secondary-types": ["Live"],
+            "secondary-type-ids": ["6fd474e2-6b58-3102-9d17-d6f7eb7da0a0"]
+          },
+          "track-count": 19
+        }
+      ]
+    },
+    {
+      "id": "43e7dfa7-6c41-4693-9e51-804998836597",
+      "score": 100,
+      "artist-credit-id": "edbf1ee2-3861-3d95-b971-8f243cbc7e54",
+      "title": "Bohemian Rhapsody",
+      "length": 362109,
+      "video": null,
+      "artist-credit": [
+        {
+          "name": "Queen",
+          "artist": {
+            "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+            "name": "Queen",
+            "sort-name": "Queen",
+            "disambiguation": "UK rock group"
+          }
+        }
+      ],
+      "releases": [
+        {
+          "id": "1f510c0d-b69c-408b-98ad-19f9bca3c18b",
+          "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+          "artist-credit-id": "edbf1ee2-3861-3d95-b971-8f243cbc7e54",
+          "count": 1,
+          "title": "Golden Ballads",
+          "status": "Official",
+          "artist-credit": [
+            {
+              "name": "Queen",
+              "artist": {
+                "id": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3",
+                "name": "Queen",
+                "sort-name": "Queen",
+                "disambiguation": "UK rock group"
+              }
+            }
+          ],
+          "release-group": {
+            "id": "439511f8-eb74-4434-bc6b-112f986824e4",
+            "type-id": "dd2a21e1-0c00-3729-a7a0-de60b84eb5d1",
+            "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc",
+            "title": "Golden Ballads",
+            "primary-type": "Album",
+            "secondary-types": ["Compilation"],
+            "secondary-type-ids": ["dd2a21e1-0c00-3729-a7a0-de60b84eb5d1"]
+          },
+          "track-count": 18
+        }
+      ]
+    }
+  ]
+}

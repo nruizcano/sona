@@ -1,0 +1,34 @@
+{
+  "pages": [
+    {
+      "id": 41953,
+      "key": "Bohemian_Rhapsody",
+      "title": "Bohemian Rhapsody",
+      "excerpt": "(extracto omitido en el fixture)",
+      "matched_title": null,
+      "anchor": null,
+      "description": "1975 single by Queen",
+      "thumbnail": null
+    },
+    {
+      "id": 25276640,
+      "key": "List_of_Bohemian_Rhapsody_cover_versions",
+      "title": "List of Bohemian Rhapsody cover versions",
+      "excerpt": "(extracto omitido en el fixture)",
+      "matched_title": null,
+      "anchor": null,
+      "description": "",
+      "thumbnail": null
+    },
+    {
+      "id": 54978069,
+      "key": "Bohemian_Rhapsody_(film)",
+      "title": "Bohemian Rhapsody (film)",
+      "excerpt": "(extracto omitido en el fixture)",
+      "matched_title": null,
+      "anchor": null,
+      "description": "2018 film by Bryan Singer",
+      "thumbnail": null
+    }
+  ]
+}

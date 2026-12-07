@@ -30,7 +30,8 @@ describe('startI18n (ADR 0012 D3)', () => {
       get: () => {
         throw new Error('disco')
       },
-      set: () => undefined
+      set: () => undefined,
+      remove: () => undefined
     }
     const { runtime } = start(broken, ['en-US'])
     expect(runtime.initialLocale).toBe('en-GB')

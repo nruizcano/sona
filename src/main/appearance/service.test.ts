@@ -56,7 +56,8 @@ describe('preferencias de apariencia (ADR 0014 D6)', () => {
       get: () => {
         throw new Error('BD rota')
       },
-      set: () => undefined
+      set: () => undefined,
+      remove: () => undefined
     }
     expect(readStartupAppearance(broken)).toEqual(DEFAULT_APPEARANCE)
   })
@@ -92,7 +93,8 @@ describe('servicio de apariencia', () => {
       get: () => undefined,
       set: () => {
         throw new Error('disco lleno')
-      }
+      },
+      remove: () => undefined
     }
     const service = createAppearanceService({ store, onChange })
     expect(() => service.setSettings({ theme: 'dark' })).toThrow('disco lleno')

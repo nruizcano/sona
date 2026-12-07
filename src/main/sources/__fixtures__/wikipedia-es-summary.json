@@ -1,0 +1,39 @@
+{
+  "type": "standard",
+  "title": "Bohemian Rhapsody",
+  "displaytitle": "<span lang=\"es\" dir=\"ltr\"><span class=\"mw-page-title-main\">Bohemian Rhapsody</span></span>",
+  "namespace": {
+    "id": 0,
+    "text": ""
+  },
+  "wikibase_item": "Q187745",
+  "titles": {
+    "canonical": "Bohemian_Rhapsody",
+    "normalized": "Bohemian Rhapsody",
+    "display": "<span lang=\"es\" dir=\"ltr\"><span class=\"mw-page-title-main\">Bohemian Rhapsody</span></span>"
+  },
+  "pageid": 3364954,
+  "lang": "es",
+  "dir": "ltr",
+  "revision": "175687369",
+  "tid": "f9fb0e65-c166-11f1-98fa-771082a4b611",
+  "timestamp": "2026-10-06T09:19:05Z",
+  "description": "canción de Queen de 1975",
+  "description_source": "central",
+  "content_urls": {
+    "desktop": {
+      "page": "https://es.wikipedia.org/wiki/Bohemian_Rhapsody",
+      "revisions": "https://es.wikipedia.org/wiki/Bohemian_Rhapsody?action=history",
+      "edit": "https://es.wikipedia.org/wiki/Bohemian_Rhapsody?action=edit",
+      "talk": "https://es.wikipedia.org/wiki/Discusi%C3%B3n:Bohemian_Rhapsody"
+    },
+    "mobile": {
+      "page": "https://es.wikipedia.org/wiki/Bohemian_Rhapsody",
+      "revisions": "https://es.wikipedia.org/wiki/Special:History/Bohemian_Rhapsody",
+      "edit": "https://es.wikipedia.org/wiki/Bohemian_Rhapsody?action=edit",
+      "talk": "https://es.wikipedia.org/wiki/Discusi%C3%B3n:Bohemian_Rhapsody"
+    }
+  },
+  "extract": "Texto de ejemplo del resumen (el fixture no copia el artículo).",
+  "extract_html": "<p>Texto de ejemplo del resumen (el fixture no copia el artículo).</p>"
+}

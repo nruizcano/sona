@@ -24,11 +24,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:native": "node scripts/check-native.mjs",
+    "check:secret": "node scripts/check-bundled-secret.mjs",
     "logo:icons": "electron scripts/logo-icons.mjs",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "build:unpack": "npm run build && electron-builder --dir",
-    "build:win": "npm run build && electron-builder --win"
+    "build:win": "npm run build && npm run check:secret && electron-builder --win"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

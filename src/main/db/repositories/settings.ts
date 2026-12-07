@@ -6,7 +6,7 @@
  * Lee de la BD en cada `get` (better-sqlite3 es síncrono y la consulta por
  * clave primaria es inmediata): no hay caché que pueda quedarse desfasada.
  */
-import { eq, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import type { SettingsStore } from '../../settings/store'
 import type { SonaDatabase } from '../client'
 import { settings } from '../schema'
@@ -30,6 +30,12 @@ export function createSqliteSettingsStore(db: SonaDatabase): SettingsStore {
           target: settings.key,
           set: { value: sql`excluded.value`, updatedAt: new Date().toISOString() }
         })
+        .run()
+    },
+    remove: (keys) => {
+      if (keys.length === 0) return
+      db.delete(settings)
+        .where(inArray(settings.key, [...keys]))
         .run()
     }
   }

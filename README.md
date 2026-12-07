@@ -38,6 +38,34 @@ Siempre desde **Windows** (PowerShell o Windows Terminal), nunca desde WSL. Node
 | `npm run preview` | Ejecuta la build de `out/` (carga desde `app://sona/`, ADR 0010). |
 | `npm run build:win` | Instalador NSIS en `release/<versión>/`. |
 
+### Claves de API en desarrollo
+
+Las claves de API (GetSongBPM y Claude) se guardan cifradas con `safeStorage` (DPAPI) en la tabla `settings` de la BD, nunca en claro (`src/main/secrets/`, ADR 0001 D6). Solo en desarrollo (app sin empaquetar), si no hay clave guardada, se leen de variables de entorno. Se fijan en la misma sesión de PowerShell antes de arrancar:
+
+```powershell
+$env:SONA_GETSONGBPM_API_KEY = '...'
+$env:SONA_ANTHROPIC_API_KEY = '...'
+npm run dev
+```
+
+La app empaquetada nunca lee estas variables. Si hay una clave guardada en la app, tiene prioridad sobre la variable de entorno.
+
+#### Clave de GetSongBPM incluida en el build
+
+El instalador lleva incluida la clave de GetSongBPM (ADR 0016), para que funcione sin configurar nada. Se inyecta al compilar con la variable `MAIN_VITE_GETSONGBPM_API_KEY`, que `electron-vite` sustituye **solo en el bundle de `main`** (`src/main/secrets/bundled.ts`). Para generar el instalador en local, ponla en `.env.local` (ignorado por Git; puedes partir de la plantilla `.env.example`, que siempre va sin valores) o en la sesión de PowerShell:
+
+```powershell
+Copy-Item .env.example .env.local   # y rellena MAIN_VITE_GETSONGBPM_API_KEY en .env.local
+# o bien: $env:MAIN_VITE_GETSONGBPM_API_KEY = '...'
+npm run build:win
+```
+
+- `build:win` ejecuta `npm run check:secret` tras compilar: falla si el valor aparece en `out/renderer` o `out/preload` (nunca imprime la clave). Sin la variable no comprueba nada.
+- Sin la variable (forks, CI) el build funciona igual, pero sin GetSongBPM; el resto de fuentes sí.
+- Orden de prioridad de la clave: guardada en la app > `SONA_GETSONGBPM_API_KEY` (solo en desarrollo) > incluida en el build.
+- Usa siempre el prefijo `MAIN_VITE_`: nunca `VITE_` ni `RENDERER_VITE_`, que la llevarían al renderer. La clave de Claude nunca se incluye en el build.
+- No escribas claves en ningún fichero versionado.
+
 ## Estructura
 
 - `src/main/` — proceso principal (back).
