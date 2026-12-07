@@ -5,7 +5,6 @@ export const uiCatalog = {
   title: 'Interface sample page',
   intro:
     'Development only. The appearance controls change this window locally: they do not touch the saved settings.',
-  back: 'Back to the app',
   appearance: {
     title: 'Appearance (local)',
     contrast: 'Contrast',

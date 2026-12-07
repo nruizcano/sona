@@ -5,7 +5,5 @@ export const common = {
   webMidi: 'Web MIDI',
   midiAvailable: 'disponible',
   midiUnavailable: 'no disponible',
-  loading: 'Cargando…',
-  // Solo en desarrollo (ADR 0014 D7).
-  uiCatalogLink: 'Página de muestra de la interfaz (desarrollo)'
+  loading: 'Cargando…'
 } as const

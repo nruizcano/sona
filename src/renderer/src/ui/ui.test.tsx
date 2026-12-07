@@ -18,6 +18,7 @@ import { Select } from './Select'
 import { HandLegend, Stage } from './Stage'
 import { Switch } from './Switch'
 import { Tabs } from './Tabs'
+import { Tooltip } from './Tooltip'
 
 /**
  * Componentes base (ADR 0014 D2): rol y nombre accesible, teclado y axe
@@ -80,6 +81,37 @@ describe('Button', () => {
     )
     await user.click(screen.getByRole('button', { name: 'No' }))
     expect(onClick).not.toHaveBeenCalled()
+  })
+})
+
+describe('Tooltip', () => {
+  it('muestra el texto al enfocar el disparador y lo cierra con Escape', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(
+      <Tooltip label="Mi librería">
+        <a href="#/library" aria-label="Mi librería">
+          <Icon icon={Plus} />
+        </a>
+      </Tooltip>
+    )
+    await user.tab()
+    expect(screen.getByRole('link', { name: 'Mi librería' })).toHaveFocus()
+    expect(await screen.findByText('Mi librería')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByText('Mi librería')).not.toBeInTheDocument())
+    expect(screen.getByRole('link', { name: 'Mi librería' })).toHaveFocus()
+  })
+
+  it('desactivado no muestra nada y el disparador sigue igual', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(
+      <Tooltip label="Mi librería" disabled>
+        <a href="#/library">Mi librería</a>
+      </Tooltip>
+    )
+    await user.tab()
+    expect(screen.getByRole('link', { name: 'Mi librería' })).toHaveFocus()
+    expect(screen.getAllByText('Mi librería')).toHaveLength(1)
   })
 })
 

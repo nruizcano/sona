@@ -3,11 +3,14 @@ import './styles/theme.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { I18nextProvider } from 'react-i18next'
+import { RouterProvider } from 'react-router/dom'
 import { createI18n } from './i18n'
 import { applyDocumentLanguage } from './i18n/documentLanguage'
 import { I18nSettingsProvider } from './i18n/I18nSettingsProvider'
 import { loadI18nSettings } from './i18n/loadSettings'
-import { Root } from './Root'
+import { createMidiConnectionStore } from './midi/connection'
+import { MidiConnectionContext } from './midi/useMidiConnection'
+import { router } from './router/router'
 import { applyAppearance, loadAppearanceSettings, waitForFont } from './theme/appearance'
 
 /**
@@ -38,11 +41,16 @@ async function bootstrap(container: HTMLElement): Promise<void> {
   }
   await waitForFont(appearance.font)
 
+  // Estado del piano MIDI de toda la app (barra lateral y Ajustes): un solo acceso.
+  const midiConnection = createMidiConnectionStore()
+
   createRoot(container).render(
     <StrictMode>
       <I18nextProvider i18n={i18n}>
         <I18nSettingsProvider initial={settings}>
-          <Root />
+          <MidiConnectionContext value={midiConnection}>
+            <RouterProvider router={router} />
+          </MidiConnectionContext>
         </I18nSettingsProvider>
       </I18nextProvider>
     </StrictMode>

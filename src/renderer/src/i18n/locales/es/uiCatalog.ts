@@ -6,7 +6,6 @@ export const uiCatalog = {
   title: 'Página de muestra de la interfaz',
   intro:
     'Solo en desarrollo. Los controles de apariencia cambian esta ventana de forma local: no tocan los ajustes guardados.',
-  back: 'Volver a la app',
   appearance: {
     title: 'Apariencia (local)',
     contrast: 'Contraste',

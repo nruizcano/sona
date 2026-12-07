@@ -6,7 +6,7 @@
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
 
-const RENDERER_FILE = 'src/renderer/src/App.tsx'
+const RENDERER_FILE = 'src/renderer/src/main.tsx'
 const MAIN_FILE = 'src/main/index.ts'
 const RULE = 'no-restricted-syntax'
 

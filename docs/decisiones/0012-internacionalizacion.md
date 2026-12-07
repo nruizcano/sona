@@ -298,7 +298,7 @@ src/renderer/src/i18n/
 | **Diálogos de abrir y guardar** (ADR 0005) | `title`, `buttonLabel` y `filters[].name` del catálogo de `main` ("Partitura MusicXML" / "MusicXML score"). Los botones del propio diálogo los pone Windows en el idioma del sistema; no se pueden cambiar. `defaultPath` con el nombre del arreglo (dato de la usuaria, sin traducir). |
 | **`dialog.showMessageBox`** | `message`, `detail` y `buttons` del catálogo de `main`. |
 | **Notificaciones** (si llegan) | `title` y `body` del catálogo de `main`. |
-| **Título de la ventana** | "Sona" en los dos idiomas (no cambia). |
+| **Título de la ventana** | "{pantalla} · Sona" ("Mi librería · Sona" / "My library · Sona"): lo pone el renderer con `document.title` al cambiar de pantalla y Electron lo copia a la ventana. Antes de que cargue el renderer, "Sona". *Modificado el 2026-12-07 por la ADR 0015: antes decía "Sona" fijo; la autora eligió el título por pantalla (WCAG 2.4.2).* |
 | **`locales/` de Electron** | En `electron-builder.yml`: `electronLanguages: [es, en-GB, en-US]` (en-US como reserva de Chromium). Ahorra unos 47 MB sin comprimir (probado quitando los `.pak`). |
 | **Instalador NSIS** | `nsis.installerLanguages: [en_US, es_ES]` y `nsis.multiLanguageInstaller: true`, sin selector (`displayLanguageSelector: false`). **`en_GB` no se puede usar** (no compila, probado). El instalador toma el idioma de Windows; si no es español, sale en inglés. Es independiente de la preferencia de la app (se ejecuta antes de que exista). |
 

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
  */
 
 const ACCESS_FILE = 'src/renderer/src/midi/access.ts'
-const OTHER_FILE = 'src/renderer/src/App.tsx'
+const OTHER_FILE = 'src/renderer/src/main.tsx'
 
 const eslint = new ESLint()
 

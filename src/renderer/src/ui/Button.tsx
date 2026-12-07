@@ -4,6 +4,7 @@ import type { ComponentPropsWithRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BASE, VARIANT, type ButtonVariant } from './buttonStyles'
 import { Icon, type IconComponent } from './Icon'
+import { TOOLTIP_POPUP_CLASSES } from './Tooltip'
 
 export type { ButtonVariant } from './buttonStyles'
 
@@ -69,9 +70,7 @@ export function Button(props: ButtonProps): React.JSX.Element {
         </Tooltip.Trigger>
         <Tooltip.Portal>
           <Tooltip.Positioner sideOffset={6} className="z-(--sona-z-tooltip)">
-            <Tooltip.Popup className="rounded-sm border-thin border-border bg-surface-raised px-2 py-1 text-sm text-text shadow-overlay transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0">
-              {label}
-            </Tooltip.Popup>
+            <Tooltip.Popup className={TOOLTIP_POPUP_CLASSES}>{label}</Tooltip.Popup>
           </Tooltip.Positioner>
         </Tooltip.Portal>
       </Tooltip.Root>

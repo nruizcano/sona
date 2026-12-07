@@ -3,4 +3,14 @@
  * `lucide-react` (regla de ESLint, D8): las pantallas los toman de aquí y los
  * pintan con `Icon` o con la prop `icon` de los componentes.
  */
-export { Download, Plus, Trash2 } from 'lucide-react'
+export {
+  Download,
+  FilePlus,
+  LibraryBig,
+  Palette,
+  Piano,
+  Plus,
+  Settings,
+  Trash2,
+  Unplug
+} from 'lucide-react'

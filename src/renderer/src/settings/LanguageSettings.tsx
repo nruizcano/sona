@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   LOCALE_PREFERENCES,
@@ -43,7 +43,8 @@ const isNoteNaming = (value: string): value is NoteNaming =>
  * Idioma y nombres de las notas (ADR 0012 D12 punto 5). "Nombres de las
  * notas" solo se ofrece en español: en inglés británico siempre son letras.
  * El cifrado latino no tiene selector todavía (prioridad baja,
- * `terminologia.md` §9, decisión 1).
+ * `terminologia.md` §9, decisión 1). Es el contenido de Ajustes › Idioma: el
+ * título (`<h1>`) lo pone la pantalla de Ajustes.
  */
 export function LanguageSettings(): React.JSX.Element {
   const { t } = useTranslation('settings')
@@ -52,7 +53,6 @@ export function LanguageSettings(): React.JSX.Element {
   const errorMessage = useErrorMessage()
   const [saving, setSaving] = useState(false)
   const [errorText, setErrorText] = useState<string | null>(null)
-  const headingId = useId()
 
   const systemLocale = resolveLocale('system', settings.systemLanguages)
 
@@ -71,10 +71,7 @@ export function LanguageSettings(): React.JSX.Element {
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="text-xl">
-        {t('title')}
-      </h2>
+    <div className="flex flex-col gap-4">
       <Select
         label={t('language')}
         value={settings.localePreference}
@@ -112,6 +109,6 @@ export function LanguageSettings(): React.JSX.Element {
         </Select>
       )}
       {errorText && <Alert tone="danger">{errorText}</Alert>}
-    </section>
+    </div>
   )
 }

@@ -85,7 +85,6 @@ describe('LanguageSettings', () => {
     expect(setSettings).toHaveBeenCalledExactlyOnceWith({ localePreference: 'en-GB' })
     const select = await screen.findByRole('combobox', { name: 'Language' })
     expect(select).toHaveValue('en-GB')
-    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: /note/i })).not.toBeInTheDocument()
     expect(i18n.language).toBe('en-GB')
     expect(document.documentElement.lang).toBe('en-GB')
