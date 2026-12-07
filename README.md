@@ -12,6 +12,15 @@ Sona es una app de escritorio que te ayuda a arreglar covers a piano y aprender 
 
 Visión en `docs/vision.md`; stack en `docs/decisiones/0001-propuesta-stack.md`; identidad (logo, eslogan y descripción) en `docs/producto/identidad.md`.
 
+## Créditos
+
+Sona consulta estos servicios para completar la ficha de cada canción (también se citan en Ajustes › Acerca de):
+
+- [GetSongBPM.com](https://getsongbpm.com): tonalidad y tempo.
+- [MusicBrainz](https://musicbrainz.org): identificación de las canciones (título, artista, álbum y año).
+- [LRCLIB](https://lrclib.net): letras, solo para uso personal; sus derechos pertenecen a sus autores.
+- [Wikipedia](https://www.wikipedia.org): contexto e historia de las canciones, con la licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
 ## Desarrollo
 
 Siempre desde **Windows** (PowerShell o Windows Terminal), nunca desde WSL. Node 24 LTS (>= 24.15, `.nvmrc`; ADR 0009).
