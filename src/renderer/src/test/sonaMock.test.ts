@@ -12,6 +12,13 @@ describe('createSonaMock', () => {
     await expect(sona.app.getVersion()).resolves.toEqual({ ok: true, value: '9.9.9' })
   })
 
+  it('incluye el dominio ai (SONA-29) y admite sustituirlo', async () => {
+    const status = { configured: false, source: null }
+    const sona = createSonaMock({ ai: { getKeyStatus: () => Promise.resolve(ok(status)) } })
+    await expect(sona.ai.getKeyStatus()).resolves.toEqual({ ok: true, value: status })
+    await expect(sona.ai.testKey({})).rejects.toThrow('sin mock para ai:testKey')
+  })
+
   it('falla si se sustituye un método que no existe en SonaApi', () => {
     const overrides = { app: { getNothing: () => Promise.resolve(ok(1)) } }
     expect(() => createSonaMock(overrides as never)).toThrow('app.getNothing')

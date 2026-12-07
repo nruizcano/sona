@@ -15,11 +15,18 @@ export const errors = {
       'This action will cost about {{typical}} (at most {{worstCase}}). Do you want to continue?',
     CREDIT_EXHAUSTED:
       'Your Anthropic account has run out of credit. Top up your credit in the console and try again.',
-    PROVIDER_LIMIT: 'You have reached the spending limit you set in the Anthropic console.'
+    PROVIDER_LIMIT: 'You have reached the spending limit you set in the Anthropic console.',
+    ENCRYPTION_UNAVAILABLE:
+      'Windows encryption is not available, so Sona cannot store or read your key securely. Restart Sona and try again.',
+    NETWORK_ERROR: 'Could not connect. Check your internet connection and try again.',
+    SERVICE_UNAVAILABLE:
+      'The service is not available right now. Please try again in a few minutes.',
+    RATE_LIMITED: 'Too many requests in a row. Wait a moment and try again.'
   },
   actions: {
     openSettings: 'Go to Settings',
     confirm: 'Continue',
-    openAnthropicConsole: 'Open console'
+    openAnthropicConsole: 'Open console',
+    retry: 'Try again'
   }
 } as const satisfies CatalogShape<typeof esErrors>

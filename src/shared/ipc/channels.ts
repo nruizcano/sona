@@ -33,6 +33,14 @@ export const IPC_CHANNELS = {
     getSettings: 'appearance:getSettings',
     setSettings: 'appearance:setSettings'
   },
+  // IA (ADR 0006 D10). Clave de la API de Claude en Ajustes (SONA-29, H-070).
+  // `main` nunca devuelve la clave: solo su estado.
+  ai: {
+    getKeyStatus: 'ai:getKeyStatus',
+    setKey: 'ai:setKey',
+    deleteKey: 'ai:deleteKey',
+    testKey: 'ai:testKey'
+  },
   // Canciones (ADR 0002 D1; SONA-24: H-021 y H-022; SONA-25: H-010).
   songs: {
     createCover: 'songs:createCover',

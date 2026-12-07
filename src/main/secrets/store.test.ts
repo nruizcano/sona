@@ -10,39 +10,12 @@ import {
   createSecretStore,
   isSecretName,
   secretSettingsKey,
-  type AsyncSafeStorage,
   type SecretStoreDeps,
   type SecretStoreError
 } from './store'
+import { fakeSafeStorage } from './testing'
 
 const KEY = 'sk-test-0123456789abcdef'
-
-/**
- * Doble de `safeStorage`: "cifra" con XOR y una cabecera, para que el texto
- * cifrado no contenga el original (ni en claro ni en base64).
- */
-function fakeSafeStorage(options: { available?: boolean } = {}) {
-  const state = { available: options.available ?? true, shouldReEncrypt: false }
-  const xor = (bytes: Buffer): Buffer => Buffer.from(bytes.map((byte) => byte ^ 0x5a))
-  const safeStorage = {
-    isAsyncEncryptionAvailable: vi.fn(() => Promise.resolve(state.available)),
-    encryptStringAsync: vi.fn((plainText: string) => {
-      if (!state.available) return Promise.reject(new Error('no disponible'))
-      return Promise.resolve(Buffer.concat([Buffer.from('DPAPI'), xor(Buffer.from(plainText))]))
-    }),
-    decryptStringAsync: vi.fn((encrypted: Buffer) => {
-      if (!state.available) return Promise.reject(new Error('no disponible'))
-      if (encrypted.subarray(0, 5).toString() !== 'DPAPI') {
-        return Promise.reject(new Error('datos no válidos'))
-      }
-      return Promise.resolve({
-        shouldReEncrypt: state.shouldReEncrypt,
-        result: xor(encrypted.subarray(5)).toString()
-      })
-    })
-  } satisfies AsyncSafeStorage
-  return { safeStorage, state }
-}
 
 function setup(overrides: Partial<SecretStoreDeps> = {}) {
   const fake = fakeSafeStorage()

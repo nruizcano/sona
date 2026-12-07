@@ -19,7 +19,11 @@ const examples = {
   CONFIRMATION_REQUIRED: err('CONFIRMATION_REQUIRED', { typicalUsd: 0.15, worstCaseUsd: 0.4 })
     .error,
   CREDIT_EXHAUSTED: err('CREDIT_EXHAUSTED').error,
-  PROVIDER_LIMIT: err('PROVIDER_LIMIT').error
+  PROVIDER_LIMIT: err('PROVIDER_LIMIT').error,
+  ENCRYPTION_UNAVAILABLE: err('ENCRYPTION_UNAVAILABLE').error,
+  NETWORK_ERROR: err('NETWORK_ERROR').error,
+  SERVICE_UNAVAILABLE: err('SERVICE_UNAVAILABLE').error,
+  RATE_LIMITED: err('RATE_LIMITED').error
 } satisfies Record<IpcErrorCode, unknown>
 
 /** Traduce con una instancia nueva (las claves que faltan lanzan). */

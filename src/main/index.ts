@@ -9,6 +9,7 @@ import {
   shell,
   type BrowserWindow
 } from 'electron'
+import { createAnthropicKeyTester } from './ai/keyTester'
 import { createNativeThemeController, type NativeThemeController } from './appearance/nativeTheme'
 import { readStartupAppearance } from './appearance/preferences'
 import { createAppearanceService } from './appearance/service'
@@ -26,6 +27,7 @@ import {
   registerAppScheme
 } from './security/install'
 import { isAppUrl } from './security/policy'
+import { createAppSecretStore } from './secrets/app'
 import { createSwitchableSettingsStore } from './settings/store'
 import { createMainWindow } from './window'
 
@@ -106,6 +108,11 @@ if (!app.requestSingleInstanceLock()) {
     }
   })
 
+  // Secretos cifrados (ADR 0001 D6, ADR 0016 D3) sobre el mismo almacén de
+  // ajustes: si la BD se recupera, pasan a SQLite con él. `safeStorage` solo
+  // se usa desde los handlers, ya tras `ready`.
+  const secrets = createAppSecretStore(settingsStore)
+
   void app.whenReady().then(() => {
     app.setAppUserModelId(APP_USER_MODEL_ID)
 
@@ -144,6 +151,7 @@ if (!app.requestSingleInstanceLock()) {
         app: { getVersion: () => app.getVersion() },
         i18n: { service: i18n.service },
         appearance: { service: appearance },
+        ai: { secrets, testKey: createAnthropicKeyTester() },
         songs: { repository: createSongsRepository(storage.database.db) }
       }),
       (frame) => isAppUrl(frame?.url, appEntryUrl),

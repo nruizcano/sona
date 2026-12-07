@@ -105,6 +105,22 @@ const ORIGINAL_INPUT: CreateOriginalInput = {
   tempo: { bpm: 90 }
 }
 
+/** Clave de prueba (no es real). */
+const TEST_API_KEY = 'sk-ant-api03-test-0123456789abcdef'
+
+/** Estados de la clave que main nunca debe devolver. */
+const AI_KEY_STATUS_INVALID: unknown[] = [
+  undefined,
+  null,
+  {},
+  // La de Claude nunca va incluida en el build (ADR 0016 D2).
+  { configured: true, source: 'bundled' },
+  // `configured` y `source` deben cuadrar.
+  { configured: true, source: null },
+  { configured: false, source: 'stored' },
+  { configured: 'yes', source: 'stored' }
+]
+
 const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
   'app:getVersion': {
     validInputs: [undefined],
@@ -228,6 +244,65 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
     ],
     validOutputs: [HIGH_CONTRAST_EXAMPLE],
     invalidOutputs: [undefined, {}, { theme: 'dark' }]
+  },
+  'ai:getKeyStatus': {
+    validInputs: [undefined],
+    invalidInputs: [null, {}, { name: 'anthropicApiKey' }, 1],
+    validOutputs: [
+      { configured: false, source: null },
+      { configured: true, source: 'stored' },
+      { configured: true, source: 'environment' }
+    ],
+    invalidOutputs: AI_KEY_STATUS_INVALID
+  },
+  'ai:setKey': {
+    validInputs: [
+      { apiKey: TEST_API_KEY },
+      // Los espacios al principio y al final se admiten: main los quita al guardar.
+      { apiKey: `  ${TEST_API_KEY}  ` },
+      { apiKey: 'x'.repeat(1024) }
+    ],
+    invalidInputs: [
+      undefined,
+      null,
+      TEST_API_KEY,
+      {},
+      { apiKey: '' },
+      { apiKey: '   ' },
+      { apiKey: 'x'.repeat(1025) },
+      { apiKey: 'sk-ant\n-123' },
+      { apiKey: 'sk-ant\u0000123' },
+      { apiKey: 42 },
+      { apiKey: null },
+      // Solo la de Claude: no se pueden guardar otros secretos por este canal.
+      { apiKey: TEST_API_KEY, name: 'getSongBpmApiKey' }
+    ],
+    validOutputs: [{ configured: true, source: 'stored' }],
+    invalidOutputs: AI_KEY_STATUS_INVALID
+  },
+  'ai:deleteKey': {
+    validInputs: [undefined],
+    invalidInputs: [null, {}, { name: 'anthropicApiKey' }],
+    validOutputs: [
+      { configured: false, source: null },
+      { configured: true, source: 'environment' }
+    ],
+    invalidOutputs: AI_KEY_STATUS_INVALID
+  },
+  'ai:testKey': {
+    validInputs: [{}, { apiKey: TEST_API_KEY }, { apiKey: ` ${TEST_API_KEY} ` }],
+    invalidInputs: [
+      undefined,
+      null,
+      TEST_API_KEY,
+      { apiKey: '' },
+      { apiKey: ' ' },
+      { apiKey: 'a\tb' },
+      { apiKey: 'x'.repeat(1025) },
+      { apiKey: TEST_API_KEY, save: true }
+    ],
+    validOutputs: [null],
+    invalidOutputs: [undefined, {}, true, { ok: true }, { apiKey: TEST_API_KEY }]
   },
   'songs:createCover': {
     validInputs: [

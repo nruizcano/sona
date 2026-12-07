@@ -84,6 +84,25 @@ describe('createSonaApi: songs (SONA-24)', () => {
   })
 })
 
+describe('createSonaApi: ai (SONA-29)', () => {
+  it('getKeyStatus y deleteKey sin argumento; setKey y testKey con su objeto', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    await api.ai.getKeyStatus()
+    await api.ai.setKey({ apiKey: 'sk-ant-test' })
+    await api.ai.testKey({})
+    await api.ai.testKey({ apiKey: 'sk-ant-test' })
+    await api.ai.deleteKey()
+    expect(transport.invoke.mock.calls).toEqual([
+      ['ai:getKeyStatus'],
+      ['ai:setKey', { apiKey: 'sk-ant-test' }],
+      ['ai:testKey', {}],
+      ['ai:testKey', { apiKey: 'sk-ant-test' }],
+      ['ai:deleteKey']
+    ])
+  })
+})
+
 describe('buildApi (canales y eventos de ejemplo)', () => {
   const channels = { songs: { get: 'songs:get', list: 'songs:list' } }
   const events = { ai: { spendChanged: 'ai:spendChanged' } }

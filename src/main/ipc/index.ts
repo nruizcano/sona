@@ -1,4 +1,5 @@
 import type { IpcHandlers } from './dispatch'
+import { createAiHandlers, type AiHandlersDeps } from './handlers/ai'
 import { createAppHandlers, type AppHandlersDeps } from './handlers/app'
 import { createAppearanceHandlers, type AppearanceHandlersDeps } from './handlers/appearance'
 import { createI18nHandlers, type I18nHandlersDeps } from './handlers/i18n'
@@ -11,6 +12,7 @@ export interface IpcHandlersDeps {
   app: AppHandlersDeps
   i18n: I18nHandlersDeps
   appearance: AppearanceHandlersDeps
+  ai: AiHandlersDeps
   songs: SongsHandlersDeps
 }
 
@@ -20,6 +22,7 @@ export function createIpcHandlers(deps: IpcHandlersDeps): IpcHandlers {
     ...createAppHandlers(deps.app),
     ...createI18nHandlers(deps.i18n),
     ...createAppearanceHandlers(deps.appearance),
+    ...createAiHandlers(deps.ai),
     ...createSongsHandlers(deps.songs)
   }
 }
