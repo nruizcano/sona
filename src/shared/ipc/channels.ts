@@ -60,6 +60,12 @@ export const IPC_CHANNELS = {
     list: 'backups:list',
     restore: 'backups:restore',
     openFolder: 'backups:openFolder'
+  },
+  // Piano MIDI (SONA-48, P7). `main` solo guarda el piano preferido; elegir
+  // entre las entradas conectadas lo hace el renderer.
+  midi: {
+    getPreferredInput: 'midi:getPreferredInput',
+    setPreferredInput: 'midi:setPreferredInput'
   }
 } as const satisfies ChannelMap
 

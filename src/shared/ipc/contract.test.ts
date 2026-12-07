@@ -4,6 +4,7 @@ import type { AiCostEstimate, AiSpend, AiSpendSettings } from '../ai/spend'
 import type { BackupEntry } from '../backups/schema'
 import type { LibrarySong } from '../domain/library'
 import type { CreateOriginalInput, SongSummary } from '../domain/song'
+import { MIDI_PORT_FIELD_MAX_LENGTH, type PreferredMidiInput } from '../midi/preferredInput'
 import type { Appearance } from '../ui/appearance'
 import type { IpcEventPayload, IpcInput, IpcOutput } from './api'
 import { ALL_IPC_CHANNELS, ALL_IPC_EVENTS, type IpcChannel, type IpcEvent } from './channels'
@@ -41,6 +42,9 @@ const HIGH_CONTRAST_EXAMPLE: Appearance = {
   controlSize: 'large',
   motion: 'reduce'
 }
+
+/** Piano de ejemplo (SONA-48): `id` y `name` de un `MIDIInput` de Web MIDI. */
+const PIANO_INPUT: PreferredMidiInput = { id: 'input-0-1234567890', name: 'Roland Digital Piano' }
 
 const SONG_ID = '0b6f8a52-3c1d-4e2f-9a7b-5c4d3e2f1a0b'
 
@@ -678,6 +682,45 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
     invalidInputs: [null, {}, { path: 'C:/' }, 'backups'],
     validOutputs: [null],
     invalidOutputs: [undefined, {}, '', 'C:/Users']
+  },
+  'midi:getPreferredInput': {
+    validInputs: [undefined],
+    invalidInputs: [null, {}, 'piano', 1],
+    validOutputs: [null, PIANO_INPUT, { id: 'input-1', name: '' }],
+    invalidOutputs: [
+      undefined,
+      {},
+      'Roland',
+      { id: '', name: 'Roland' },
+      { id: 'input-1' },
+      { id: 'input-1', name: null },
+      { id: 'x'.repeat(MIDI_PORT_FIELD_MAX_LENGTH + 1), name: 'Roland' }
+    ]
+  },
+  'midi:setPreferredInput': {
+    validInputs: [
+      { input: PIANO_INPUT },
+      { input: { id: 'input-1', name: '' } },
+      { input: { id: 'x'.repeat(MIDI_PORT_FIELD_MAX_LENGTH), name: 'y'.repeat(256) } },
+      { input: null }
+    ],
+    invalidInputs: [
+      undefined,
+      null,
+      {},
+      PIANO_INPUT,
+      { input: undefined },
+      { input: { id: '', name: 'Roland' } },
+      { input: { id: 'input-1' } },
+      { input: { id: 'input-1', name: null } },
+      { input: { id: 1, name: 'Roland' } },
+      { input: { id: 'x'.repeat(MIDI_PORT_FIELD_MAX_LENGTH + 1), name: 'Roland' } },
+      { input: { id: 'input-1', name: 'y'.repeat(MIDI_PORT_FIELD_MAX_LENGTH + 1) } },
+      { input: { ...PIANO_INPUT, manufacturer: 'Roland' } },
+      { input: PIANO_INPUT, extra: true }
+    ],
+    validOutputs: [null, PIANO_INPUT],
+    invalidOutputs: [undefined, {}, { id: '', name: 'Roland' }, { input: PIANO_INPUT }]
   }
 }
 

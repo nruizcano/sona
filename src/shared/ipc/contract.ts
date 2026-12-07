@@ -19,6 +19,7 @@ import {
   SongIdInputSchema,
   SongSummarySchema
 } from '../domain/song'
+import { PreferredMidiInputResultSchema, SetPreferredMidiInputSchema } from '../midi/preferredInput'
 import { I18nSettingsPatchSchema, I18nSettingsSchema } from '../i18n/schema'
 import { AppearanceSettingsPatchSchema, AppearanceSettingsSchema } from '../ui/appearance'
 import type { IpcChannel, IpcEvent } from './channels'
@@ -128,7 +129,15 @@ export const ipcContract = {
     ]
   },
   // Abre solo `userData/backups` en el Explorador (la crea si no existe).
-  'backups:openFolder': { input: z.void(), output: z.null(), errors: ['OPEN_FOLDER_FAILED'] }
+  'backups:openFolder': { input: z.void(), output: z.null(), errors: ['OPEN_FOLDER_FAILED'] },
+  // Piano preferido (SONA-48). `null` = ninguno guardado (o lo guardado no es
+  // válido). `setPreferredInput({ input: null })` lo borra; devuelve lo guardado.
+  'midi:getPreferredInput': { input: z.void(), output: PreferredMidiInputResultSchema, errors: [] },
+  'midi:setPreferredInput': {
+    input: SetPreferredMidiInputSchema,
+    output: PreferredMidiInputResultSchema,
+    errors: []
+  }
 } as const satisfies Record<IpcChannel, ChannelSpec>
 
 export const ipcEvents = {
