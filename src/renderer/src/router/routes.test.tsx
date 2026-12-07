@@ -62,7 +62,7 @@ describe('rutas de la app (ADR 0015 D3)', () => {
 describe('barra lateral (P0, H-001)', () => {
   it.each([
     ['Mi librería', '/library', 'Mi librería', 'Mi librería · Sona'],
-    ['Nueva', '/new', 'Nueva partitura', 'Nueva partitura · Sona'],
+    ['Nueva', '/new', 'Nueva canción', 'Nueva canción · Sona'],
     ['Ajustes', '/settings/piano', 'Piano', 'Piano · Ajustes · Sona']
   ])(
     'con un clic en "%s" va a %s, la marca como activa y pasa el foco al <h1>',

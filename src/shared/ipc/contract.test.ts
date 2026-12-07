@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { describe, expect, it } from 'vitest'
+import type { CreateOriginalInput, SongSummary } from '../domain/song'
 import type { Appearance } from '../ui/appearance'
 import type { IpcEventPayload, IpcInput, IpcOutput } from './api'
 import { ALL_IPC_CHANNELS, ALL_IPC_EVENTS, type IpcChannel, type IpcEvent } from './channels'
@@ -36,6 +37,39 @@ const HIGH_CONTRAST_EXAMPLE: Appearance = {
   font: 'atkinson',
   controlSize: 'large',
   motion: 'reduce'
+}
+
+const SONG_ID = '0b6f8a52-3c1d-4e2f-9a7b-5c4d3e2f1a0b'
+
+const COVER_SUMMARY: SongSummary = {
+  id: SONG_ID,
+  kind: 'cover',
+  title: 'Clair de lune',
+  artist: 'Claude Debussy',
+  key: null,
+  timeSignature: null,
+  tempo: null,
+  createdAt: '2026-12-07T10:00:00.000Z',
+  updatedAt: '2026-12-07T10:00:00.000Z'
+}
+
+const ORIGINAL_SUMMARY: SongSummary = {
+  id: SONG_ID,
+  kind: 'original',
+  title: 'Nana para Lúa',
+  artist: null,
+  key: { tonic: 'Eb', mode: 'major' },
+  timeSignature: { beats: 6, beatType: 8 },
+  tempo: { bpm: 72 },
+  createdAt: '2026-12-07T10:00:00.000Z',
+  updatedAt: '2026-12-07T10:00:00.000Z'
+}
+
+const ORIGINAL_INPUT: CreateOriginalInput = {
+  title: 'Nana',
+  key: { tonic: 'C', mode: 'major' },
+  timeSignature: { beats: 4, beatType: 4 },
+  tempo: { bpm: 90 }
 }
 
 const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
@@ -161,6 +195,107 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
     ],
     validOutputs: [HIGH_CONTRAST_EXAMPLE],
     invalidOutputs: [undefined, {}, { theme: 'dark' }]
+  },
+  'songs:createCover': {
+    validInputs: [
+      { title: 'Clair de lune', artist: 'Claude Debussy' },
+      { title: '  Bohemian Rhapsody  ', artist: 'Queen' },
+      { title: 'x'.repeat(200), artist: 'Ñandú & Café' }
+    ],
+    invalidInputs: [
+      undefined,
+      null,
+      'Clair de lune',
+      {},
+      { title: 'Clair de lune' },
+      { artist: 'Queen' },
+      { title: '', artist: 'Queen' },
+      { title: '   ', artist: 'Queen' },
+      { title: 'Song', artist: '\t ' },
+      { title: 'x'.repeat(201), artist: 'Queen' },
+      { title: 'Dos\nlíneas', artist: 'Queen' },
+      { title: 42, artist: 'Queen' },
+      { title: 'Song', artist: null },
+      // Un cover a mano no lleva MBID ni otros campos.
+      { title: 'Song', artist: 'Queen', mbid: 'b1a9c0e9-d987-4042-ae91-78d6a3267d69' },
+      { title: 'Song', artist: 'Queen', kind: 'cover' }
+    ],
+    validOutputs: [COVER_SUMMARY],
+    invalidOutputs: [
+      undefined,
+      {},
+      { ...COVER_SUMMARY, id: 'no-es-un-uuid' },
+      { ...COVER_SUMMARY, kind: 'arrangement' },
+      { ...COVER_SUMMARY, title: '' },
+      { ...COVER_SUMMARY, createdAt: '7/12/2026' }
+    ]
+  },
+  'songs:createOriginal': {
+    validInputs: [
+      ORIGINAL_INPUT,
+      {
+        title: 'Vals',
+        key: { tonic: 'F#', mode: 'minor' },
+        timeSignature: { beats: 3, beatType: 4 },
+        tempo: { bpm: 152.5 }
+      },
+      {
+        title: 'Límites',
+        key: { tonic: 'Cb', mode: 'major' },
+        timeSignature: { beats: 12, beatType: 8 },
+        tempo: { bpm: 20 }
+      },
+      {
+        title: 'Límites',
+        key: { tonic: 'A#', mode: 'minor' },
+        timeSignature: { beats: 32, beatType: 16 },
+        tempo: { bpm: 400 }
+      }
+    ],
+    invalidInputs: [
+      undefined,
+      {},
+      { ...ORIGINAL_INPUT, title: ' ' },
+      { title: 'Sin tonalidad', timeSignature: { beats: 4, beatType: 4 }, tempo: { bpm: 90 } },
+      // Composición: sin artista.
+      { ...ORIGINAL_INPUT, artist: 'Yo' },
+      // Tónica en solfeo, en minúscula, con glifos o con modo no admitido al crear.
+      { ...ORIGINAL_INPUT, key: { tonic: 'Do', mode: 'major' } },
+      { ...ORIGINAL_INPUT, key: { tonic: 'c', mode: 'major' } },
+      { ...ORIGINAL_INPUT, key: { tonic: 'E♭', mode: 'major' } },
+      { ...ORIGINAL_INPUT, key: { tonic: 'H', mode: 'major' } },
+      { ...ORIGINAL_INPUT, key: { tonic: 'D', mode: 'dorian' } },
+      { ...ORIGINAL_INPUT, key: { tonic: 'C', mode: 'major', fifths: 0 } },
+      // Tonalidades teóricas (más de 7 alteraciones).
+      { ...ORIGINAL_INPUT, key: { tonic: 'G#', mode: 'major' } },
+      { ...ORIGINAL_INPUT, key: { tonic: 'Fb', mode: 'major' } },
+      { ...ORIGINAL_INPUT, key: { tonic: 'Db', mode: 'minor' } },
+      { ...ORIGINAL_INPUT, key: { tonic: 'C##', mode: 'major' } },
+      { ...ORIGINAL_INPUT, timeSignature: { beats: 0, beatType: 4 } },
+      { ...ORIGINAL_INPUT, timeSignature: { beats: 33, beatType: 4 } },
+      { ...ORIGINAL_INPUT, timeSignature: { beats: 3.5, beatType: 4 } },
+      { ...ORIGINAL_INPUT, timeSignature: { beats: 4, beatType: 3 } },
+      { ...ORIGINAL_INPUT, timeSignature: { beats: 4, beatType: '4' } },
+      { ...ORIGINAL_INPUT, tempo: { bpm: 19 } },
+      { ...ORIGINAL_INPUT, tempo: { bpm: 401 } },
+      { ...ORIGINAL_INPUT, tempo: { bpm: Number.NaN } },
+      { ...ORIGINAL_INPUT, tempo: { bpm: '90' } },
+      { ...ORIGINAL_INPUT, tempo: { bpm: 90, beatUnit: 4 } }
+    ],
+    validOutputs: [ORIGINAL_SUMMARY],
+    invalidOutputs: [
+      undefined,
+      { ...ORIGINAL_SUMMARY, key: { tonic: 'Mib', mode: 'major' } },
+      { ...ORIGINAL_SUMMARY, timeSignature: { beats: 6, beatType: 6 } },
+      { ...ORIGINAL_SUMMARY, tempo: { bpm: 0 } },
+      { ...ORIGINAL_SUMMARY, artist: '' }
+    ]
+  },
+  'songs:get': {
+    validInputs: [{ id: SONG_ID }],
+    invalidInputs: [undefined, {}, { id: 'abc' }, { id: 1 }, SONG_ID, { id: SONG_ID, extra: 1 }],
+    validOutputs: [COVER_SUMMARY, ORIGINAL_SUMMARY],
+    invalidOutputs: [undefined, null, { id: SONG_ID }]
   }
 }
 

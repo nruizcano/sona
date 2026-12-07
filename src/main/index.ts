@@ -13,6 +13,7 @@ import { createNativeThemeController, type NativeThemeController } from './appea
 import { readStartupAppearance } from './appearance/preferences'
 import { createAppearanceService } from './appearance/service'
 import { runStorageRecovery } from './db/failureDialog'
+import { createSongsRepository } from './db/repositories/songs'
 import { startStorage, type StorageRuntime } from './db/startup'
 import { createIpcHandlers, registerIpcHandlers } from './ipc'
 import { createEmitter } from './ipc/emit'
@@ -142,7 +143,8 @@ if (!app.requestSingleInstanceLock()) {
       createIpcHandlers({
         app: { getVersion: () => app.getVersion() },
         i18n: { service: i18n.service },
-        appearance: { service: appearance }
+        appearance: { service: appearance },
+        songs: { repository: createSongsRepository(storage.database.db) }
       }),
       (frame) => isAppUrl(frame?.url, appEntryUrl),
       // Validar la salida de los handlers solo fuera de la app empaquetada.

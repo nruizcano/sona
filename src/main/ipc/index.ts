@@ -2,6 +2,7 @@ import type { IpcHandlers } from './dispatch'
 import { createAppHandlers, type AppHandlersDeps } from './handlers/app'
 import { createAppearanceHandlers, type AppearanceHandlersDeps } from './handlers/appearance'
 import { createI18nHandlers, type I18nHandlersDeps } from './handlers/i18n'
+import { createSongsHandlers, type SongsHandlersDeps } from './handlers/songs'
 
 export { registerIpcHandlers } from './router'
 
@@ -10,6 +11,7 @@ export interface IpcHandlersDeps {
   app: AppHandlersDeps
   i18n: I18nHandlersDeps
   appearance: AppearanceHandlersDeps
+  songs: SongsHandlersDeps
 }
 
 /** Junta los handlers de todos los dominios. Si falta un canal, el typecheck falla. */
@@ -17,6 +19,7 @@ export function createIpcHandlers(deps: IpcHandlersDeps): IpcHandlers {
   return {
     ...createAppHandlers(deps.app),
     ...createI18nHandlers(deps.i18n),
-    ...createAppearanceHandlers(deps.appearance)
+    ...createAppearanceHandlers(deps.appearance),
+    ...createSongsHandlers(deps.songs)
   }
 }
