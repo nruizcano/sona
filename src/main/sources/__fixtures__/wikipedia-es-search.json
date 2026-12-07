@@ -1,0 +1,66 @@
+{
+  "pages": [
+    {
+      "id": 3364954,
+      "key": "Bohemian_Rhapsody",
+      "title": "Bohemian Rhapsody",
+      "excerpt": "(extracto omitido en el fixture)",
+      "matched_title": null,
+      "anchor": null,
+      "description": "canción de Queen de 1975",
+      "thumbnail": null
+    },
+    {
+      "id": 9796272,
+      "key": "Bohemian_Rhapsody:_The_Original_Soundtrack",
+      "title": "Bohemian Rhapsody: The Original Soundtrack",
+      "excerpt": "(extracto omitido en el fixture)",
+      "matched_title": null,
+      "anchor": null,
+      "description": "banda sonora de Queen",
+      "thumbnail": null
+    },
+    {
+      "id": 8048243,
+      "key": "Bohemian_Rhapsody_(película)",
+      "title": "Bohemian Rhapsody (película)",
+      "excerpt": "(extracto omitido en el fixture)",
+      "matched_title": null,
+      "anchor": null,
+      "description": "película de 2018 dirigida por Bryan Singer",
+      "thumbnail": {
+        "mimetype": "image/png",
+        "width": 60,
+        "height": 93,
+        "duration": null,
+        "url": "//thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Bohemian_Rhapsody_poster.png/60px-Bohemian_Rhapsody_poster.png?utm_source=es.wikipedia.org&utm_campaign=rest&utm_content=thumbnail"
+      }
+    },
+    {
+      "id": 29856,
+      "key": "Queen",
+      "title": "Queen",
+      "excerpt": "(extracto omitido en el fixture)",
+      "matched_title": null,
+      "anchor": null,
+      "description": "banda de rock británica",
+      "thumbnail": {
+        "mimetype": "image/jpeg",
+        "width": 60,
+        "height": 38,
+        "duration": null,
+        "url": "//thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Queen_A_Night_At_The_Opera_%281975_Elektra_publicity_photo_02%29.jpg/60px-Queen_A_Night_At_The_Opera_%281975_Elektra_publicity_photo_02%29.jpg?utm_source=es.wikipedia.org&utm_campaign=rest&utm_content=thumbnail"
+      }
+    },
+    {
+      "id": 278253,
+      "key": "A_Night_at_the_Opera",
+      "title": "A Night at the Opera",
+      "excerpt": "(extracto omitido en el fixture)",
+      "matched_title": null,
+      "anchor": null,
+      "description": "álbum de Queen",
+      "thumbnail": null
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": 19079,
+  "name": "Bohemian Rhapsody",
+  "trackName": "Bohemian Rhapsody",
+  "artistName": "Queen",
+  "albumName": "Stone Cold Classics",
+  "duration": 355,
+  "instrumental": false,
+  "hasWordSync": false,
+  "plainLyrics": "Primera línea de ejemplo\nSegunda línea de ejemplo",
+  "syncedLyrics": "[00:00.15] Primera línea de ejemplo\n[00:04.20] Segunda línea de ejemplo",
+  "lyricsfile": "(omitido en el fixture)"
+}

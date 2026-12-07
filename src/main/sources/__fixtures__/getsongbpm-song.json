@@ -1,0 +1,26 @@
+{
+  "song": {
+    "id": "o2r0L",
+    "title": "Bohemian Rhapsody",
+    "uri": "https://getsongbpm.com/song/bohemian-rhapsody/o2r0L",
+    "tempo": "72",
+    "time_sig": "4/4",
+    "key_of": "B♭",
+    "open_key": "6d",
+    "danceability": 39,
+    "acousticness": 27,
+    "artist": {
+      "id": "MKz",
+      "name": "Queen",
+      "uri": "https://getsongbpm.com/artist/queen/MKz",
+      "genres": ["rock"],
+      "from": "GB",
+      "mbid": "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+    },
+    "album": {
+      "title": "A Night at the Opera",
+      "uri": "https://getsongbpm.com/album/a-night-at-the-opera/abc1",
+      "year": "1975"
+    }
+  }
+}
