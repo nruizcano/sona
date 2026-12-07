@@ -81,4 +81,27 @@ describe('requestMidiInputAccess', () => {
     fake.dispatchEvent(stateChange(input))
     expect(listener).toHaveBeenCalledTimes(1)
   })
+
+  /**
+   * Comprobación técnica de SONA-32 (ADR 0010 D7): el front no puede enviar
+   * SysEx. Pide el acceso sin `sysex` (ver el primer test), rechaza un acceso
+   * con SysEx activado y, además, no deja llegar a ninguna salida: el objeto
+   * que devuelve solo tiene las entradas y el aviso de cambios, y no guarda el
+   * `MIDIAccess` del navegador. La prueba con el piano real (que `send` con
+   * 0xF0 lanza `NotAllowedError`) es manual: ver el informe de SONA-32.
+   */
+  it('no ofrece ninguna forma de enviar mensajes (ni SysEx ni otros)', async () => {
+    const fake = new FakeMidiAccess(false)
+    const send = vi.fn()
+    const output = { ...fakePort('output'), send } as unknown as MIDIOutput
+    fake.outputs.set(output.id, output)
+    installRequestMidiAccess(fake)
+
+    const access = await requestMidiInputAccess()
+    expect(Object.keys(access).sort()).toEqual(['inputs', 'onInputStateChange'])
+    expect(Object.values(access)).not.toContain(fake)
+    expect(access.inputs).not.toBe(fake.outputs)
+    expect([...access.inputs.values()]).not.toContain(output)
+    expect(send).not.toHaveBeenCalled()
+  })
 })

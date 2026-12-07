@@ -13,9 +13,53 @@ export const settings = {
     backups: 'Copias de seguridad',
     about: 'Acerca de'
   },
+  // Ajustes › Piano (H-071, SONA-32).
   piano: {
     device: 'Piano',
-    connectHint: 'Conecta el piano por USB y enciéndelo. Sona lo detecta sin reiniciar.'
+    connectHint: 'Conecta el piano por USB y enciéndelo. Sona lo detecta sin reiniciar.',
+    // Selector cuando hay varias entradas MIDI conectadas (CA1).
+    select: {
+      label: 'Piano que usa Sona',
+      description:
+        'Hay varios dispositivos MIDI conectados: elige tu piano. Sona recuerda la elección hasta que la cierres.'
+    },
+    // Sin Web MIDI, sin permiso o con un fallo al acceder.
+    unavailable: {
+      unsupported:
+        'Este entorno no ofrece Web MIDI, así que Sona no puede escuchar el piano. Abre Sona como aplicación de escritorio.',
+      denied:
+        'Sona no tiene permiso para usar MIDI. Cierra Sona y vuelve a abrirla; si sigue igual, es un fallo de Sona.',
+      error:
+        'Sona no ha podido acceder al MIDI. Cierra Sona y vuelve a abrirla; si sigue igual, es un fallo de Sona.'
+    },
+    // Consejos cuando no se detecta el piano (CA3).
+    tips: {
+      title: 'Si Sona no encuentra tu piano',
+      cable:
+        'Comprueba que el cable USB está bien enchufado al ordenador y al puerto para ordenador del piano (en el FP-30X, «USB Computer»), no al de memorias USB.',
+      power:
+        'Enciende el piano. Si ya estaba encendido, apágalo y vuelve a encenderlo con el cable conectado.',
+      otherApp:
+        'Cierra otras apps que puedan estar usando el piano, como un DAW u otro programa de música: en Windows, a veces solo una app a la vez puede usarlo.',
+      port: 'Prueba con otro puerto USB del ordenador o con otro cable: algunos cables solo cargan y no transmiten datos.'
+    },
+    // Prueba del piano (CA2).
+    test: {
+      title: 'Prueba del piano',
+      intro: 'Toca cualquier tecla: se iluminará en este teclado.',
+      // Nombre accesible fijo del teclado dibujado.
+      keyboardLabel: 'Teclado de piano de 88 teclas. Se iluminan las teclas que suenan.',
+      idle: 'Toca una tecla para probar.',
+      // {{note}}: nota ya formateada ("Do♯4"; para el lector de pantalla, "do sostenido 4").
+      received: 'Recibido: {{note}}',
+      // {{pedal}}: "Pedal de resonancia".
+      pedalDown: '{{pedal}}: pisado',
+      pedalUp: '{{pedal}}: sin pisar',
+      // {{middleC}}: el do central ya formateado ("Do4" o "C4").
+      middleC:
+        'El do central se muestra como {{middleC}}. Algunas apps lo llaman C3: es solo el nombre, la nota es la misma.',
+      troubleshoot: '¿No se iluminan las teclas?'
+    }
   },
   // Ajustes › IA: clave (H-070) y control del gasto (H-073).
   ai: {

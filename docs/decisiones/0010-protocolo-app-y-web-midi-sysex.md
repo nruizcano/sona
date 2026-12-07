@@ -177,6 +177,7 @@ Probado en una app de prueba empaquetada con electron-builder 26.18.0 (con `bett
 
 3. **Test** (jsdom, ADR 0011): con un `navigator.requestMIDIAccess` falso, se comprueba que se llama sin argumentos y que `requestMidiInputAccess()` rechaza un acceso con `sysexEnabled: true`.
 4. ***Spike* de MIDI con el FP-30X** (prueba manual): además de lo previsto en las ADRs 0004 y 0007, comprobar con el piano encendido que `sysexEnabled` es `false` y, **solo si hay una salida que no sea el piano** (por ejemplo, el sintetizador GS de Windows), que un `send([0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7])` lanza `NotAllowedError`. No enviar nada al piano.
+   - **Resultado (SONA-32, 2026-12-07):** con el FP-30X conectado y encendido, en la app (`npm run dev`), `requestMIDIAccess()` sin argumentos devuelve `sysexEnabled: false` (comprobado por la autora desde DevTools). La parte del `send` con SysEx sigue sin probarse: no se usó ninguna salida que no fuera el piano.
 
 - Si algún día hiciera falta salida MIDI (por ejemplo, reproducir la partitura con el sonido del propio piano) o leer ajustes del piano, se decidirá en una ADR nueva, con un filtro de mensajes en un único módulo.
 
