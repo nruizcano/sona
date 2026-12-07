@@ -59,6 +59,81 @@ export const settings = {
         deletedEnvironment:
           'The stored key has been deleted. Sona is still using the one from the environment variable (development).'
       }
+    },
+    spend: {
+      title: 'Spending control',
+      intro:
+        'Sona works out what it spends on AI from each response from Claude. It is an estimate: the actual bill is in the Anthropic console.',
+      account:
+        'Your Anthropic account is individual and topped up manually: Sona cannot see or top up your credit. If it runs out, AI is paused until you top up your credit in the console; the rest of Sona keeps working.',
+      consoleLink: 'See actual spending and top up in the Anthropic console',
+      month: 'Estimated spending this month',
+      limit: 'Monthly limit',
+      noLimit: 'No limit',
+      balance: 'Estimated credit',
+      approx: '{{amount}} (approx.)',
+      fx: 'Exchange rate',
+      fxValue: '€1 = {{rate}} ({{source}})',
+      fxSource: {
+        ECB: 'ECB, {{date}}',
+        ECBNoDate: 'ECB',
+        manual: 'manual, {{date}}',
+        manualNoDate: 'manual',
+        default: 'approximate; the ECB rate could not be checked'
+      },
+      loadError: 'Could not read AI spending.',
+      settingsError: 'Could not read the AI spending settings.',
+      retry: 'Try again',
+      lowBalance:
+        'You are running low on credit, according to the estimate. Top up your credit in the Anthropic console before it runs out.',
+      limitField: {
+        label: 'Monthly limit (€)',
+        description:
+          'Optional. Leave it empty for no limit. When it is reached, AI is paused until next month and the rest of Sona keeps working.',
+        save: 'Save the limit',
+        saved: 'Limit saved: {{amount}} a month.',
+        removed: 'Limit removed. AI has no monthly limit.',
+        errors: {
+          invalid:
+            'Enter an amount in euros, for example 5 or 7.50, or leave the field empty for no limit.',
+          notPositive: 'The limit must be more than €0. For no limit, leave the field empty.',
+          tooLarge: 'That amount is too large. Check that you typed it correctly.'
+        }
+      },
+      warn: {
+        label: 'Warn me before costly actions',
+        description:
+          'Before an action that costs {{thresholdUsd}} (about {{thresholdEur}}) or more, or that searches the web, Sona tells you the approximate cost in euros and asks whether to go ahead.',
+        descriptionUsdOnly:
+          'Before an action that costs {{thresholdUsd}} or more, or that searches the web, Sona tells you the approximate cost in euros and asks whether to go ahead.'
+      },
+      creditField: {
+        label: 'Credit you have added (USD)',
+        description:
+          'Optional. What you have added to your Anthropic account, in dollars, as shown in the console. Sona subtracts what it spends from now on to estimate your credit.',
+        descriptionSince:
+          'Optional. What you have added to your Anthropic account, in dollars, as shown in the console. Entered on {{date}}: Sona subtracts what it has spent since then to estimate your credit.',
+        save: 'Save the credit',
+        saved: 'Credit added saved: {{amount}}.',
+        removed: 'The credit added has been removed.',
+        errors: {
+          invalid: 'Enter an amount in dollars, for example 10 or 12.50, or leave the field empty.',
+          tooLarge: 'That amount is too large. Check that you typed it correctly.'
+        }
+      },
+      fxField: {
+        label: 'Manual exchange rate (USD per €1)',
+        description:
+          'Optional. Leave it empty to use the European Central Bank rate, which Sona checks at most once a day.',
+        save: 'Save the exchange rate',
+        saved: 'Exchange rate saved: €1 = {{rate}}.',
+        removed: 'The ECB exchange rate will be used.',
+        errors: {
+          invalid: 'Enter a number, for example 1.08, or leave the field empty.',
+          outOfRange:
+            'It must be between {{min}} and {{max}}. Check that you entered how many dollars €1 is worth.'
+        }
+      }
     }
   },
   language: 'Language',

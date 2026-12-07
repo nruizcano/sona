@@ -1,6 +1,14 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type { IpcChannelResult, SonaApi, SonaApiShape, Unsubscribe } from './api'
 import type { AiKeyStatus } from '../ai/apiKey'
+import type {
+  AiCostEstimate,
+  AiFeature,
+  AiModelId,
+  AiSpend,
+  AiSpendSettings,
+  AiSpendSettingsPatch
+} from '../ai/spend'
 import type { Library } from '../domain/library'
 import type { CreateCoverInput, CreateOriginalInput, SongSummary } from '../domain/song'
 import type { I18nSettings } from '../i18n/schema'
@@ -56,7 +64,15 @@ describe('SonaApi', () => {
       'getSettings' | 'setSettings' | 'onSettingsChanged'
     >()
     expectTypeOf<keyof SonaApi['ai']>().toEqualTypeOf<
-      'getKeyStatus' | 'setKey' | 'deleteKey' | 'testKey'
+      | 'getKeyStatus'
+      | 'setKey'
+      | 'deleteKey'
+      | 'testKey'
+      | 'getSpend'
+      | 'getSettings'
+      | 'setSettings'
+      | 'estimate'
+      | 'onSpendChanged'
     >()
     expectTypeOf<keyof SonaApi['songs']>().toEqualTypeOf<
       'createCover' | 'createOriginal' | 'get' | 'list'
@@ -95,6 +111,38 @@ describe('SonaApi', () => {
         >
       >
     >()
+  })
+
+  it('ai: gasto de IA (SONA-31). Cantidades en USD y EUR', () => {
+    type Generic = 'INVALID_INPUT' | 'INTERNAL'
+    expectTypeOf<SonaApi['ai']['getSpend']>().toEqualTypeOf<
+      () => Promise<IpcResult<AiSpend, Generic>>
+    >()
+    expectTypeOf<SonaApi['ai']['getSettings']>().toEqualTypeOf<
+      () => Promise<IpcResult<AiSpendSettings, Generic>>
+    >()
+    expectTypeOf<SonaApi['ai']['setSettings']>().toEqualTypeOf<
+      (input: AiSpendSettingsPatch) => Promise<IpcResult<AiSpendSettings, Generic>>
+    >()
+    expectTypeOf<SonaApi['ai']['estimate']>().toEqualTypeOf<
+      (input: {
+        feature: AiFeature
+        promptChars?: number | undefined
+        model?: AiModelId | undefined
+      }) => Promise<IpcResult<AiCostEstimate, Generic>>
+    >()
+    expectTypeOf<SonaApi['ai']['onSpendChanged']>().toEqualTypeOf<
+      (listener: (payload: AiSpend) => void) => Unsubscribe
+    >()
+    expectTypeOf<AiSpendSettingsPatch>().toEqualTypeOf<{
+      monthlyLimitEur?: number | null | undefined
+      warnExpensive?: boolean | undefined
+      expensiveThresholdUsd?: number | undefined
+      creditLoadedUsd?: number | null | undefined
+      manualUsdPerEur?: number | null | undefined
+    }>()
+    expectTypeOf<AiSpend['byFeature']>().toEqualTypeOf<Partial<Record<AiFeature, number>>>()
+    expectTypeOf<AiSpend['fx']['source']>().toEqualTypeOf<'ECB' | 'manual' | 'default'>()
   })
 
   it('songs: crear un cover a mano o una composición y leer la ficha mínima (SONA-24)', () => {

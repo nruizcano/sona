@@ -13,10 +13,12 @@ export interface AlertProps {
   title?: ReactNode
   /**
    * `assertive`: `role="alert"`, solo para errores nuevos. `polite`:
-   * `role="status"`, para estados ("Guardado"). Por defecto, `alert` en
-   * `danger` y `status` en el resto.
+   * `role="status"`, para estados ("Guardado"). `off`: sin rol, para avisos
+   * que ya están dentro de una región viva que se monta antes (así el lector
+   * de pantalla los anuncia al aparecer). Por defecto, `alert` en `danger` y
+   * `status` en el resto.
    */
-  live?: 'assertive' | 'polite'
+  live?: 'assertive' | 'polite' | 'off'
   /** Acción del aviso (un botón). Los avisos que piden una acción no desaparecen solos (WCAG 2.2.1). */
   action?: ReactNode
   className?: string
@@ -55,8 +57,8 @@ export function Alert({
 }: AlertProps): React.JSX.Element {
   const { t } = useTranslation('ui')
   const { icon, classes, iconClass } = TONE[tone]
-  const role =
-    (live ?? (tone === 'danger' ? 'assertive' : 'polite')) === 'assertive' ? 'alert' : 'status'
+  const mode = live ?? (tone === 'danger' ? 'assertive' : 'polite')
+  const role = mode === 'off' ? undefined : mode === 'assertive' ? 'alert' : 'status'
   return (
     <div
       role={role}
@@ -70,7 +72,9 @@ export function Alert({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p>
           <span className="sr-only">{t(`alertPrefix.${tone}`)} </span>
-          {title && <strong className="me-1">{title}</strong>}
+          {/* Espacio real tras el título (no solo margen): si no, el lector de pantalla junta las palabras. */}
+          {title && <strong>{title}</strong>}
+          {title && ' '}
           {children}
         </p>
         {action && <div>{action}</div>}

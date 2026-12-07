@@ -5,16 +5,20 @@
  * | Canal (SONA-31) | Método |
  * |---|---|
  * | `ai:getSpend` | `getSpend()` |
- * | `ai:setSettings` | `setSettings(patch)` (y `getSettings()`) |
- * | `ai:estimate` | `estimate({ feature, songId })` |
- * | `songs:getAiCost` | `getSongCost(songId)` |
+ * | `ai:getSettings` | `getSettings()` |
+ * | `ai:setSettings` | `setSettings(patch)` |
+ * | `ai:estimate` | `estimate({ feature, promptChars?, model? })` |
+ * | `songs:getAiCost` (pendiente, con la ficha) | `getSongCost(songId)` |
  * | evento `ai:spendChanged` | `onSpendChanged(listener)` |
+ *
+ * Los handlers están en `src/main/ipc/handlers/aiSpend.ts`.
  *
  * Todo se guarda y se calcula en USD; los equivalentes en euros se calculan
  * aquí con el tipo de `fx.ts`, para que la interfaz no convierta (D10).
  *
  * **Mes:** natural en UTC (coherente con la facturación de la consola).
  */
+import type { AiCostEstimate, AiSpend } from '@shared/ai/spend'
 import type { Locale } from '@shared/i18n/locales'
 import type { AiUsageRepository } from '../db/repositories/aiUsage'
 import type { SettingsStore } from '../settings/store'
@@ -25,7 +29,7 @@ import {
   RECALIBRATION_MIN_SAMPLES,
   type CostEstimate
 } from './estimates'
-import { eurToUsd, usdToEur, type FxRate, type FxService } from './fx'
+import { eurToUsd, usdToEur, type FxService } from './fx'
 import type { AiModelId } from './models'
 import { PRICING_VERSION, type PricingLogger } from './pricing'
 import {
@@ -38,27 +42,9 @@ import {
 /** Registros que se miran para la mediana del recalibrado. */
 export const CALIBRATION_WINDOW = 50
 
-export interface AiSpend {
-  /** Gasto estimado del mes natural UTC en curso. */
-  monthUsd: number
-  monthEur: number
-  /** Inicio del mes (ISO UTC). */
-  monthStart: string
-  limitEur: number | null
-  limitUsd: number | null
-  /** Gasto del mes por `feature`, en USD. */
-  byFeature: Partial<Record<AiFeature, number>>
-  pricingVersion: string
-  fx: FxRate
-  /** Saldo estimado (D9) = cargado − gastado desde que se indicó; `null` si no se indicó. */
-  estimatedBalanceUsd: number | null
-  estimatedBalanceEur: number | null
-}
-
-export interface AiCostEstimate extends CostEstimate {
-  typicalEur: number
-  worstCaseEur: number
-}
+// `AiSpend`, `AiCostEstimate` y `AiSpendSettings` están en `@shared/ai/spend`
+// (contrato IPC de SONA-31).
+export type { AiCostEstimate, AiSpend }
 
 export interface SongAiCost {
   totalUsd: number
@@ -87,7 +73,7 @@ export interface SpendService {
   getSettings(): AiSpendSettings
   /** Valida y guarda; avisa de que el gasto ha cambiado (cambia el límite o el saldo). */
   setSettings(patch: AiSpendSettingsPatch): Promise<AiSpendSettings>
-  /** Estimación previa (D3) en USD y EUR, con la regla de acción cara (D4). */
+  /** Estimación previa (D3) en USD y EUR, con la regla de acción cara (D4) y si los avisos están activos. */
   estimate(request: EstimateRequest): Promise<AiCostEstimate>
   /** Estimación en USD sin red (la usa la pasarela antes de cada llamada). */
   estimateUsd(request: EstimateRequest): CostEstimate
@@ -151,6 +137,8 @@ export function createSpendService(deps: SpendServiceDeps): SpendService {
     const { start, end } = utcMonthRange(now())
     const monthUsd = repository.sumCostBetween(start, end)
     const rate = await fx.getRate()
+    const limitUsd =
+      settings.monthlyLimitEur === null ? null : eurToUsd(settings.monthlyLimitEur, rate)
     const estimatedBalanceUsd =
       settings.creditLoadedUsd === null
         ? null
@@ -161,8 +149,11 @@ export function createSpendService(deps: SpendServiceDeps): SpendService {
       monthEur: usdToEur(monthUsd, rate),
       monthStart: start,
       limitEur: settings.monthlyLimitEur,
-      limitUsd: settings.monthlyLimitEur === null ? null : eurToUsd(settings.monthlyLimitEur, rate),
+      limitUsd,
+      limitReached: limitUsd !== null && monthUsd >= limitUsd,
       byFeature: repository.sumCostByFeatureBetween(start, end),
+      expensiveThresholdUsd: settings.expensiveThresholdUsd,
+      expensiveThresholdEur: usdToEur(settings.expensiveThresholdUsd, rate),
       pricingVersion: PRICING_VERSION,
       fx: rate,
       estimatedBalanceUsd,
@@ -205,7 +196,8 @@ export function createSpendService(deps: SpendServiceDeps): SpendService {
       return {
         ...estimate,
         typicalEur: usdToEur(estimate.typicalUsd, rate),
-        worstCaseEur: usdToEur(estimate.worstCaseUsd, rate)
+        worstCaseEur: usdToEur(estimate.worstCaseUsd, rate),
+        warnExpensive: readAiSpendSettings(store).warnExpensive
       }
     },
 

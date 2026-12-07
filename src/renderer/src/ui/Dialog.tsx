@@ -21,7 +21,7 @@ interface TriggerProps {
   triggerIcon?: IconComponent
 }
 
-export interface ConfirmDialogProps extends TriggerProps {
+interface ConfirmContentProps {
   title: ReactNode
   /** Qué va a pasar (y, si hay coste, cuánto: ADR 0006). */
   description: ReactNode
@@ -30,7 +30,40 @@ export interface ConfirmDialogProps extends TriggerProps {
   cancelLabel?: ReactNode
   /** `danger` para acciones destructivas. */
   tone?: 'danger' | 'primary'
+}
+
+export interface ConfirmDialogProps extends TriggerProps, ConfirmContentProps {
   onConfirm: () => void | Promise<void>
+}
+
+/** Contenido común de los diálogos de confirmación: foco inicial en **Cancelar**. */
+function ConfirmPopup({
+  title,
+  description,
+  confirmLabel,
+  cancelLabel,
+  tone = 'danger',
+  onConfirm
+}: ConfirmContentProps & { onConfirm: () => void }): React.JSX.Element {
+  const { t } = useTranslation('ui')
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  return (
+    <AlertDialog.Portal>
+      <AlertDialog.Backdrop className={BACKDROP} />
+      <AlertDialog.Popup className={POPUP} initialFocus={cancelRef}>
+        <AlertDialog.Title className={TITLE}>{title}</AlertDialog.Title>
+        <AlertDialog.Description>{description}</AlertDialog.Description>
+        <div className="flex flex-wrap justify-end gap-control-gap">
+          <AlertDialog.Close ref={cancelRef} className={buttonClasses('secondary')}>
+            {cancelLabel ?? t('cancel')}
+          </AlertDialog.Close>
+          <button type="button" className={buttonClasses(tone)} onClick={onConfirm}>
+            {confirmLabel}
+          </button>
+        </div>
+      </AlertDialog.Popup>
+    </AlertDialog.Portal>
+  )
 }
 
 /**
@@ -43,16 +76,10 @@ export function ConfirmDialog({
   triggerLabel,
   triggerVariant = 'secondary',
   triggerIcon,
-  title,
-  description,
-  confirmLabel,
-  cancelLabel,
-  tone = 'danger',
-  onConfirm
+  onConfirm,
+  ...content
 }: ConfirmDialogProps): React.JSX.Element {
-  const { t } = useTranslation('ui')
   const [open, setOpen] = useState(false)
-  const cancelRef = useRef<HTMLButtonElement>(null)
 
   return (
     <AlertDialog.Root open={open} onOpenChange={setOpen}>
@@ -60,27 +87,45 @@ export function ConfirmDialog({
         {triggerIcon && <Icon icon={triggerIcon} />}
         {triggerLabel}
       </AlertDialog.Trigger>
-      <AlertDialog.Portal>
-        <AlertDialog.Backdrop className={BACKDROP} />
-        <AlertDialog.Popup className={POPUP} initialFocus={cancelRef}>
-          <AlertDialog.Title className={TITLE}>{title}</AlertDialog.Title>
-          <AlertDialog.Description>{description}</AlertDialog.Description>
-          <div className="flex flex-wrap justify-end gap-control-gap">
-            <AlertDialog.Close ref={cancelRef} className={buttonClasses('secondary')}>
-              {cancelLabel ?? t('cancel')}
-            </AlertDialog.Close>
-            <button
-              type="button"
-              className={buttonClasses(tone)}
-              onClick={() => {
-                void Promise.resolve(onConfirm()).finally(() => setOpen(false))
-              }}
-            >
-              {confirmLabel}
-            </button>
-          </div>
-        </AlertDialog.Popup>
-      </AlertDialog.Portal>
+      <ConfirmPopup
+        {...content}
+        onConfirm={() => {
+          void Promise.resolve(onConfirm()).finally(() => setOpen(false))
+        }}
+      />
+    </AlertDialog.Root>
+  )
+}
+
+export interface ControlledConfirmDialogProps extends ConfirmContentProps {
+  open: boolean
+  /** Confirmar: quien lo usa cierra el diálogo (pone `open` a `false`). */
+  onConfirm: () => void
+  /** Cancelar, `Escape` o clic fuera. */
+  onCancel: () => void
+}
+
+/**
+ * Diálogo de confirmación **sin botón propio**: lo abre el código (p. ej.
+ * antes de lanzar una acción cara de IA, ADR 0006 D4). Mismo comportamiento
+ * que `ConfirmDialog`; al cerrarse, el foco vuelve al elemento que lo tenía
+ * antes de abrirlo (el botón de la acción).
+ */
+export function ControlledConfirmDialog({
+  open,
+  onConfirm,
+  onCancel,
+  tone = 'primary',
+  ...content
+}: ControlledConfirmDialogProps): React.JSX.Element {
+  return (
+    <AlertDialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onCancel()
+      }}
+    >
+      <ConfirmPopup {...content} tone={tone} onConfirm={onConfirm} />
     </AlertDialog.Root>
   )
 }

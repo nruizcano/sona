@@ -18,7 +18,7 @@ export const settings = {
     device: 'Piano',
     connectHint: 'Conecta el piano por USB y enciéndelo. Sona lo detecta sin reiniciar.'
   },
-  // Ajustes › IA (H-070). El control del gasto (H-073) irá debajo.
+  // Ajustes › IA: clave (H-070) y control del gasto (H-073).
   ai: {
     key: {
       title: 'Clave de la API de Claude',
@@ -62,6 +62,94 @@ export const settings = {
         deleted: 'Se ha borrado la clave.',
         deletedEnvironment:
           'Se ha borrado la clave guardada. Sona sigue usando la de la variable de entorno (desarrollo).'
+      }
+    },
+    // Control del gasto (H-073, SONA-31; ADR 0006 D2, D7, D8 y D9). Importes en euros.
+    spend: {
+      title: 'Control del gasto',
+      intro:
+        'Sona calcula lo que gasta en IA a partir de cada respuesta de Claude. Es una estimación: la factura real está en la consola de Anthropic.',
+      // Recordatorio de H-073 CA5.
+      account:
+        'Tu cuenta de Anthropic es individual y de recarga manual: Sona no puede ver tu saldo ni recargarlo. Si se agota, la IA se pausa hasta que recargues créditos en la consola; el resto de Sona sigue funcionando.',
+      consoleLink: 'Ver el gasto real y recargar en la consola de Anthropic',
+      month: 'Gasto estimado este mes',
+      limit: 'Límite mensual',
+      noLimit: 'Sin límite',
+      balance: 'Saldo estimado',
+      // {{amount}}: importe ya formateado ("1,20 €").
+      approx: '{{amount}} (aprox.)',
+      fx: 'Tipo de cambio',
+      // {{rate}}: "1,0801 USD"; {{source}}: una de las de fxSource.
+      fxValue: '1 € = {{rate}} ({{source}})',
+      fxSource: {
+        // {{date}}: fecha numérica ("04/12/2026").
+        ECB: 'BCE, {{date}}',
+        ECBNoDate: 'BCE',
+        manual: 'manual, {{date}}',
+        manualNoDate: 'manual',
+        default: 'aproximado; no se ha podido consultar el BCE'
+      },
+      loadError: 'No se ha podido leer el gasto de IA.',
+      settingsError: 'No se han podido leer los ajustes del gasto de IA.',
+      retry: 'Reintentar',
+      lowBalance:
+        'Te queda poco saldo según la estimación. Recarga créditos en la consola de Anthropic antes de que se agote.',
+      limitField: {
+        label: 'Límite mensual (€)',
+        description:
+          'Opcional. Déjalo vacío para no tener límite. Al llegar a él, la IA se pausa hasta el mes que viene y el resto de Sona sigue funcionando.',
+        save: 'Guardar el límite',
+        // {{amount}}: límite en euros.
+        saved: 'Límite guardado: {{amount}} al mes.',
+        removed: 'Límite quitado. La IA no tiene límite mensual.',
+        errors: {
+          invalid:
+            'Escribe una cantidad en euros, por ejemplo 5 o 7,50, o deja el campo vacío para no tener límite.',
+          notPositive:
+            'El límite tiene que ser mayor que 0 €. Para no tener límite, deja el campo vacío.',
+          tooLarge: 'Es una cantidad demasiado grande. Comprueba que la has escrito bien.'
+        }
+      },
+      warn: {
+        label: 'Avisar antes de las acciones caras',
+        // {{thresholdUsd}}: umbral en dólares ("0,05 USD"); {{thresholdEur}}: su equivalente ("0,05 €").
+        description:
+          'Antes de una acción que cueste {{thresholdUsd}} (unos {{thresholdEur}}) o más, o que busque en internet, Sona te dice el coste aproximado en euros y te pregunta si quieres seguir.',
+        // Mientras no se conoce el equivalente en euros (el gasto aún no ha cargado o ha fallado).
+        descriptionUsdOnly:
+          'Antes de una acción que cueste {{thresholdUsd}} o más, o que busque en internet, Sona te dice el coste aproximado en euros y te pregunta si quieres seguir.'
+      },
+      creditField: {
+        label: 'Saldo que has cargado (USD)',
+        description:
+          'Opcional. Lo que has cargado en tu cuenta de Anthropic, en dólares, como aparece en la consola. Sona le resta lo que gaste desde ahora para estimar tu saldo.',
+        // Con un saldo ya indicado. {{date}}: fecha en que se indicó ("7 dic 2026").
+        descriptionSince:
+          'Opcional. Lo que has cargado en tu cuenta de Anthropic, en dólares, como aparece en la consola. Indicado el {{date}}: Sona le resta lo que ha gastado desde entonces para estimar tu saldo.',
+        save: 'Guardar el saldo',
+        saved: 'Saldo cargado guardado: {{amount}}.',
+        removed: 'Se ha quitado el saldo cargado.',
+        errors: {
+          invalid:
+            'Escribe una cantidad en dólares, por ejemplo 10 o 12,50, o deja el campo vacío.',
+          tooLarge: 'Es una cantidad demasiado grande. Comprueba que la has escrito bien.'
+        }
+      },
+      fxField: {
+        label: 'Tipo de cambio manual (USD por 1 €)',
+        description:
+          'Opcional. Déjalo vacío para usar el del Banco Central Europeo, que Sona consulta como mucho una vez al día.',
+        save: 'Guardar el tipo de cambio',
+        // {{rate}}: "1,0801 USD".
+        saved: 'Tipo de cambio guardado: 1 € = {{rate}}.',
+        removed: 'Se usará el tipo de cambio del BCE.',
+        errors: {
+          invalid: 'Escribe un número, por ejemplo 1,08, o deja el campo vacío.',
+          // {{min}} y {{max}}: límites del rango ("0,5" y "3").
+          outOfRange:
+            'Tiene que estar entre {{min}} y {{max}}. Comprueba que has escrito los dólares que vale 1 €.'
+        }
       }
     }
   },

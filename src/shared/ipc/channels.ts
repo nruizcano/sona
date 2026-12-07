@@ -35,11 +35,17 @@ export const IPC_CHANNELS = {
   },
   // IA (ADR 0006 D10). Clave de la API de Claude en Ajustes (SONA-29, H-070).
   // `main` nunca devuelve la clave: solo su estado.
+  // Gasto de IA (SONA-31, H-073): gasto del mes, ajustes (límite, avisos,
+  // saldo, tipo de cambio) y estimación previa de una acción.
   ai: {
     getKeyStatus: 'ai:getKeyStatus',
     setKey: 'ai:setKey',
     deleteKey: 'ai:deleteKey',
-    testKey: 'ai:testKey'
+    testKey: 'ai:testKey',
+    getSpend: 'ai:getSpend',
+    getSettings: 'ai:getSettings',
+    setSettings: 'ai:setSettings',
+    estimate: 'ai:estimate'
   },
   // Canciones (ADR 0002 D1; SONA-24: H-021 y H-022; SONA-25: H-010).
   songs: {
@@ -55,6 +61,11 @@ export const IPC_EVENTS = {
   // Los ajustes de apariencia han cambiado (ADR 0014 D6).
   appearance: {
     settingsChanged: 'appearance:settingsChanged'
+  },
+  // El gasto de IA ha cambiado: tras cada llamada a Claude o al cambiar los
+  // ajustes del gasto (ADR 0006 D1 paso 6).
+  ai: {
+    spendChanged: 'ai:spendChanged'
   }
 } as const satisfies ChannelMap
 

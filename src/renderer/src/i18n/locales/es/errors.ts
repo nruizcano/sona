@@ -3,7 +3,7 @@
  * clave por código de `IPC_ERROR_CODES`; `INVALID_INPUT` e `INTERNAL` usan
  * `generic` (son bugs). Los textos de la IA son los de la ADR 0006 D1.
  * Las cantidades llegan ya formateadas con `useFormatters()` (`{{limit}}` =
- * "5,00 €").
+ * "5,00 €"), siempre en euros en los importes de la IA (ADR 0006 D8).
  */
 export const errors = {
   generic: 'Algo ha fallado. Vuelve a intentarlo.',
@@ -13,12 +13,13 @@ export const errors = {
     CANCELLED: 'Operación cancelada.',
     NO_API_KEY: 'Para usar la IA, añade tu clave de la API de Anthropic en Ajustes.',
     INVALID_API_KEY: 'La clave de la API no es válida o ha caducado.',
+    // {{estimate}}: peor caso de la acción; {{month}}: gasto del mes. Todo en euros.
     BUDGET_EXCEEDED:
-      'Esta acción superaría tu límite mensual de gasto en IA ({{limit}}). La IA queda en pausa hasta el mes que viene o hasta que subas el límite.',
+      'Esta acción (hasta {{estimate}}, aprox.) superaría tu límite mensual de gasto en IA ({{limit}}). Este mes llevas {{month}}. Sube el límite en Ajustes o espera al mes que viene; el resto de Sona sigue funcionando.',
     CONFIRMATION_REQUIRED:
-      'Esta acción costará unos {{typical}} (como mucho {{worstCase}}). ¿Quieres continuar?',
+      'Esta acción costará unos {{typical}} (como mucho {{worstCase}}), aprox. ¿Quieres continuar?',
     CREDIT_EXHAUSTED:
-      'Tu cuenta de Anthropic se ha quedado sin saldo. Recarga créditos en la consola y vuelve a intentarlo.',
+      'Tu cuenta de Anthropic se ha quedado sin saldo. Recarga créditos en la consola de Anthropic y vuelve a intentarlo. Mientras tanto, la IA está en pausa; el resto de Sona sigue funcionando.',
     PROVIDER_LIMIT: 'Has llegado al límite de gasto que fijaste en la consola de Anthropic.',
     ENCRYPTION_UNAVAILABLE:
       'El cifrado de Windows no está disponible, así que Sona no puede guardar ni leer tu clave de forma segura. Reinicia Sona y vuelve a intentarlo.',

@@ -9,6 +9,7 @@ import {
   shell,
   type BrowserWindow
 } from 'electron'
+import { createAppAi } from './ai/app'
 import { createAnthropicKeyTester } from './ai/keyTester'
 import { createNativeThemeController, type NativeThemeController } from './appearance/nativeTheme'
 import { readStartupAppearance } from './appearance/preferences'
@@ -145,6 +146,21 @@ if (!app.requestSingleInstanceLock()) {
     // `out/renderer` (dentro de app.asar cuando está empaquetada).
     if (appEntryUrl === APP_ENTRY_URL) installAppProtocol(join(__dirname, '../renderer'))
     installPermissionHandlers(session.defaultSession, appEntryUrl)
+
+    // IA (ADR 0006): tipo de cambio, servicio del gasto y pasarela, sobre la BD
+    // ya recuperada. Cada cambio del gasto (llamada a Claude o ajustes) se
+    // avisa al renderer con `ai:spendChanged`.
+    const ai = createAppAi({
+      db: storage.database.db,
+      store: settingsStore,
+      secrets,
+      getLocale: () => i18n.service.getEffectiveLocale(),
+      appVersion: app.getVersion()
+    })
+    ai.spend.onSpendChanged((spend) => {
+      emit('ai:spendChanged', spend)
+    })
+
     registerIpcHandlers(
       ipcMain,
       createIpcHandlers({
@@ -152,6 +168,7 @@ if (!app.requestSingleInstanceLock()) {
         i18n: { service: i18n.service },
         appearance: { service: appearance },
         ai: { secrets, testKey: createAnthropicKeyTester() },
+        aiSpend: { spend: ai.spend },
         songs: { repository: createSongsRepository(storage.database.db) }
       }),
       (frame) => isAppUrl(frame?.url, appEntryUrl),

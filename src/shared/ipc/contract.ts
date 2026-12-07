@@ -1,5 +1,12 @@
 import * as z from 'zod'
 import { AiKeyStatusSchema, SetAiKeyInputSchema, TestAiKeyInputSchema } from '../ai/apiKey'
+import {
+  AiCostEstimateSchema,
+  AiEstimateInputSchema,
+  AiSpendSchema,
+  AiSpendSettingsPatchSchema,
+  AiSpendSettingsSchema
+} from '../ai/spend'
 import { LibrarySchema } from '../domain/library'
 import {
   CreateCoverInputSchema,
@@ -75,6 +82,20 @@ export const ipcContract = {
       'RATE_LIMITED'
     ]
   },
+  // Gasto de IA (SONA-31, H-073; ADR 0006 D10). Cantidades en USD con su
+  // equivalente en EUR calculado en main. Pueden consultar el tipo del BCE
+  // (como mucho una vez al día); sin conexión usan el último guardado.
+  'ai:getSpend': { input: z.void(), output: AiSpendSchema, errors: [] },
+  'ai:getSettings': { input: z.void(), output: AiSpendSettingsSchema, errors: [] },
+  // Solo cambia los campos que recibe (`null` borra los opcionales) y devuelve
+  // los ajustes completos. Emite `ai:spendChanged`.
+  'ai:setSettings': {
+    input: AiSpendSettingsPatchSchema,
+    output: AiSpendSettingsSchema,
+    errors: []
+  },
+  // Estimación previa de una acción, para el aviso de acción cara (CA3).
+  'ai:estimate': { input: AiEstimateInputSchema, output: AiCostEstimateSchema, errors: [] },
   // Canciones (SONA-24). Crear devuelve la ficha mínima, para abrirla sin otra petición.
   'songs:createCover': { input: CreateCoverInputSchema, output: SongSummarySchema, errors: [] },
   'songs:createOriginal': {
@@ -89,5 +110,7 @@ export const ipcContract = {
 
 export const ipcEvents = {
   // Se emite tras cada cambio guardado, con los ajustes completos.
-  'appearance:settingsChanged': { payload: AppearanceSettingsSchema }
+  'appearance:settingsChanged': { payload: AppearanceSettingsSchema },
+  // Gasto completo tras cada llamada a Claude o cambio de los ajustes del gasto.
+  'ai:spendChanged': { payload: AiSpendSchema }
 } as const satisfies Record<IpcEvent, EventSpec>

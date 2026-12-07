@@ -15,9 +15,20 @@ const examples = {
   CANCELLED: err('CANCELLED').error,
   NO_API_KEY: err('NO_API_KEY').error,
   INVALID_API_KEY: err('INVALID_API_KEY').error,
-  BUDGET_EXCEEDED: err('BUDGET_EXCEEDED', { monthUsd: 4.2, limitEur: 5, estimateUsd: 1.1 }).error,
-  CONFIRMATION_REQUIRED: err('CONFIRMATION_REQUIRED', { typicalUsd: 0.15, worstCaseUsd: 0.4 })
-    .error,
+  BUDGET_EXCEEDED: err('BUDGET_EXCEEDED', {
+    monthUsd: 4.2,
+    monthEur: 3.89,
+    limitEur: 5,
+    limitUsd: 5.4,
+    estimateUsd: 1.3,
+    estimateEur: 1.2
+  }).error,
+  CONFIRMATION_REQUIRED: err('CONFIRMATION_REQUIRED', {
+    typicalUsd: 0.15,
+    worstCaseUsd: 0.4,
+    typicalEur: 0.14,
+    worstCaseEur: 0.37
+  }).error,
   CREDIT_EXHAUSTED: err('CREDIT_EXHAUSTED').error,
   PROVIDER_LIMIT: err('PROVIDER_LIMIT').error,
   ENCRYPTION_UNAVAILABLE: err('ENCRYPTION_UNAVAILABLE').error,
@@ -71,21 +82,31 @@ describe('ERROR_MESSAGES', () => {
   it.each([
     [
       'es',
-      `Esta acción costará unos 0,15${nbsp}USD (como mucho 0,40${nbsp}USD). ¿Quieres continuar?`,
-      `Esta acción superaría tu límite mensual de gasto en IA (5,00${nbsp}€). La IA queda en pausa hasta el mes que viene o hasta que subas el límite.`
+      `Esta acción costará unos 0,14${nbsp}€ (como mucho 0,37${nbsp}€), aprox. ¿Quieres continuar?`,
+      `Esta acción (hasta 1,20${nbsp}€, aprox.) superaría tu límite mensual de gasto en IA (5,00${nbsp}€). Este mes llevas 3,89${nbsp}€. Sube el límite en Ajustes o espera al mes que viene; el resto de Sona sigue funcionando.`
     ],
     [
       'en-GB',
-      `This action will cost about USD${nbsp}0.15 (at most USD${nbsp}0.40). Do you want to continue?`,
-      'This action would exceed your monthly AI spending limit (€5.00). AI is paused until next month or until you raise the limit.'
+      'This action will cost about €0.14 (at most €0.37), approx. Do you want to continue?',
+      'This action (up to €1.20, approx.) would exceed your monthly AI spending limit (€5.00). You have spent €3.89 this month. Raise the limit in Settings or wait until next month; the rest of Sona keeps working.'
     ]
   ] as const)(
-    '%s: cantidades de los details con el formato del idioma',
+    '%s: importes de los details en euros, con el formato del idioma (H-073)',
     (locale, confirm, budget) => {
       expect(message(examples.CONFIRMATION_REQUIRED, locale).text).toBe(confirm)
       expect(message(examples.BUDGET_EXCEEDED, locale).text).toBe(budget)
     }
   )
+
+  it.each([
+    [
+      'es',
+      /sin saldo\. Recarga créditos en la consola de Anthropic.*el resto de Sona sigue funcionando/
+    ],
+    ['en-GB', /run out of credit\. Top up your credit in the Anthropic console.*keeps working/]
+  ] as const)('%s: el saldo agotado se explica y remite a la consola (CA5)', (locale, text) => {
+    expect(message(examples.CREDIT_EXHAUSTED, locale).text).toMatch(text)
+  })
 
   it.each([
     ['es', 'Abrir consola', 'Ir a Ajustes', 'Continuar'],

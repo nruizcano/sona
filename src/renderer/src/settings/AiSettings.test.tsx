@@ -6,6 +6,7 @@ import { ANTHROPIC_CONSOLE_URLS } from '../ai/anthropicConsole'
 import { expectNoAxeViolations } from '../test/axe'
 import { renderWithRouter } from '../test/router'
 import { createSonaMock, err, ok } from '../test/sonaMock'
+import { SPEND, SPEND_SETTINGS } from '../test/aiSpend'
 
 const NONE: AiKeyStatus = { configured: false, source: null }
 const STORED: AiKeyStatus = { configured: true, source: 'stored' }
@@ -15,6 +16,13 @@ const KEY = 'sk-ant-test-0123456789'
 
 type AiMock = Partial<SonaApi['ai']>
 
+/** El control del gasto (SONA-31) se monta debajo: se le da un estado neutro. */
+const SPEND_MOCKS: AiMock = {
+  getSpend: () => Promise.resolve(ok(SPEND)),
+  getSettings: () => Promise.resolve(ok(SPEND_SETTINGS)),
+  onSpendChanged: () => () => {}
+}
+
 /** Monta Ajustes › IA con el estado inicial y las sustituciones de `ai` indicadas. */
 async function renderAi(
   initial: AiKeyStatus,
@@ -23,16 +31,27 @@ async function renderAi(
 ): Promise<ReturnType<typeof renderWithRouter>> {
   vi.stubGlobal(
     'sona',
-    createSonaMock({ ai: { getKeyStatus: () => Promise.resolve(ok(initial)), ...ai } })
+    createSonaMock({
+      ai: { ...SPEND_MOCKS, getKeyStatus: () => Promise.resolve(ok(initial)), ...ai }
+    })
   )
   const result = renderWithRouter('/settings/ai', { locale })
   await screen.findByRole('heading', { level: 1, name: locale === 'es' ? 'IA' : 'AI' })
   return result
 }
 
-/** Aviso de estado de la sección (la barra lateral tiene otro, el del piano). */
-function findStatus(): Promise<HTMLElement> {
-  return within(screen.getByRole('main')).findByRole('status')
+/**
+ * Aviso de estado de la sección de la clave. La barra lateral tiene otro (el
+ * del piano) y el control del gasto tiene la región, vacía, de "IA en pausa".
+ */
+async function findStatus(): Promise<HTMLElement> {
+  return waitFor(() => {
+    const statuses = within(screen.getByRole('main'))
+      .getAllByRole('status')
+      .filter((element) => element.textContent.trim() !== '')
+    expect(statuses).toHaveLength(1)
+    return statuses[0]!
+  })
 }
 
 function keyField(name: RegExp | string = /^(Nueva clave|Clave) de la API$/): HTMLElement {
@@ -308,7 +327,7 @@ describe('Ajustes › IA: estado', () => {
       .mockResolvedValueOnce(err('INTERNAL'))
       .mockResolvedValueOnce(ok(STORED))
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.stubGlobal('sona', createSonaMock({ ai: { getKeyStatus } }))
+    vi.stubGlobal('sona', createSonaMock({ ai: { ...SPEND_MOCKS, getKeyStatus } }))
     const { user } = renderWithRouter('/settings/ai')
     expect(
       await screen.findByText('No se ha podido comprobar si hay una clave guardada.')

@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { describe, expect, it } from 'vitest'
+import type { AiCostEstimate, AiSpend, AiSpendSettings } from '../ai/spend'
 import type { LibrarySong } from '../domain/library'
 import type { CreateOriginalInput, SongSummary } from '../domain/song'
 import type { Appearance } from '../ui/appearance'
@@ -120,6 +121,110 @@ const AI_KEY_STATUS_INVALID: unknown[] = [
   { configured: false, source: 'stored' },
   { configured: 'yes', source: 'stored' }
 ]
+
+/** Gasto sin límite ni saldo, con el tipo del BCE. */
+const SPEND_BASIC: AiSpend = {
+  monthUsd: 1.25,
+  monthEur: 1.157,
+  monthStart: '2026-12-01T00:00:00.000Z',
+  limitEur: null,
+  limitUsd: null,
+  limitReached: false,
+  byFeature: { 'song.chords': 0.5, 'song.context': 0.75 },
+  expensiveThresholdUsd: 0.05,
+  expensiveThresholdEur: 0.0463,
+  pricingVersion: '2026-12-04',
+  fx: { usdPerEur: 1.0801, source: 'ECB', date: '2026-12-04' },
+  estimatedBalanceUsd: null,
+  estimatedBalanceEur: null
+}
+
+/** Límite alcanzado, saldo negativo y tipo manual. */
+const SPEND_LIMIT_REACHED: AiSpend = {
+  monthUsd: 6,
+  monthEur: 5,
+  monthStart: '2026-12-01T00:00:00.000Z',
+  limitEur: 5,
+  limitUsd: 6,
+  limitReached: true,
+  byFeature: {},
+  expensiveThresholdUsd: 0,
+  expensiveThresholdEur: 0,
+  pricingVersion: '2026-12-04',
+  fx: { usdPerEur: 1.2, source: 'manual', date: '2026-12-05T08:00:00.000Z' },
+  estimatedBalanceUsd: -0.5,
+  estimatedBalanceEur: -0.4167
+}
+
+/** Sin conexión nunca: el tipo por defecto, sin fecha. */
+const SPEND_DEFAULT_FX: AiSpend = {
+  ...SPEND_BASIC,
+  monthUsd: 0,
+  monthEur: 0,
+  byFeature: {},
+  fx: { usdPerEur: 1.08, source: 'default', date: null }
+}
+
+const SPEND_INVALID: unknown[] = [
+  undefined,
+  null,
+  {},
+  { ...SPEND_BASIC, monthUsd: -1 },
+  { ...SPEND_BASIC, monthEur: Number.NaN },
+  { ...SPEND_BASIC, limitEur: 0 },
+  { ...SPEND_BASIC, limitReached: undefined },
+  { ...SPEND_BASIC, monthStart: '1/12/2026' },
+  { ...SPEND_BASIC, byFeature: { 'song.lyrics': 1 } },
+  { ...SPEND_BASIC, byFeature: { 'song.chords': -1 } },
+  { ...SPEND_BASIC, fx: { usdPerEur: 1.08, source: 'BCE', date: null } },
+  { ...SPEND_BASIC, fx: { usdPerEur: 10, source: 'ECB', date: '2026-12-04' } },
+  { ...SPEND_BASIC, fx: { usdPerEur: 1.08, source: 'default', date: '2026-12-04' } },
+  { ...SPEND_BASIC, fx: { usdPerEur: 1.08, source: 'ECB', date: '04/12/2026' } },
+  { ...SPEND_BASIC, pricingVersion: '' },
+  { ...SPEND_BASIC, expensiveThresholdEur: undefined },
+  { ...SPEND_BASIC, expensiveThresholdUsd: -0.05 },
+  { ...SPEND_BASIC, estimatedBalanceUsd: undefined }
+]
+
+const SPEND_SETTINGS_DEFAULT: AiSpendSettings = {
+  monthlyLimitEur: null,
+  warnExpensive: true,
+  expensiveThresholdUsd: 0.05,
+  creditLoadedUsd: null,
+  creditLoadedAt: null,
+  manualUsdPerEur: null,
+  manualSetAt: null
+}
+
+const SPEND_SETTINGS_FULL: AiSpendSettings = {
+  monthlyLimitEur: 5,
+  warnExpensive: false,
+  expensiveThresholdUsd: 0.1,
+  creditLoadedUsd: 10,
+  creditLoadedAt: '2026-12-07T10:00:00.000Z',
+  manualUsdPerEur: 1.1,
+  manualSetAt: '2026-12-07T10:00:00.000Z'
+}
+
+const SPEND_SETTINGS_INVALID: unknown[] = [
+  undefined,
+  {},
+  { ...SPEND_SETTINGS_DEFAULT, monthlyLimitEur: 0 },
+  { ...SPEND_SETTINGS_DEFAULT, warnExpensive: 'true' },
+  { ...SPEND_SETTINGS_DEFAULT, expensiveThresholdUsd: -0.01 },
+  { ...SPEND_SETTINGS_DEFAULT, manualUsdPerEur: 108 },
+  { ...SPEND_SETTINGS_FULL, creditLoadedAt: '7/12/2026' }
+]
+
+const ESTIMATE_EXPENSIVE: AiCostEstimate = {
+  typicalUsd: 0.12,
+  typicalEur: 0.111,
+  worstCaseUsd: 0.3,
+  worstCaseEur: 0.278,
+  expensive: true,
+  calibrated: false,
+  warnExpensive: true
+}
 
 const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
   'app:getVersion': {
@@ -304,6 +409,82 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
     validOutputs: [null],
     invalidOutputs: [undefined, {}, true, { ok: true }, { apiKey: TEST_API_KEY }]
   },
+  'ai:getSpend': {
+    validInputs: [undefined],
+    invalidInputs: [null, {}, { month: '2026-12' }],
+    validOutputs: [SPEND_BASIC, SPEND_LIMIT_REACHED, SPEND_DEFAULT_FX],
+    invalidOutputs: SPEND_INVALID
+  },
+  'ai:getSettings': {
+    validInputs: [undefined],
+    invalidInputs: [null, {}, 'ai'],
+    validOutputs: [SPEND_SETTINGS_DEFAULT, SPEND_SETTINGS_FULL],
+    invalidOutputs: SPEND_SETTINGS_INVALID
+  },
+  'ai:setSettings': {
+    validInputs: [
+      {},
+      // CA2: fijar y quitar el límite.
+      { monthlyLimitEur: 5 },
+      { monthlyLimitEur: null },
+      // CA3: desactivar los avisos.
+      { warnExpensive: false },
+      { expensiveThresholdUsd: 0 },
+      { creditLoadedUsd: 10, manualUsdPerEur: 1.1 },
+      { creditLoadedUsd: null, manualUsdPerEur: null }
+    ],
+    invalidInputs: [
+      undefined,
+      null,
+      { monthlyLimitEur: 0 },
+      { monthlyLimitEur: -1 },
+      { monthlyLimitEur: '5' },
+      { monthlyLimitEur: Number.POSITIVE_INFINITY },
+      { monthlyLimitEur: 100_001 },
+      { warnExpensive: 'no' },
+      { expensiveThresholdUsd: null },
+      { expensiveThresholdUsd: -0.05 },
+      { creditLoadedUsd: -10 },
+      { manualUsdPerEur: 0.4 },
+      { manualUsdPerEur: 3.5 },
+      // Las fechas las pone main.
+      { creditLoadedAt: '2026-12-07T10:00:00.000Z' },
+      { manualSetAt: '2026-12-07T10:00:00.000Z' },
+      { monthlyLimitEur: 5, currency: 'EUR' }
+    ],
+    validOutputs: [SPEND_SETTINGS_FULL],
+    invalidOutputs: SPEND_SETTINGS_INVALID
+  },
+  'ai:estimate': {
+    validInputs: [
+      { feature: 'song.context' },
+      { feature: 'normalize', promptChars: 0 },
+      { feature: 'suggestion', promptChars: 12_000, model: 'claude-opus-5-5' }
+    ],
+    invalidInputs: [
+      undefined,
+      null,
+      {},
+      { feature: 'song.lyrics' },
+      { feature: 'song.context', promptChars: -1 },
+      { feature: 'song.context', promptChars: 1.5 },
+      { feature: 'song.context', promptChars: 2_000_001 },
+      { feature: 'song.context', model: 'claude-opus-4-1' },
+      { feature: 'song.context', model: 'gpt-5' },
+      { feature: 'song.context', songId: SONG_ID }
+    ],
+    validOutputs: [
+      ESTIMATE_EXPENSIVE,
+      { ...ESTIMATE_EXPENSIVE, typicalUsd: 0, typicalEur: 0, expensive: false, calibrated: true }
+    ],
+    invalidOutputs: [
+      undefined,
+      {},
+      { ...ESTIMATE_EXPENSIVE, typicalEur: -1 },
+      { ...ESTIMATE_EXPENSIVE, warnExpensive: undefined },
+      { typicalUsd: 0.12, worstCaseUsd: 0.3, expensive: true }
+    ]
+  },
   'songs:createCover': {
     validInputs: [
       { title: 'Clair de lune', artist: 'Claude Debussy' },
@@ -446,6 +627,10 @@ const eventFixtures: { [E in IpcEvent]: { valid: IpcEventPayload<E>[]; invalid: 
   'appearance:settingsChanged': {
     valid: [DEFAULT_APPEARANCE_EXAMPLE, HIGH_CONTRAST_EXAMPLE],
     invalid: [undefined, {}, { theme: 'dark' }, { ...HIGH_CONTRAST_EXAMPLE, motion: 'none' }]
+  },
+  'ai:spendChanged': {
+    valid: [SPEND_BASIC, SPEND_LIMIT_REACHED],
+    invalid: SPEND_INVALID
   }
 }
 

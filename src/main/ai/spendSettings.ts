@@ -13,9 +13,19 @@
  *
  * Al leer, un valor que falta o no es válido se sustituye por el de por
  * defecto: un ajuste roto nunca invalida los demás. Al escribir, el parche se
- * valida con zod en `main` (aunque el canal IPC de SONA-31 también lo valide).
+ * valida otra vez con zod (el canal `ai:setSettings` ya lo valida con el mismo
+ * esquema, pero esta función también se usa fuera del IPC).
  */
 import * as z from 'zod'
+import {
+  AiSpendSettingsPatchSchema,
+  NonNegativeUsdSchema,
+  PositiveEurSchema,
+  USD_PER_EUR_RANGE,
+  UsdPerEurSchema,
+  type AiSpendSettings,
+  type AiSpendSettingsPatch
+} from '@shared/ai/spend'
 import type { SettingsStore } from '../settings/store'
 import { DEFAULT_EXPENSIVE_THRESHOLD_USD } from './estimates'
 
@@ -29,45 +39,15 @@ export const AI_SPEND_SETTING_KEYS = {
   manualSetAt: 'fx.manualSetAt'
 } as const
 
-/** Límites razonables (frenan valores absurdos, no son reglas de negocio). */
-const MAX_EUR = 100_000
-const MAX_USD = 100_000
-/** Un tipo EUR→USD fuera de este rango es un error de tecleo. */
-export const USD_PER_EUR_RANGE = { min: 0.5, max: 3 } as const
-
-export const UsdPerEurSchema = z
-  .number()
-  .finite()
-  .min(USD_PER_EUR_RANGE.min)
-  .max(USD_PER_EUR_RANGE.max)
-
-const PositiveEur = z.number().finite().positive().max(MAX_EUR)
-const NonNegativeUsd = z.number().finite().nonnegative().max(MAX_USD)
-
-export interface AiSpendSettings {
-  /** `null` = sin límite (por defecto). */
-  monthlyLimitEur: number | null
-  warnExpensive: boolean
-  expensiveThresholdUsd: number
-  /** Saldo cargado a mano (D9), o `null`. */
-  creditLoadedUsd: number | null
-  /** Fecha (ISO UTC) en que se indicó el saldo cargado. */
-  creditLoadedAt: string | null
-  /** Tipo manual (1 € = X USD), o `null` si se usa el del BCE. */
-  manualUsdPerEur: number | null
-  /** Fecha (ISO UTC) en que se fijó el tipo manual. */
-  manualSetAt: string | null
+// Los esquemas y tipos están en `@shared/ai/spend`: el contrato IPC los usa para
+// validar `ai:setSettings` y el renderer, para los formularios.
+export {
+  AiSpendSettingsPatchSchema,
+  USD_PER_EUR_RANGE,
+  UsdPerEurSchema,
+  type AiSpendSettings,
+  type AiSpendSettingsPatch
 }
-
-/** Parche de `ai:setSettings` (ADR 0006 D10). `null` borra el valor opcional. */
-export const AiSpendSettingsPatchSchema = z.strictObject({
-  monthlyLimitEur: PositiveEur.nullable().optional(),
-  warnExpensive: z.boolean().optional(),
-  expensiveThresholdUsd: NonNegativeUsd.optional(),
-  creditLoadedUsd: NonNegativeUsd.nullable().optional(),
-  manualUsdPerEur: UsdPerEurSchema.nullable().optional()
-})
-export type AiSpendSettingsPatch = z.infer<typeof AiSpendSettingsPatchSchema>
 
 const IsoDate = z.iso.datetime()
 
@@ -86,13 +66,17 @@ function readDate(store: SettingsStore, key: string): string | null {
 /** Lee los ajustes con sus valores por defecto. No lanza por valores inválidos. */
 export function readAiSpendSettings(store: SettingsStore): AiSpendSettings {
   const warn = store.get(AI_SPEND_SETTING_KEYS.warnExpensive)
-  const creditLoadedUsd = readNumber(store, AI_SPEND_SETTING_KEYS.creditLoadedUsd, NonNegativeUsd)
+  const creditLoadedUsd = readNumber(
+    store,
+    AI_SPEND_SETTING_KEYS.creditLoadedUsd,
+    NonNegativeUsdSchema
+  )
   const manualUsdPerEur = readNumber(store, AI_SPEND_SETTING_KEYS.manualUsdPerEur, UsdPerEurSchema)
   return {
-    monthlyLimitEur: readNumber(store, AI_SPEND_SETTING_KEYS.monthlyLimitEur, PositiveEur),
+    monthlyLimitEur: readNumber(store, AI_SPEND_SETTING_KEYS.monthlyLimitEur, PositiveEurSchema),
     warnExpensive: warn !== 'false',
     expensiveThresholdUsd:
-      readNumber(store, AI_SPEND_SETTING_KEYS.expensiveThresholdUsd, NonNegativeUsd) ??
+      readNumber(store, AI_SPEND_SETTING_KEYS.expensiveThresholdUsd, NonNegativeUsdSchema) ??
       DEFAULT_EXPENSIVE_THRESHOLD_USD,
     creditLoadedUsd,
     creditLoadedAt:

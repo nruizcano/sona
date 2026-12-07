@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { eq, getTableName, is, sql } from 'drizzle-orm'
 import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { afterEach, describe, expect, it } from 'vitest'
+import { AI_FEATURES } from '@shared/ai/spend'
 import { ARRANGEMENT_ORIGINS } from '@shared/domain/arrangement'
 import { SONG_KINDS } from '@shared/domain/song'
 import { SUPPORTED_LOCALES } from '@shared/i18n/locales'
@@ -95,6 +96,10 @@ describe('migraciones', () => {
 describe('esquema', () => {
   it('DB_LOCALES coincide con los idiomas de la app (ADR 0012 D9)', () => {
     expect([...schema.DB_LOCALES]).toEqual([...SUPPORTED_LOCALES])
+  })
+
+  it('AI_FEATURES coincide con el del contrato del gasto de IA (SONA-31)', () => {
+    expect([...schema.AI_FEATURES]).toEqual([...AI_FEATURES])
   })
 
   it('SONG_KINDS coincide con el del dominio compartido', () => {

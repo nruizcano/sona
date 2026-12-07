@@ -71,17 +71,25 @@ export const ERROR_MESSAGES: ErrorMessageMap = {
     text: t('codes.INVALID_API_KEY'),
     action: openSettings(t)
   }),
+  // Importes en euros (decisión de la autora, ADR 0006 D2 y D8): `main` envía
+  // el equivalente en EUR con el tipo vigente, así que aquí no se convierte.
   BUDGET_EXCEEDED: ({ details }, { t, fmt }) => ({
-    text: t('codes.BUDGET_EXCEEDED', { limit: fmt.eur(details.limitEur) }),
+    text: t('codes.BUDGET_EXCEEDED', {
+      estimate: fmt.eur(details.estimateEur),
+      limit: fmt.eur(details.limitEur),
+      month: fmt.eur(details.monthEur)
+    }),
     action: openSettings(t)
   }),
   CONFIRMATION_REQUIRED: ({ details }, { t, fmt }) => ({
     text: t('codes.CONFIRMATION_REQUIRED', {
-      typical: fmt.usd(details.typicalUsd),
-      worstCase: fmt.usd(details.worstCaseUsd)
+      typical: fmt.eur(details.typicalEur),
+      worstCase: fmt.eur(details.worstCaseEur)
     }),
     action: { kind: 'confirm', label: t('actions.confirm') }
   }),
+  // Saldo agotado (ADR 0006 D1): es esperable (recarga manual). La IA queda en
+  // pausa hasta recargar en la consola; el resto de la app sigue.
   CREDIT_EXHAUSTED: (_error, { t }) => ({
     text: t('codes.CREDIT_EXHAUSTED'),
     action: { kind: 'openAnthropicConsole', label: t('actions.openAnthropicConsole') }

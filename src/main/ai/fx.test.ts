@@ -115,6 +115,15 @@ describe('createFxService (ADR 0006 D8)', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it('el tipo manual con una fecha rota se usa igual, sin fecha', () => {
+    const { fx, store } = setup()
+    store.set({
+      [AI_SPEND_SETTING_KEYS.manualUsdPerEur]: '1.2',
+      [AI_SPEND_SETTING_KEYS.manualSetAt]: 'ayer'
+    })
+    expect(fx.peekRate()).toEqual({ usdPerEur: 1.2, source: 'manual', date: null })
+  })
+
   it('sin conexión y sin tipo guardado: 1,08 por defecto', async () => {
     const { fx, logger } = setup({
       respond: () => Promise.reject(new TypeError('fetch failed'))
