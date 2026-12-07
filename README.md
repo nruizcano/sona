@@ -1,6 +1,16 @@
-# sona
+<p align="center">
+  <img src="assets/logo/sona-logo.svg" width="128" height="128" alt="Logo de Sona: una pianista con cascos dibujada con un trazo blanco luminoso sobre un fondo de colores del rosa al azul">
+</p>
 
-App de escritorio (Electron) para arreglar covers a piano. Visión en `docs/vision.md`; stack en `docs/decisiones/0001-propuesta-stack.md`.
+<h1 align="center">Sona</h1>
+
+<p align="center"><strong>Tu mano derecha al piano: arregla, toca, aprende</strong></p>
+
+Sona es una app de escritorio que te ayuda a arreglar covers a piano y aprender canciones: reúne la ficha de cada canción, convierte en partitura lo que tocas en tu piano y te deja preguntar al asistente cuando lo necesites.
+
+> *Your right hand at the piano: arrange, play, learn.* Sona is a desktop app that helps you arrange piano covers and learn songs: it puts together a profile of each song, turns what you play on your piano into a score and lets you ask the assistant whenever you need to.
+
+Visión en `docs/vision.md`; stack en `docs/decisiones/0001-propuesta-stack.md`; identidad (logo, eslogan y descripción) en `docs/producto/identidad.md`.
 
 ## Desarrollo
 
