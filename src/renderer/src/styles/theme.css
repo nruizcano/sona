@@ -123,6 +123,18 @@
   border-bottom-width: var(--sona-border-width);
 }
 
+/* Separador superior fino (pie de la barra lateral). */
+@utility border-t-thin {
+  border-top-style: solid;
+  border-top-width: var(--sona-border-width);
+}
+
+/* Separador lateral fino (borde final de la barra lateral; sigue la dirección del texto). */
+@utility border-e-thin {
+  border-inline-end-style: solid;
+  border-inline-end-width: var(--sona-border-width);
+}
+
 /* Degradados de la paleta (decorativos; `none` en alto contraste). */
 @utility bg-gradient-accent {
   background-image: var(--sona-gradient-accent);

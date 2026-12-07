@@ -15,6 +15,7 @@ import { createI18n } from '../i18n'
 import { useFormatters } from '../i18n/format'
 import { LOCALE_NATIVE_NAMES } from '../i18n/localeNames'
 import { useLocale } from '../i18n/useLocale'
+import { usePageTitle } from '../router/usePageTitle'
 import { applyAppearance, snapshotAppearance } from '../theme/appearance'
 import { Select } from '../ui/Select'
 import { ContrastTable } from './ContrastTable'
@@ -200,15 +201,12 @@ function CatalogContent({
 }): React.JSX.Element {
   const { t } = useTranslation('uiCatalog')
   return (
-    <main lang={locale} className="flex flex-col gap-8 bg-gradient-surface p-6">
+    <div lang={locale} className="flex flex-col gap-8 bg-gradient-surface p-6">
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl">{t('title')}</h1>
+        <h1 tabIndex={-1} className="text-2xl">
+          {t('title')}
+        </h1>
         <p className="text-muted">{t('intro')}</p>
-        <p>
-          <a href="#app" className="text-accent underline">
-            {t('back')}
-          </a>
-        </p>
       </header>
 
       <Section title={t('appearance.title')}>
@@ -238,7 +236,7 @@ function CatalogContent({
         <p>{t('checks.intro')}</p>
         <ManualChecks />
       </Section>
-    </main>
+    </div>
   )
 }
 
@@ -246,10 +244,14 @@ function CatalogContent({
  * Página de muestra de la interfaz (ADR 0014 D7): todos los componentes de
  * `ui/` en sus estados, en claro y en oscuro a la vez, los colores musicales,
  * la tabla de contrastes en vivo y las comprobaciones a mano del paso 8.
- * **Solo en desarrollo** (la carga `Root` con `import.meta.env.DEV`).
+ * **Solo en desarrollo**: la ruta `/ui-catalog` solo existe con
+ * `import.meta.env.DEV` (`router/routes.tsx`). Se pinta dentro del `<main>` del
+ * armazón, así que no lleva el suyo; su `<h1>` recibe el foco al llegar.
  */
 export function UiCatalog(): React.JSX.Element {
   const appLocale = useLocale()
+  const { t } = useTranslation('uiCatalog')
+  usePageTitle(t('title'))
   const [appearance, setAppearance] = useState(() => initialAppearance(document.documentElement))
   const [locale, setLocale] = useState<Locale>(appLocale)
   // Instancia propia de i18next: cambiar el idioma aquí no cambia el de la app.

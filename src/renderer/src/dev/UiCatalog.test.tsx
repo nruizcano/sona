@@ -7,6 +7,15 @@ import { renderWithProviders } from '../test/render'
 import { createSonaMock } from '../test/sonaMock'
 import { UiCatalog } from './UiCatalog'
 
+/** En la app, la página va dentro del <main> del armazón (AppShell). */
+function renderInMain() {
+  return renderWithProviders(
+    <main>
+      <UiCatalog />
+    </main>
+  )
+}
+
 afterEach(() => {
   for (const name of APPEARANCE_ATTRIBUTES) document.documentElement.removeAttribute(name)
 })
@@ -14,7 +23,7 @@ afterEach(() => {
 describe('UiCatalog (página de muestra, ADR 0014 D7)', () => {
   it('muestra los componentes en claro y en oscuro sin infracciones de axe', async () => {
     vi.stubGlobal('sona', createSonaMock())
-    const { container } = renderWithProviders(<UiCatalog />)
+    const { container } = renderInMain()
     expect(
       screen.getByRole('heading', { level: 1, name: 'Página de muestra de la interfaz' })
     ).toBeInTheDocument()
@@ -35,7 +44,7 @@ describe('UiCatalog (página de muestra, ADR 0014 D7)', () => {
     const root = document.documentElement
     root.setAttribute('data-text-size', '100')
 
-    const { unmount } = renderWithProviders(<UiCatalog />)
+    const { unmount } = renderInMain()
     await user.selectOptions(screen.getByRole('combobox', { name: 'Tamaño del texto' }), '150')
     expect(root.dataset['textSize']).toBe('150')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Contraste' }), 'high')
@@ -50,12 +59,15 @@ describe('UiCatalog (página de muestra, ADR 0014 D7)', () => {
   it('cambia el idioma solo dentro de la página', async () => {
     const user = userEvent.setup()
     vi.stubGlobal('sona', createSonaMock())
-    const { i18n } = renderWithProviders(<UiCatalog />)
+    const { i18n } = renderInMain()
     await user.selectOptions(screen.getByRole('combobox', { name: 'Idioma de la página' }), 'en-GB')
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Interface sample page' })
     ).toBeInTheDocument()
-    expect(screen.getByRole('main')).toHaveAttribute('lang', 'en-GB')
+    // El contenido de la página (dentro del <main> del armazón) lleva su idioma.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Interface sample page' }).closest('[lang]')
+    ).toHaveAttribute('lang', 'en-GB')
     expect(i18n.language).toBe('es')
   })
 })
