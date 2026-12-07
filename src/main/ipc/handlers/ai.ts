@@ -1,5 +1,5 @@
 import type { AiKeyStatus } from '@shared/ai/apiKey'
-import type { AnthropicErrorCode } from '../../ai/errors'
+import { ANTHROPIC_ERROR_MESSAGES } from '../../ai/errors'
 import type { AnthropicKeyTester } from '../../ai/keyTester'
 import { isSecretStoreError, type SecretStore } from '../../secrets/store'
 import type { IpcHandlers } from '../dispatch'
@@ -13,18 +13,6 @@ export interface AiHandlersDeps {
   secrets: Pick<SecretStore, 'getSecret' | 'setSecret' | 'deleteSecret' | 'getSecretSource'>
   /** Prueba una clave contra la API (`createAnthropicKeyTester`). */
   testKey: AnthropicKeyTester
-}
-
-/**
- * Mensajes técnicos de los fallos de la prueba (log y DevTools; la interfaz usa
- * el código). Nunca incluyen la clave.
- */
-const TEST_FAILURE_MESSAGES: Record<AnthropicErrorCode, string> = {
-  INVALID_API_KEY: 'Anthropic rechaza la clave',
-  CREDIT_EXHAUSTED: 'La cuenta de Anthropic no tiene saldo',
-  NETWORK_ERROR: 'No se ha podido conectar con Anthropic',
-  SERVICE_UNAVAILABLE: 'Anthropic no está disponible o ha respondido algo inesperado',
-  RATE_LIMITED: 'Anthropic limita las peticiones'
 }
 
 /**
@@ -101,7 +89,7 @@ export function createAiHandlers(
       // Sin clave no se llama a la red.
       if (!key) throw new AppError('NO_API_KEY', 'No hay clave de la API de Claude')
       const result = await deps.testKey(key)
-      if (!result.ok) throw new AppError(result.code, TEST_FAILURE_MESSAGES[result.code])
+      if (!result.ok) throw new AppError(result.code, ANTHROPIC_ERROR_MESSAGES[result.code])
       return null
     }
   }

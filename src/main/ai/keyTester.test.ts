@@ -161,3 +161,27 @@ describe('createAnthropicKeyTester (con el SDK real y fetch falso)', () => {
     await expect(testKey(KEY)).resolves.toEqual({ ok: false, code: 'NETWORK_ERROR' })
   })
 })
+
+describe('createAnthropicKeyTester: límite de gasto del proveedor', () => {
+  it('PROVIDER_LIMIT → la clave funciona (autentica); el límite lo avisa la pasarela', async () => {
+    const error = APIError.generate(
+      429,
+      {
+        type: 'error',
+        error: {
+          type: 'rate_limit_error',
+          message: 'Limit',
+          details: { error_code: 'enforced_spend_limit_reached' }
+        }
+      },
+      undefined,
+      new Headers()
+    )
+    const { createClient } = fakeFactory(() => Promise.reject(error))
+    const logger = loggerSpy()
+    const testKey = createAnthropicKeyTester({ createClient, logger })
+    await expect(testKey(KEY)).resolves.toEqual({ ok: true })
+    expect(logger.warn).toHaveBeenCalledOnce()
+    expect(logged(logger)).not.toContain(KEY)
+  })
+})
