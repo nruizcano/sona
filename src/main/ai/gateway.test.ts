@@ -422,9 +422,12 @@ describe('AiGateway.run: acción cara (ADR 0006 D1 paso 3 y D4)', () => {
       feature: 'song.context',
       promptChars: 1
     })
+    // Con el tipo del BCE del XML simulado (1 € = 1,0801 USD).
     expect(error.details).toEqual({
       typicalUsd: expect.closeTo(estimate.typicalUsd, 12) as number,
-      worstCaseUsd: expect.closeTo(estimate.worstCaseUsd, 12) as number
+      worstCaseUsd: expect.closeTo(estimate.worstCaseUsd, 12) as number,
+      typicalEur: expect.closeTo(estimate.typicalUsd / 1.0801, 12) as number,
+      worstCaseEur: expect.closeTo(estimate.worstCaseUsd / 1.0801, 12) as number
     })
     expect(client.fake.create).not.toHaveBeenCalled()
   })
@@ -494,10 +497,21 @@ describe('AiGateway.run: límite mensual en euros (ADR 0006 D1 paso 2 y D8)', ()
       gateway(client).run({ feature: 'normalize', prompt: 'p' }),
       'BUDGET_EXCEEDED'
     )
-    expect(error.details).toEqual({
-      monthUsd: expect.any(Number) as number,
+    const details = error.details as {
+      monthUsd: number
+      monthEur: number
+      limitUsd: number
+      estimateUsd: number
+      estimateEur: number
+    }
+    expect(details).toEqual({
+      // Gasto del mes + peor caso = 1,08005 USD > 1 € × 1,08.
+      monthUsd: expect.closeTo(1.08005 - details.estimateUsd, 12) as number,
+      monthEur: expect.closeTo(details.monthUsd / 1.08, 12) as number,
       limitEur: 1,
-      estimateUsd: expect.any(Number) as number
+      limitUsd: 1.08,
+      estimateUsd: expect.any(Number) as number,
+      estimateEur: expect.closeTo(details.estimateUsd / 1.08, 12) as number
     })
     expect(client.fake.options).toHaveLength(0)
     expect(client.fake.create).not.toHaveBeenCalled()

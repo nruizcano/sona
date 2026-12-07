@@ -17,10 +17,10 @@
  * - `max_tokens` incluye el pensamiento: no se pone demasiado bajo, o la
  *   respuesta se corta (`stop_reason = 'max_tokens'`).
  */
-import type { AI_FEATURES } from '../db/schema'
+import type { AiFeature } from '@shared/ai/spend'
 import { AI_MODELS, type AiModelId } from './models'
 
-export type AiFeature = (typeof AI_FEATURES)[number]
+export type { AiFeature }
 
 export type AiEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 

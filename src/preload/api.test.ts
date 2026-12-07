@@ -103,6 +103,30 @@ describe('createSonaApi: ai (SONA-29)', () => {
   })
 })
 
+describe('createSonaApi: gasto de IA (SONA-31)', () => {
+  it('getSpend y getSettings sin argumento; setSettings y estimate con su objeto', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    await api.ai.getSpend()
+    await api.ai.getSettings()
+    await api.ai.setSettings({ monthlyLimitEur: null, warnExpensive: false })
+    await api.ai.estimate({ feature: 'song.context' })
+    expect(transport.invoke.mock.calls).toEqual([
+      ['ai:getSpend'],
+      ['ai:getSettings'],
+      ['ai:setSettings', { monthlyLimitEur: null, warnExpensive: false }],
+      ['ai:estimate', { feature: 'song.context' }]
+    ])
+  })
+
+  it('onSpendChanged se suscribe a ai:spendChanged', () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    api.ai.onSpendChanged(() => undefined)
+    expect(transport.on).toHaveBeenCalledWith('ai:spendChanged', expect.any(Function))
+  })
+})
+
 describe('buildApi (canales y eventos de ejemplo)', () => {
   const channels = { songs: { get: 'songs:get', list: 'songs:list' } }
   const events = { ai: { spendChanged: 'ai:spendChanged' } }

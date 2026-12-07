@@ -1,8 +1,10 @@
 /**
  * Montaje de la IA de la app (ADR 0006): tipo de cambio, servicio del gasto y
- * pasarela, sobre la BD, los ajustes y el almacén de secretos. Lo llamará
- * `src/main/index.ts` cuando haya canales que lo usen (SONA-31 y las funciones
- * de IA); hasta entonces no se crea nada al arrancar.
+ * pasarela, sobre la BD, los ajustes y el almacén de secretos. Lo crea
+ * `src/main/index.ts` al llegar a `ready` (con la BD ya recuperada si falló al
+ * abrirla) y lo usan los canales del gasto (`handlers/aiSpend.ts`, SONA-31) y,
+ * con la pasarela, las funciones de IA. Crearlo no toca la red: el tipo del
+ * BCE se pide solo al calcular el gasto o el límite.
  */
 import type { Locale } from '@shared/i18n/locales'
 import type { SonaDatabase } from '../db/client'

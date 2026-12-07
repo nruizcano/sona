@@ -20,6 +20,7 @@
  * El `fetch` se inyecta: en los tests nunca hay red.
  */
 import * as z from 'zod'
+import type { FxRate, FxSource } from '@shared/ai/spend'
 import type { FetchLike } from '../sources/http'
 import { buildCacheKey, type ApiCache } from '../sources/cache'
 import type { SettingsStore } from '../settings/store'
@@ -38,18 +39,8 @@ export const FX_SETTING_KEYS = {
   ecbFetchedAt: 'fx.ecbFetchedAt'
 } as const
 
-export type FxSource = 'ECB' | 'manual' | 'default'
-
-export interface FxRate {
-  /** 1 € = `usdPerEur` USD. */
-  usdPerEur: number
-  source: FxSource
-  /**
-   * Fecha del tipo: la de referencia del BCE (`AAAA-MM-DD`), la ISO en que se
-   * fijó el manual, o `null` con el valor por defecto.
-   */
-  date: string | null
-}
+// `FxRate` y `FxSource` están en `@shared/ai/spend` (viajan en `AiSpend`).
+export type { FxRate, FxSource }
 
 export interface FxService {
   /** Tipo vigente; puede consultar el BCE (como mucho una vez al día). Nunca lanza. */
@@ -108,10 +99,12 @@ export function createFxService(deps: FxServiceDeps): FxService {
       Number(store.get(AI_SPEND_SETTING_KEYS.manualUsdPerEur) ?? Number.NaN)
     )
     if (!parsed.success) return undefined
+    // La fecha se valida: una rota no invalida el tipo (se muestra sin fecha).
+    const setAt = z.iso.datetime().safeParse(store.get(AI_SPEND_SETTING_KEYS.manualSetAt))
     return {
       usdPerEur: parsed.data,
       source: 'manual',
-      date: store.get(AI_SPEND_SETTING_KEYS.manualSetAt) ?? null
+      date: setAt.success ? setAt.data : null
     }
   }
 

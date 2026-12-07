@@ -49,8 +49,25 @@ export interface IpcValidationIssue {
 export interface IpcErrorDetailsMap {
   INVALID_INPUT: { issues: IpcValidationIssue[] }
   CONFLICT: { currentRevision: number }
-  CONFIRMATION_REQUIRED: { typicalUsd: number; worstCaseUsd: number }
-  BUDGET_EXCEEDED: { monthUsd: number; limitEur: number; estimateUsd: number }
+  /** Estimación de la acción cara (ADR 0006 D3 y D4), con su equivalente en euros (H-073 CA3). */
+  CONFIRMATION_REQUIRED: {
+    typicalUsd: number
+    worstCaseUsd: number
+    typicalEur: number
+    worstCaseEur: number
+  }
+  /**
+   * Límite mensual de Sona (H-073 CA4): gasto registrado del mes, límite y peor
+   * caso de la acción bloqueada, en USD y en euros (con el tipo vigente).
+   */
+  BUDGET_EXCEEDED: {
+    monthUsd: number
+    monthEur: number
+    limitEur: number
+    limitUsd: number
+    estimateUsd: number
+    estimateEur: number
+  }
 }
 
 /** Error tal como viaja por IPC. Discriminado por `code`. */

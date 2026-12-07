@@ -85,7 +85,10 @@ describe('getSpend (ADR 0006 D10)', () => {
       monthStart: '2026-12-01T00:00:00.000Z',
       limitEur: null,
       limitUsd: null,
+      limitReached: false,
       byFeature: { 'song.chords': 0.5, 'song.context': 0.75 },
+      expensiveThresholdUsd: 0.05,
+      expensiveThresholdEur: 0.04,
       pricingVersion: PRICING_VERSION,
       fx: RATE,
       estimatedBalanceUsd: null,
@@ -96,7 +99,19 @@ describe('getSpend (ADR 0006 D10)', () => {
 
   it('límite en euros con su equivalente en USD', async () => {
     await service.setSettings({ monthlyLimitEur: 4 })
-    await expect(service.getSpend()).resolves.toMatchObject({ limitEur: 4, limitUsd: 5 })
+    await expect(service.getSpend()).resolves.toMatchObject({
+      limitEur: 4,
+      limitUsd: 5,
+      limitReached: false
+    })
+  })
+
+  it('límite alcanzado cuando el gasto del mes llega al límite (H-073 CA4)', async () => {
+    await service.setSettings({ monthlyLimitEur: 4 })
+    insert('2026-12-02T00:00:00.000Z', { costUsd: 4.5 })
+    await expect(service.getSpend()).resolves.toMatchObject({ limitReached: false })
+    insert('2026-12-03T00:00:00.000Z', { costUsd: 0.5 })
+    await expect(service.getSpend()).resolves.toMatchObject({ limitReached: true })
   })
 
   it('saldo estimado (D9) = cargado − gastado desde que se indicó', async () => {
@@ -134,6 +149,7 @@ describe('estimate (ADR 0006 D3 y D4)', () => {
     expect(estimate.worstCaseUsd).toBeGreaterThan(estimate.typicalUsd)
     expect(estimate.typicalEur).toBeCloseTo(estimate.typicalUsd / 1.25, 12)
     expect(estimate.worstCaseEur).toBeCloseTo(estimate.worstCaseUsd / 1.25, 12)
+    expect(estimate.warnExpensive).toBe(true)
   })
 
   it('recalibra con la mediana de la feature en el idioma actual (≥ 5 registros)', () => {

@@ -10,7 +10,7 @@
  * 2. Estimación previa (D3). Con límite mensual: si gasto del mes + llamadas en
  *    curso + peor caso > límite (EUR → USD con el tipo de D8) → `BUDGET_EXCEEDED`.
  * 3. Acción cara (D4) con avisos activos y sin `confirmedExpensive` →
- *    `CONFIRMATION_REQUIRED` con la estimación.
+ *    `CONFIRMATION_REQUIRED` con la estimación (en USD y EUR).
  * 4. Llamada con límites duros: `max_tokens` y esfuerzo por acción, búsqueda web
  *    con `max_uses`, caché de *prompts* en el bloque común si la acción lo
  *    declara (D6), salida estructurada (`output_config.format`) y, con Sonnet
@@ -19,8 +19,8 @@
  *    `locale` (ADR 0012 D9/D10), también si la respuesta no sirve (los tokens se
  *    cobran). Si la API rechaza la llamada (sin saldo, límite…), una fila con
  *    `status = 'error'` y coste 0.
- * 6. Aviso de "gasto cambiado" (`SpendService.onSpendChanged`; SONA-31 lo
- *    conecta al evento IPC `ai:spendChanged`).
+ * 6. Aviso de "gasto cambiado" (`SpendService.onSpendChanged`, que
+ *    `src/main/index.ts` conecta al evento IPC `ai:spendChanged`).
  *
  * Validación de la respuesta: se comprueba `stop_reason` antes de leer
  * `content` y la salida estructurada se valida con zod aquí (además de pedirla
@@ -54,7 +54,7 @@ import {
 } from './actions'
 import { ANTHROPIC_ERROR_MESSAGES, classifyAnthropicError, describeAnthropicError } from './errors'
 import type { CostEstimate } from './estimates'
-import { eurToUsd, type FxService } from './fx'
+import { eurToUsd, usdToEur, type FxService } from './fx'
 import { ANTHROPIC_API_BASE_URL } from './keyTester'
 import type { AiModelId } from './models'
 import { PRICING_VERSION, ZERO_TOKENS } from './pricing'
@@ -316,8 +316,11 @@ export function createAiGateway(deps: AiGatewayDeps): AiGateway {
     if (monthUsd + reservedUsd + estimate.worstCaseUsd > limitUsd) {
       throw new AppError('BUDGET_EXCEEDED', 'La llamada superaría el límite mensual de IA', {
         monthUsd,
+        monthEur: usdToEur(monthUsd, rate),
         limitEur: monthlyLimitEur,
-        estimateUsd: estimate.worstCaseUsd
+        limitUsd,
+        estimateUsd: estimate.worstCaseUsd,
+        estimateEur: usdToEur(estimate.worstCaseUsd, rate)
       })
     }
   }
@@ -372,9 +375,13 @@ export function createAiGateway(deps: AiGatewayDeps): AiGateway {
       spend.getSettings().warnExpensive &&
       request.confirmedExpensive !== true
     ) {
+      // El tipo solo se pide aquí (no en cada llamada) para dar los euros (H-073 CA3).
+      const rate = await fx.getRate()
       throw new AppError('CONFIRMATION_REQUIRED', 'La acción es cara y necesita confirmación', {
         typicalUsd: estimate.typicalUsd,
-        worstCaseUsd: estimate.worstCaseUsd
+        worstCaseUsd: estimate.worstCaseUsd,
+        typicalEur: usdToEur(estimate.typicalUsd, rate),
+        worstCaseEur: usdToEur(estimate.worstCaseUsd, rate)
       })
     }
 
