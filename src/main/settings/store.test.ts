@@ -10,6 +10,13 @@ describe('createMemorySettingsStore', () => {
     expect(store.get('a')).toBe('2')
     expect(store.get('b')).toBe('3')
   })
+
+  it('borra claves e ignora las que no existen', () => {
+    const store = createMemorySettingsStore({ a: '1', b: '2' })
+    store.remove(['a', 'nope'])
+    expect(store.get('a')).toBeUndefined()
+    expect(store.get('b')).toBe('2')
+  })
 })
 
 describe('createSwitchableSettingsStore', () => {
@@ -23,5 +30,8 @@ describe('createSwitchableSettingsStore', () => {
     store.set({ b: '3' })
     expect(second.get('b')).toBe('3')
     expect(first.get('b')).toBeUndefined()
+    store.remove(['a'])
+    expect(second.get('a')).toBeUndefined()
+    expect(first.get('a')).toBe('1')
   })
 })

@@ -74,7 +74,8 @@ describe('preferencias de idioma en settings (ADR 0012 D2)', () => {
       get: () => {
         throw new Error('disco')
       },
-      set: () => undefined
+      set: () => undefined,
+      remove: () => undefined
     }
     expect(readStartupLocalePreference(broken)).toBe('system')
     expect(readStartupLocalePreference(createMemorySettingsStore({ 'ui.locale': 'es' }))).toBe('es')

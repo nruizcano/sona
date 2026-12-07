@@ -38,6 +38,18 @@ Siempre desde **Windows** (PowerShell o Windows Terminal), nunca desde WSL. Node
 | `npm run preview` | Ejecuta la build de `out/` (carga desde `app://sona/`, ADR 0010). |
 | `npm run build:win` | Instalador NSIS en `release/<versión>/`. |
 
+### Claves de API en desarrollo
+
+Las claves de API (GetSongBPM y Claude) se guardan cifradas con `safeStorage` (DPAPI) en la tabla `settings` de la BD, nunca en claro (`src/main/secrets/`, ADR 0001 D6). Solo en desarrollo (app sin empaquetar), si no hay clave guardada, se leen de variables de entorno. Se fijan en la misma sesión de PowerShell antes de arrancar:
+
+```powershell
+$env:SONA_GETSONGBPM_API_KEY = '...'
+$env:SONA_ANTHROPIC_API_KEY = '...'
+npm run dev
+```
+
+La app empaquetada nunca lee estas variables. No se usan ficheros `.env` (están en `.gitignore`); no escribas claves en ningún fichero del repo.
+
 ## Estructura
 
 - `src/main/` — proceso principal (back).

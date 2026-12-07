@@ -13,7 +13,8 @@
  *
  * Los valores son texto (como la columna `value` de `settings`). Cada módulo
  * valida al leer lo suyo y usa su valor por defecto si no es válido. Los
- * secretos **no** van aquí sin cifrar (la API key irá cifrada con `safeStorage`).
+ * secretos **no** van aquí sin cifrar: los guarda cifrados con `safeStorage`
+ * el módulo `src/main/secrets/`.
  */
 
 export interface SettingsStore {
@@ -21,6 +22,8 @@ export interface SettingsStore {
   get(key: string): string | undefined
   /** Guarda varias claves a la vez (todas o ninguna). */
   set(entries: Readonly<Record<string, string>>): void
+  /** Borra las claves indicadas (las que no existen se ignoran). */
+  remove(keys: readonly string[]): void
 }
 
 /** Registro mínimo (por defecto, `console`). Nunca recibe los valores guardados. */
@@ -37,6 +40,9 @@ export function createMemorySettingsStore(
     get: (key) => values.get(key),
     set: (entries) => {
       for (const [key, value] of Object.entries(entries)) values.set(key, value)
+    },
+    remove: (keys) => {
+      for (const key of keys) values.delete(key)
     }
   }
 }
@@ -59,6 +65,9 @@ export function createSwitchableSettingsStore(initial: SettingsStore): Switchabl
     get: (key) => current.get(key),
     set: (entries) => {
       current.set(entries)
+    },
+    remove: (keys) => {
+      current.remove(keys)
     },
     use: (next) => {
       current = next
