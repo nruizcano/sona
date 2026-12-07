@@ -84,6 +84,21 @@ describe('createSonaApi: songs (SONA-24)', () => {
   })
 })
 
+describe('createSonaApi: backups (SONA-41)', () => {
+  it('list y openFolder sin argumento; restore con { id }', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    await api.backups.list()
+    await api.backups.restore({ id: 'periodic/sona-20261207-091500-v0.4.0-0000_init.db' })
+    await api.backups.openFolder()
+    expect(transport.invoke.mock.calls).toEqual([
+      ['backups:list'],
+      ['backups:restore', { id: 'periodic/sona-20261207-091500-v0.4.0-0000_init.db' }],
+      ['backups:openFolder']
+    ])
+  })
+})
+
 describe('createSonaApi: ai (SONA-29)', () => {
   it('getKeyStatus y deleteKey sin argumento; setKey y testKey con su objeto', async () => {
     const transport = fakeTransport()

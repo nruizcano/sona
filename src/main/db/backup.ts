@@ -4,6 +4,13 @@
  * restaurar una copia, apartar una BD dañada en `backups/damaged/` y apartar
  * las copias de la BD anterior en `backups/previous/` al empezar con una vacía.
  *
+ * Tipos de copia (ADR 0017 D2), según la carpeta:
+ * - `migration`: directamente en `backups/` (antes de migrar).
+ * - `periodic`: en `backups/periodic/` (una cada 7 días al arrancar, D1).
+ * - `previous`: en `backups/previous/` (BD anterior a empezar de cero o a
+ *   restaurar una copia desde Ajustes). Nunca se rota.
+ * `damaged/` no es un tipo de copia: no se lista ni se ofrece.
+ *
  * Todo síncrono (el arranque es síncrono antes de `ready`, ADR 0012 D3). Sin
  * Electron ni driver: recibe rutas y `RawSqlite`, para poder testearlo.
  */
@@ -32,6 +39,8 @@ export const DAMAGED_DIR_NAME = 'damaged'
  * borran automáticamente ni se ofrecen en "Restaurar copia…".
  */
 export const PREVIOUS_DIR_NAME = 'previous'
+/** Copias periódicas (ADR 0017 D1). Se rotan aparte de las de migración. */
+export const PERIODIC_DIR_NAME = 'periodic'
 /**
  * Marcador junto a `sona.db`: se escribe al abrirla bien y dice que en esta
  * carpeta ya hubo una BD. Si luego falta `sona.db`, no se crea otra vacía sin
@@ -42,15 +51,19 @@ const DATABASE_MARKER_CONTENT =
   'Sona uses this file to detect a missing database. Do not delete it.\n'
 /** Copias automáticas que se conservan (respuesta 1 de la autora). */
 export const BACKUPS_TO_KEEP = 3
+/** Copias periódicas que se conservan, aparte de las de migración (ADR 0017 D1). */
+export const PERIODIC_BACKUPS_TO_KEEP = 3
 /** Margen fijo sobre `2 × tamaño de la BD` al comprobar el espacio libre. */
 export const FREE_SPACE_MARGIN_BYTES = 50 * 1024 * 1024
 
-const PARTIAL_SUFFIX = '.partial'
+export const PARTIAL_SUFFIX = '.partial'
 /** Los tres ficheros de una BD en WAL: van siempre juntos. */
 const DATABASE_SUFFIXES = ['', '-wal', '-shm'] as const
 
 /** `sona-20261205-213000-v0.3.0-0002_add_audio_takes.db` */
 const BACKUP_NAME = /^sona-(\d{8})-(\d{6})-v([0-9A-Za-z.+_-]+?)-([0-9A-Za-z_-]+)\.db$/
+/** Sufijo `-2`, `-3`… que añade `freeName` al apartar una copia sin pisar otra. */
+const COPY_SUFFIX = /-\d+$/
 
 export interface BackupInfo {
   fileName: string
@@ -64,6 +77,18 @@ export interface BackupInfo {
 
 export function backupsDir(userDataDir: string): string {
   return join(userDataDir, BACKUPS_DIR_NAME)
+}
+
+export function periodicDir(userDataDir: string): string {
+  return join(backupsDir(userDataDir), PERIODIC_DIR_NAME)
+}
+
+export function previousDir(userDataDir: string): string {
+  return join(backupsDir(userDataDir), PREVIOUS_DIR_NAME)
+}
+
+function damagedDir(userDataDir: string): string {
+  return join(backupsDir(userDataDir), DAMAGED_DIR_NAME)
 }
 
 export function databasePath(userDataDir: string): string {
@@ -92,7 +117,8 @@ function namesIn(dir: string): string[] {
 /**
  * ¿Hay rastro de que en esta carpeta hubo una BD? (ADR 0013: nunca arrancar con
  * una BD vacía por error). Sí si existe el marcador, un `sona.db-wal` suelto,
- * alguna copia en `backups/` o algún fichero `sona-*` en `backups/damaged/`
+ * alguna copia en `backups/` o en `backups/periodic/` (ADR 0017 D2) o algún
+ * fichero `sona-*` en `backups/damaged/`
  * (p. ej. tras restaurar o apartar la BD sin poder devolverla a su sitio) o en
  * `backups/previous/` (copias apartadas al empezar con una BD vacía). Si
  * no se puede leer una carpeta (salvo que no exista), lanza: mejor un fallo
@@ -102,6 +128,7 @@ export function hasPreviousDatabaseTraces(userDataDir: string): boolean {
   if (existsSync(markerPath(userDataDir))) return true
   if (existsSync(`${databasePath(userDataDir)}-wal`)) return true
   if (listBackups(userDataDir).length > 0) return true
+  if (listPeriodicBackups(userDataDir).length > 0) return true
   return [damagedDir(userDataDir), previousDir(userDataDir)].some((dir) =>
     namesIn(dir).some((name) => name.startsWith('sona-'))
   )
@@ -123,11 +150,24 @@ export function backupFileName(date: Date, appVersion: string, migrationTag: str
   return `sona-${timestampOf(date)}-v${safeNamePart(appVersion)}-${safeNamePart(migrationTag)}.db`
 }
 
+export interface ParseBackupOptions {
+  /**
+   * Quita del *tag* un sufijo final `-<n>` (lo añade `freeName` en
+   * `previous/`; los *tags* de drizzle-kit usan `_`, nunca `-`). ADR 0017 D2.
+   */
+  stripCopySuffix?: boolean
+}
+
 /** Interpreta el nombre de una copia, o null si no sigue el patrón. */
-export function parseBackupFileName(fileName: string): Omit<BackupInfo, 'path'> | null {
+export function parseBackupFileName(
+  fileName: string,
+  { stripCopySuffix = false }: ParseBackupOptions = {}
+): Omit<BackupInfo, 'path'> | null {
   const match = BACKUP_NAME.exec(fileName)
   if (!match) return null
-  const [, day = '', time = '', appVersion = '', migrationTag = ''] = match
+  const [, day = '', time = '', appVersion = '', rawTag = ''] = match
+  const migrationTag = stripCopySuffix ? rawTag.replace(COPY_SUFFIX, '') : rawTag
+  if (migrationTag === '') return null
   const createdAt = new Date(
     Date.UTC(
       Number(day.slice(0, 4)),
@@ -142,48 +182,67 @@ export function parseBackupFileName(fileName: string): Omit<BackupInfo, 'path'> 
   return { fileName, createdAt, appVersion, migrationTag }
 }
 
-/** Copias de `backups/` (solo las que siguen el patrón), de la más reciente a la más antigua. */
-export function listBackups(userDataDir: string): BackupInfo[] {
-  const dir = backupsDir(userDataDir)
-  let names: string[]
-  try {
-    names = readdirSync(dir)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw error
-  }
-  return names
-    .flatMap((fileName) => {
-      const info = parseBackupFileName(fileName)
-      return info ? [{ ...info, path: join(dir, fileName) }] : []
-    })
-    .sort(
-      (a, b) =>
-        b.createdAt.getTime() - a.createdAt.getTime() || b.fileName.localeCompare(a.fileName)
-    )
+/** De la más reciente a la más antigua (y, a igual fecha, por nombre descendente). */
+export function newestFirst(a: BackupInfo, b: BackupInfo): number {
+  return b.createdAt.getTime() - a.createdAt.getTime() || b.fileName.localeCompare(a.fileName)
 }
 
-/** Borra los `.partial` que hayan quedado de un cierre a medias (D3 paso 1). Devuelve cuántos. */
+/**
+ * Copias (ficheros con el patrón de nombre) directamente en `dir`, de la más
+ * reciente a la más antigua. Una carpeta que no existe no tiene copias; otro
+ * error al leerla se lanza.
+ */
+export function listBackupsInDir(dir: string, options: ParseBackupOptions = {}): BackupInfo[] {
+  return namesIn(dir)
+    .flatMap((fileName) => {
+      const info = parseBackupFileName(fileName, options)
+      return info ? [{ ...info, path: join(dir, fileName) }] : []
+    })
+    .sort(newestFirst)
+}
+
+/** Copias de migración: las de `backups/` (solo las que siguen el patrón), más reciente primero. */
+export function listBackups(userDataDir: string): BackupInfo[] {
+  return listBackupsInDir(backupsDir(userDataDir))
+}
+
+/** Copias periódicas (`backups/periodic/`), más reciente primero (ADR 0017 D1). */
+export function listPeriodicBackups(userDataDir: string): BackupInfo[] {
+  return listBackupsInDir(periodicDir(userDataDir))
+}
+
+/** Copias apartadas (`backups/previous/`), más reciente primero; admite el sufijo `-2`… (ADR 0017 D2). */
+export function listPreviousBackups(userDataDir: string): BackupInfo[] {
+  return listBackupsInDir(previousDir(userDataDir), { stripCopySuffix: true })
+}
+
+/**
+ * Copias que ofrece el diálogo de fallo al arrancar (ADR 0017 D2): las de
+ * migración y las periódicas juntas, más reciente primero. Sin `previous/`.
+ */
+export function listRecoveryBackups(userDataDir: string): BackupInfo[] {
+  return [...listBackups(userDataDir), ...listPeriodicBackups(userDataDir)].sort(newestFirst)
+}
+
+/**
+ * Borra los `.partial` que hayan quedado de un cierre a medias (D3 paso 1) en
+ * `backups/`, `backups/periodic/` y `backups/previous/` (ADR 0017 D2).
+ * Devuelve cuántos.
+ */
 export function removePartialBackups(userDataDir: string): number {
-  const dir = backupsDir(userDataDir)
-  let names: string[]
-  try {
-    names = readdirSync(dir)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0
-    throw error
-  }
   let removed = 0
-  for (const name of names) {
-    if (name.startsWith('sona-') && name.endsWith(PARTIAL_SUFFIX)) {
-      rmSync(join(dir, name), { force: true })
-      removed++
+  for (const dir of [backupsDir(userDataDir), periodicDir(userDataDir), previousDir(userDataDir)]) {
+    for (const name of namesIn(dir)) {
+      if (name.startsWith('sona-') && name.endsWith(PARTIAL_SUFFIX)) {
+        rmSync(join(dir, name), { force: true })
+        removed++
+      }
     }
   }
   return removed
 }
 
-function sizeOf(path: string): number {
+export function sizeOf(path: string): number {
   try {
     return statSync(path).size
   } catch {
@@ -206,15 +265,31 @@ export function requiredFreeBytes(userDataDir: string): number {
 }
 
 /**
+ * Bytes que hacen falta para restaurar una copia (ADR 0017 D3 paso 3): la copia
+ * de la BD actual y la copia elegida, `sona.db (+ -wal) + copia + 50 MB`.
+ */
+export function requiredRestoreBytes(userDataDir: string, backupSizeBytes: number): number {
+  const dbPath = databasePath(userDataDir)
+  return (
+    sizeOf(dbPath) +
+    sizeOf(`${dbPath}-wal`) +
+    Math.max(0, backupSizeBytes) +
+    FREE_SPACE_MARGIN_BYTES
+  )
+}
+
+/**
  * Comprueba que hay espacio para la copia y la migración (D1 paso 1). Lanza
  * `StorageFailureError` `disk-full` sin tocar nada. Si no se puede medir el
  * espacio, no bloquea: `VACUUM INTO` fallaría con `SQLITE_FULL` si faltara.
+ * `required` sustituye a la fórmula de la copia y la migración (restaurar usa
+ * `requiredRestoreBytes`).
  */
 export function ensureFreeSpace(
   userDataDir: string,
-  readFree: FreeSpaceReader = readFreeSpace
+  readFree: FreeSpaceReader = readFreeSpace,
+  required: number = requiredFreeBytes(userDataDir)
 ): { measured: boolean } {
-  const required = requiredFreeBytes(userDataDir)
   let free: number
   try {
     free = readFree(userDataDir)
@@ -266,6 +341,12 @@ export interface CreateBackupOptions {
   appVersion: string
   /** tag de la última migración aplicada. */
   migrationTag: string
+  /**
+   * Carpeta de destino (por defecto `backups/`, las de migración). ADR 0017:
+   * `backups/periodic/` para las periódicas y `backups/previous/` para la
+   * copia de la BD actual antes de restaurar otra.
+   */
+  dir?: string
   now?: Date
   /** Para los tests. */
   openReadonly?: (filePath: string) => RawConnection
@@ -282,10 +363,10 @@ export function createBackup({
   userDataDir,
   appVersion,
   migrationTag,
+  dir = backupsDir(userDataDir),
   now = new Date(),
   openReadonly = openReadonlyDatabase
 }: CreateBackupOptions): string {
-  const dir = backupsDir(userDataDir)
   mkdirSync(dir, { recursive: true })
   const finalPath = join(dir, backupFileName(now, appVersion, migrationTag))
   if (existsSync(finalPath)) throw new Error('Ya existe una copia con ese nombre')
@@ -317,23 +398,33 @@ export function createBackup({
   }
 }
 
-/**
- * Borra las copias más antiguas y deja `keep` (D1). Solo toca ficheros con el
- * patrón de nombre directamente en `backups/`, nunca `damaged/` ni `previous/`. Llamar **solo** tras una migración que
- * haya terminado bien. Devuelve los nombres borrados.
- */
-export function rotateBackups(userDataDir: string, keep = BACKUPS_TO_KEEP): string[] {
-  const stale = listBackups(userDataDir).slice(keep)
+function removeStale(backups: BackupInfo[], keep: number): string[] {
+  const stale = backups.slice(keep)
   for (const backup of stale) rmSync(backup.path, { force: true })
   return stale.map((backup) => backup.fileName)
 }
 
-function damagedDir(userDataDir: string): string {
-  return join(backupsDir(userDataDir), DAMAGED_DIR_NAME)
+/**
+ * Borra las copias de migración más antiguas y deja `keep` (D1). Solo toca
+ * ficheros con el patrón de nombre directamente en `backups/`, nunca
+ * `periodic/`, `damaged/` ni `previous/`. Llamar **solo** tras una migración
+ * que haya terminado bien. Devuelve los nombres borrados.
+ */
+export function rotateBackups(userDataDir: string, keep = BACKUPS_TO_KEEP): string[] {
+  return removeStale(listBackups(userDataDir), keep)
 }
 
-function previousDir(userDataDir: string): string {
-  return join(backupsDir(userDataDir), PREVIOUS_DIR_NAME)
+/**
+ * Borra las copias periódicas más antiguas y deja `keep` (ADR 0017 D1). Solo
+ * toca ficheros con el patrón de nombre directamente en `backups/periodic/`.
+ * Llamar **solo** tras una copia periódica que haya ido bien. Devuelve los
+ * nombres borrados.
+ */
+export function rotatePeriodicBackups(
+  userDataDir: string,
+  keep = PERIODIC_BACKUPS_TO_KEEP
+): string[] {
+  return removeStale(listPeriodicBackups(userDataDir), keep)
 }
 
 /** Un nombre libre en `dir` para `fileName` (`x.db`, `x-2.db`, `x-3.db`…). */
@@ -350,8 +441,9 @@ function freeName(dir: string, fileName: string): string {
 export type RenameFile = (from: string, to: string) => void
 
 /**
- * Aparta las copias de `backups/` (las que siguen el patrón) a
- * `backups/previous/` sin pisar ninguna (sufijo `-2`, `-3`…). Se llama justo
+ * Aparta las copias de `backups/` y de `backups/periodic/` (las que siguen el
+ * patrón; ADR 0017 D2) a `backups/previous/` sin pisar ninguna (sufijo `-2`,
+ * `-3`…). Se llama justo
  * antes de crear una BD vacía (`startEmpty`), para que la rotación de las
  * copias de la BD nueva nunca borre las de la anterior.
  *
@@ -364,7 +456,7 @@ export function moveBackupsToPrevious(
   userDataDir: string,
   rename: RenameFile = renameSync
 ): string[] {
-  const backups = listBackups(userDataDir)
+  const backups = [...listBackups(userDataDir), ...listPeriodicBackups(userDataDir)]
   if (backups.length === 0) return []
   const dir = previousDir(userDataDir)
   mkdirSync(dir, { recursive: true })

@@ -3,7 +3,12 @@
  * `app.whenReady()`** y antes del idioma (ADR 0012 D3), porque `ui.locale` se
  * lee de la tabla `settings`. Todo síncrono:
  *
- * 1. Borra los `backups/*.partial` que hayan quedado.
+ * 1. Borra los `.partial` de `backups/`, `periodic/` y `previous/` que hayan
+ *    quedado, y los restos de una restauración a medias (`sona.db.restoring`).
+ * 0. (ADR 0017 D3) Si hay una restauración pendiente (marcador
+ *    `sona.db.restore-pending`, pedida desde Ajustes), la aplica sin conexión
+ *    abierta: copia la BD actual a `backups/previous/` y pone la elegida en su
+ *    lugar. Si va bien, el resto del arranque sigue como `restored`.
  * 2. Si falta `sona.db` pero hay rastro de que existió (marcador, copias,
  *    `damaged/`, `previous/`), falla (`missing`) **sin crear** una BD vacía,
  *    salvo que la usuaria haya elegido "Empezar con una base de datos vacía"
@@ -21,6 +26,9 @@
  *    vuelven a quedar activas, la BD ya está migrada: cierra y reabre la
  *    conexión (que las activa) en vez de darlo por migración fallida.
  * 6. Rota las copias (solo si se hizo una y la migración fue bien).
+ * 6b. (ADR 0017 D1) Copia periódica si toca (cada 7 días) y rotación de las
+ *    periódicas. Nunca hace fallar el arranque. No se hace con una BD creada
+ *    en este arranque, con `startEmpty` ni con `restored`.
  * 7. Copia una vez `settings.json` a la tabla `settings`, escribe el marcador
  *    de BD creada (si falta) y devuelve el almacén.
  *
@@ -64,6 +72,13 @@ import {
   type StoragePhase
 } from './failure'
 import { applyMigrations, ForeignKeysNotRestoredError, readMigrationState } from './migrator'
+import {
+  applyPendingRestore,
+  removeRestoreLeftovers,
+  type ApplyPendingRestoreOptions,
+  type PendingRestoreResult
+} from './pendingRestore'
+import { runPeriodicBackup, type PeriodicBackupOptions } from './periodicBackup'
 import { createSqliteSettingsStore, insertMissingSettings } from './repositories/settings'
 
 export { DATABASE_FILE_NAME } from './backup'
@@ -81,6 +96,8 @@ export interface StorageStartupDeps {
   createBackup: (options: CreateBackupOptions) => string
   readFreeSpace: FreeSpaceReader
   moveBackupsToPrevious: (userDataDir: string) => string[]
+  applyPendingRestore: (options: ApplyPendingRestoreOptions) => PendingRestoreResult | null
+  runPeriodicBackup: (options: PeriodicBackupOptions) => string | null
   now: () => Date
 }
 
@@ -110,6 +127,12 @@ export interface StorageStartupOptions {
 
 interface StorageBase {
   readonly settings: SettingsStore
+  /**
+   * Resultado de la restauración pedida desde Ajustes que se ha intentado en
+   * este arranque (ADR 0017 D3), o null si no había ninguna. `index.ts` lo
+   * muestra en un diálogo nativo antes de abrir la ventana.
+   */
+  readonly pendingRestore: PendingRestoreResult | null
   /** Cierra la BD (al salir de la app). Se puede llamar más de una vez. */
   close(): void
 }
@@ -117,8 +140,10 @@ interface StorageBase {
 export interface StorageReady extends StorageBase {
   readonly status: 'ready'
   readonly database: DatabaseConnection
-  /** Ruta de la copia hecha en este arranque, si se hizo. */
+  /** Ruta de la copia de migración hecha en este arranque, si se hizo. */
   readonly backupPath: string | null
+  /** Ruta de la copia periódica hecha en este arranque, si se hizo (ADR 0017 D1). */
+  readonly periodicBackupPath: string | null
 }
 
 export interface StorageFailed extends StorageBase {
@@ -133,6 +158,8 @@ const DEFAULT_DEPS: StorageStartupDeps = {
   createBackup,
   readFreeSpace,
   moveBackupsToPrevious,
+  applyPendingRestore,
+  runPeriodicBackup,
   now: () => new Date()
 }
 
@@ -165,16 +192,43 @@ export function startStorage({
   const legacyPath = join(userDataDir, LEGACY_SETTINGS_FILE_NAME)
   const databaseFile = join(userDataDir, DATABASE_FILE_NAME)
 
-  // 1. Restos de una copia a medias. No impide arrancar.
+  // 1. Restos de una copia o una restauración a medias. No impide arrancar.
   try {
     removePartialBackups(userDataDir)
   } catch (error) {
     logger.warn('db: no se pudieron borrar copias a medias', errorCode(error))
   }
+  try {
+    removeRestoreLeftovers(userDataDir)
+  } catch (error) {
+    logger.warn('db: no se pudieron borrar restos de una restauración', errorCode(error))
+  }
+
+  // 0. Restauración pendiente (ADR 0017 D3), sin conexión abierta. Nunca lanza.
+  let pendingRestore: PendingRestoreResult | null
+  try {
+    pendingRestore = deps.applyPendingRestore({
+      userDataDir,
+      migrationsFolder,
+      appVersion,
+      now: deps.now(),
+      logger,
+      openDatabase: deps.openDatabase,
+      createBackup: deps.createBackup,
+      readFreeSpace: deps.readFreeSpace
+    })
+  } catch (error) {
+    pendingRestore = { status: 'failed', code: errorCode(error) }
+  }
+  const isRestored = restored || pendingRestore?.status === 'restored'
 
   let phase: StoragePhase = 'open'
   let database: DatabaseConnection | null = null
   let backupPath: string | null = null
+  /** ¿Tenía la BD alguna migración antes de este arranque? (si no, es nueva: nada que copiar). */
+  let hadMigrations: boolean
+  /** tag de la última migración aplicada tras migrar (para la copia periódica). */
+  let currentTag: string
   try {
     // 2. No crear una BD vacía por error; abrir, PRAGMA y FK activas.
     if (!existsSync(databaseFile)) {
@@ -205,10 +259,12 @@ export function startStorage({
         'La BD es de una versión más nueva de Sona'
       )
     }
+    hadMigrations = state.lastAppliedMillis !== null
+    currentTag = state.pending.at(-1)?.tag ?? state.lastAppliedTag ?? 'unknown'
 
     if (state.pending.length > 0) {
       // 4. Copia antes de migrar (solo si hay algo que guardar).
-      if (state.lastAppliedMillis !== null && !restored) {
+      if (state.lastAppliedMillis !== null && !isRestored) {
         phase = 'check'
         const space = ensureFreeSpace(userDataDir, deps.readFreeSpace)
         if (!space.measured) logger.warn('db: no se pudo medir el espacio libre del disco')
@@ -261,6 +317,7 @@ export function startStorage({
     return {
       status: 'failed',
       failure,
+      pendingRestore,
       settings: fallbackSettings(legacyPath, logger),
       close: () => {}
     }
@@ -276,8 +333,24 @@ export function startStorage({
     }
   }
 
-  // 7. Ajustes anteriores a la BD.
   const connection = database
+
+  // 6b. Copia periódica (ADR 0017 D1). Nunca hace fallar el arranque.
+  let periodicBackupPath: string | null = null
+  if (hadMigrations && !startEmpty && !isRestored) {
+    periodicBackupPath = deps.runPeriodicBackup({
+      sqlite: connection.sqlite,
+      userDataDir,
+      appVersion,
+      migrationTag: currentTag,
+      now: deps.now(),
+      logger,
+      createBackup: deps.createBackup,
+      readFreeSpace: deps.readFreeSpace
+    })
+  }
+
+  // 7. Ajustes anteriores a la BD.
   migrateLegacySettingsFile({
     filePath: legacyPath,
     insertMissing: (values) => {
@@ -297,6 +370,8 @@ export function startStorage({
     status: 'ready',
     database: connection,
     backupPath,
+    periodicBackupPath,
+    pendingRestore,
     settings: createSqliteSettingsStore(connection.db),
     close: () => connection.close()
   }

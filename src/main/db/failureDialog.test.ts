@@ -27,6 +27,8 @@ const READY: StorageReady = {
   status: 'ready',
   database: {} as DatabaseConnection,
   backupPath: null,
+  periodicBackupPath: null,
+  pendingRestore: null,
   settings: createMemorySettingsStore(),
   close: () => undefined
 }
@@ -35,6 +37,7 @@ function failed(failure: StorageFailure): StorageRuntime {
   return {
     status: 'failed',
     failure,
+    pendingRestore: null,
     settings: createMemorySettingsStore(),
     close: () => undefined
   }

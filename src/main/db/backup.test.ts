@@ -22,14 +22,20 @@ import {
   FREE_SPACE_MARGIN_BYTES,
   hasPreviousDatabaseTraces,
   listBackups,
+  listPeriodicBackups,
+  listPreviousBackups,
+  listRecoveryBackups,
   moveBackupsToPrevious,
   moveDatabaseToDamaged,
   parseBackupFileName,
+  PERIODIC_DIR_NAME,
   PREVIOUS_DIR_NAME,
   removePartialBackups,
   requiredFreeBytes,
+  requiredRestoreBytes,
   restoreBackup,
-  rotateBackups
+  rotateBackups,
+  rotatePeriodicBackups
 } from './backup'
 import { openReadonlyDatabase, type DatabaseConnection, type RawSqlite } from './client'
 import { StorageFailureError } from './failure'
@@ -422,5 +428,124 @@ describe('apartar las copias de la BD anterior a previous/ (empezar con una BD v
     expect(rotateBackups(dir).sort()).toEqual([newer[0], newer[1]].sort())
     expect(listBackups(dir)).toHaveLength(3)
     expect(readdirSync(previous()).sort()).toEqual([...names].sort())
+  })
+})
+
+describe('copias periódicas y previous/ (ADR 0017 D2)', () => {
+  const periodic = (): string => join(backups(), PERIODIC_DIR_NAME)
+  const previous = (): string => join(backups(), PREVIOUS_DIR_NAME)
+  const day = (n: number): Date => new Date(Date.UTC(2026, 10, n))
+
+  function put(folder: string, name: string): string {
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, name), 'copia')
+    return name
+  }
+
+  it('createBackup con dir escribe la copia validada en esa carpeta', () => {
+    const { sqlite } = openSona()
+    const path = createBackup({
+      sqlite,
+      userDataDir: dir,
+      appVersion: '0.4.0',
+      migrationTag: '0000_init',
+      dir: periodic(),
+      now: NOW
+    })
+    expect(path).toBe(join(periodic(), backupFileName(NOW, '0.4.0', '0000_init')))
+    expect(readSetting(path)).toBe('en-GB')
+    expect(listBackups(dir)).toEqual([])
+    expect(listPeriodicBackups(dir).map((b) => b.path)).toEqual([path])
+  })
+
+  it('rotateBackups solo rota backups/ y rotatePeriodicBackups solo periodic/', () => {
+    const migration = [1, 2, 3, 4].map((n) =>
+      put(backups(), backupFileName(day(n), '0.1.0', '0000_init'))
+    )
+    const periodics = [1, 2, 3, 4, 5].map((n) =>
+      put(periodic(), backupFileName(day(n), '0.1.0', '0000_init'))
+    )
+    const kept = [1, 2, 3, 4, 5].map((n) =>
+      put(previous(), backupFileName(day(n), '0.1.0', '0000_init'))
+    )
+
+    expect(rotateBackups(dir)).toEqual([migration[0]])
+    expect(readdirSync(periodic())).toHaveLength(5)
+
+    expect(rotatePeriodicBackups(dir).sort()).toEqual([periodics[0], periodics[1]].sort())
+    expect(listPeriodicBackups(dir).map((b) => b.fileName)).toEqual([
+      periodics[4],
+      periodics[3],
+      periodics[2]
+    ])
+    expect(listBackups(dir)).toHaveLength(3)
+    expect(readdirSync(previous()).sort()).toEqual([...kept].sort())
+  })
+
+  it('parseBackupFileName quita el sufijo -<n> del tag solo si se pide', () => {
+    const name = 'sona-20261205-213000-v0.3.0-0002_add_audio_takes-2.db'
+    expect(parseBackupFileName(name)?.migrationTag).toBe('0002_add_audio_takes-2')
+    expect(parseBackupFileName(name, { stripCopySuffix: true })).toMatchObject({
+      appVersion: '0.3.0',
+      migrationTag: '0002_add_audio_takes'
+    })
+  })
+
+  it('listPreviousBackups lista también las renombradas con -2, -3…', () => {
+    const base = backupFileName(day(1), '0.1.0', '0000_init')
+    put(previous(), base)
+    put(previous(), base.replace(/\.db$/, '-2.db'))
+    put(previous(), 'sona-20261101-000000.db') // como las de damaged/: no es una copia
+    expect(listPreviousBackups(dir).map((b) => b.migrationTag)).toEqual(['0000_init', '0000_init'])
+  })
+
+  it('listRecoveryBackups junta migración y periódicas (sin previous/), más reciente primero', () => {
+    const m = put(backups(), backupFileName(day(2), '0.1.0', '0000_init'))
+    const p = put(periodic(), backupFileName(day(3), '0.1.0', '0000_init'))
+    const p2 = put(periodic(), backupFileName(day(1), '0.1.0', '0000_init'))
+    put(previous(), backupFileName(day(9), '0.1.0', '0000_init'))
+    expect(listRecoveryBackups(dir).map((b) => b.fileName)).toEqual([p, m, p2])
+  })
+
+  it('removePartialBackups limpia también periodic/ y previous/', () => {
+    const name = `${backupFileName(NOW, '0.1.0', '0000_init')}.partial`
+    put(backups(), name)
+    put(periodic(), name)
+    put(previous(), name)
+    put(previous(), 'otra.partial')
+    expect(removePartialBackups(dir)).toBe(3)
+    expect(readdirSync(periodic())).toEqual([])
+    expect(readdirSync(previous())).toEqual(['otra.partial'])
+  })
+
+  it('una copia periódica cuenta como rastro de una BD anterior', () => {
+    expect(hasPreviousDatabaseTraces(dir)).toBe(false)
+    put(periodic(), backupFileName(NOW, '0.1.0', '0000_init'))
+    expect(hasPreviousDatabaseTraces(dir)).toBe(true)
+  })
+
+  it('moveBackupsToPrevious aparta también las periódicas, sin pisar ninguna', () => {
+    const same = backupFileName(day(1), '0.1.0', '0000_init')
+    put(backups(), same)
+    put(periodic(), same)
+    const other = put(periodic(), backupFileName(day(2), '0.1.0', '0000_init'))
+    const moved = moveBackupsToPrevious(dir)
+    expect(moved).toHaveLength(3)
+    expect(readdirSync(previous()).sort()).toEqual(
+      [same, same.replace(/\.db$/, '-2.db'), other].sort()
+    )
+    expect(listBackups(dir)).toEqual([])
+    expect(listPeriodicBackups(dir)).toEqual([])
+  })
+
+  it('requiredRestoreBytes = sona.db + -wal + copia + 50 MB', () => {
+    writeFileSync(databasePath(dir), Buffer.alloc(1000))
+    writeFileSync(`${databasePath(dir)}-wal`, Buffer.alloc(200))
+    expect(requiredRestoreBytes(dir, 3000)).toBe(4200 + FREE_SPACE_MARGIN_BYTES)
+  })
+
+  it('ensureFreeSpace acepta otra cantidad requerida', () => {
+    expect(() => ensureFreeSpace(dir, () => 100, 101)).toThrow(StorageFailureError)
+    expect(ensureFreeSpace(dir, () => 101, 101)).toEqual({ measured: true })
   })
 })

@@ -9,6 +9,7 @@ import type {
   AiSpendSettings,
   AiSpendSettingsPatch
 } from '../ai/spend'
+import type { BackupEntry, BackupList } from '../backups/schema'
 import type { Library } from '../domain/library'
 import type { CreateCoverInput, CreateOriginalInput, SongSummary } from '../domain/song'
 import type { I18nSettings } from '../i18n/schema'
@@ -57,7 +58,9 @@ describe('SonaApi', () => {
   })
 
   it('solo tiene los dominios del contrato', () => {
-    expectTypeOf<keyof SonaApi>().toEqualTypeOf<'app' | 'i18n' | 'appearance' | 'ai' | 'songs'>()
+    expectTypeOf<keyof SonaApi>().toEqualTypeOf<
+      'app' | 'i18n' | 'appearance' | 'ai' | 'songs' | 'backups'
+    >()
     expectTypeOf<keyof SonaApi['app']>().toEqualTypeOf<'getVersion'>()
     expectTypeOf<keyof SonaApi['i18n']>().toEqualTypeOf<'getSettings' | 'setSettings'>()
     expectTypeOf<keyof SonaApi['appearance']>().toEqualTypeOf<
@@ -76,6 +79,48 @@ describe('SonaApi', () => {
     >()
     expectTypeOf<keyof SonaApi['songs']>().toEqualTypeOf<
       'createCover' | 'createOriginal' | 'get' | 'list'
+    >()
+    expectTypeOf<keyof SonaApi['backups']>().toEqualTypeOf<'list' | 'restore' | 'openFolder'>()
+  })
+
+  it('backups (SONA-41, ADR 0017 D5): sin rutas, con id opaco y errores propios', () => {
+    type Generic = 'INVALID_INPUT' | 'INTERNAL'
+    expectTypeOf<SonaApi['backups']['list']>().toEqualTypeOf<
+      () => Promise<IpcResult<BackupList, 'FILE_ACCESS_DENIED' | Generic>>
+    >()
+    expectTypeOf<SonaApi['backups']['restore']>().toEqualTypeOf<
+      (input: {
+        id: string
+      }) => Promise<
+        IpcResult<
+          { restarting: true },
+          | 'NOT_FOUND'
+          | 'BACKUP_INVALID'
+          | 'BACKUP_NEWER_VERSION'
+          | 'DISK_FULL'
+          | 'FILE_ACCESS_DENIED'
+          | 'RESTORE_ALREADY_PENDING'
+          | Generic
+        >
+      >
+    >()
+    expectTypeOf<SonaApi['backups']['openFolder']>().toEqualTypeOf<
+      () => Promise<IpcResult<null, 'OPEN_FOLDER_FAILED' | Generic>>
+    >()
+    expectTypeOf<BackupEntry>().toEqualTypeOf<{
+      id: string
+      kind: 'periodic' | 'migration' | 'previous'
+      createdAt: string
+      appVersion: string
+      schemaTag: string
+      sizeBytes: number
+      restorable: boolean
+    }>()
+    expectTypeOf<IpcError<'RESTORE_ALREADY_PENDING'>>().toEqualTypeOf<
+      { code: 'RESTORE_ALREADY_PENDING'; message: string } & { details?: never }
+    >()
+    expectTypeOf<IpcError<'DISK_FULL'>>().toEqualTypeOf<
+      { code: 'DISK_FULL'; message: string } & { details: { requiredMb: number } }
     >()
   })
 
