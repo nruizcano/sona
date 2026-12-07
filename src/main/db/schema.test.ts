@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { eq, getTableName, is, sql } from 'drizzle-orm'
 import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { afterEach, describe, expect, it } from 'vitest'
+import { ARRANGEMENT_ORIGINS } from '@shared/domain/arrangement'
 import { SONG_KINDS } from '@shared/domain/song'
 import { SUPPORTED_LOCALES } from '@shared/i18n/locales'
 import type { DatabaseConnection } from './client'
@@ -98,6 +99,10 @@ describe('esquema', () => {
 
   it('SONG_KINDS coincide con el del dominio compartido', () => {
     expect([...schema.SONG_KINDS]).toEqual([...SONG_KINDS])
+  })
+
+  it('ARRANGEMENT_ORIGINS coincide con el del dominio compartido', () => {
+    expect([...schema.ARRANGEMENT_ORIGINS]).toEqual([...ARRANGEMENT_ORIGINS])
   })
 
   it('rellena id y fechas por defecto y guarda JSON', () => {

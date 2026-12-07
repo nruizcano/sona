@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { describe, expect, it } from 'vitest'
+import type { LibrarySong } from '../domain/library'
 import type { CreateOriginalInput, SongSummary } from '../domain/song'
 import type { Appearance } from '../ui/appearance'
 import type { IpcEventPayload, IpcInput, IpcOutput } from './api'
@@ -63,6 +64,38 @@ const ORIGINAL_SUMMARY: SongSummary = {
   tempo: { bpm: 72 },
   createdAt: '2026-12-07T10:00:00.000Z',
   updatedAt: '2026-12-07T10:00:00.000Z'
+}
+
+const ARRANGEMENT_ID = '7d1e2f3a-4b5c-4d6e-8f70-819a2b3c4d5e'
+
+const LIBRARY_SONG_ONLY_SHEET: LibrarySong = {
+  id: SONG_ID,
+  kind: 'original',
+  title: 'Nana para Lúa',
+  artist: null,
+  key: { tonic: 'Eb', mode: 'major' },
+  arrangementCount: 0,
+  lastEditedAt: '2026-12-07T10:00:00.000Z',
+  arrangements: []
+}
+
+const LIBRARY_SONG_WITH_ARRANGEMENT: LibrarySong = {
+  id: SONG_ID,
+  kind: 'cover',
+  title: 'Clair de lune',
+  artist: 'Claude Debussy',
+  key: null,
+  arrangementCount: 1,
+  lastEditedAt: '2026-12-08T09:30:00.000Z',
+  arrangements: [
+    {
+      id: ARRANGEMENT_ID,
+      name: 'Sencillo',
+      origin: 'imported',
+      key: { tonic: 'Db', mode: 'major' },
+      updatedAt: '2026-12-08T09:30:00.000Z'
+    }
+  ]
 }
 
 const ORIGINAL_INPUT: CreateOriginalInput = {
@@ -296,6 +329,40 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
     invalidInputs: [undefined, {}, { id: 'abc' }, { id: 1 }, SONG_ID, { id: SONG_ID, extra: 1 }],
     validOutputs: [COVER_SUMMARY, ORIGINAL_SUMMARY],
     invalidOutputs: [undefined, null, { id: SONG_ID }]
+  },
+  'songs:list': {
+    validInputs: [undefined],
+    invalidInputs: [null, {}, { sort: 'title' }, 'all', 1],
+    validOutputs: [
+      { songs: [] },
+      { songs: [LIBRARY_SONG_WITH_ARRANGEMENT, LIBRARY_SONG_ONLY_SHEET] }
+    ],
+    invalidOutputs: [
+      undefined,
+      [],
+      [LIBRARY_SONG_ONLY_SHEET],
+      { songs: [{ ...LIBRARY_SONG_ONLY_SHEET, lastEditedAt: '7/12/2026' }] },
+      { songs: [{ ...LIBRARY_SONG_ONLY_SHEET, arrangementCount: -1 }] },
+      // El número de arreglos debe coincidir con la lista.
+      { songs: [{ ...LIBRARY_SONG_ONLY_SHEET, arrangementCount: 1 }] },
+      { songs: [{ ...LIBRARY_SONG_ONLY_SHEET, arrangements: undefined }] },
+      {
+        songs: [
+          {
+            ...LIBRARY_SONG_WITH_ARRANGEMENT,
+            arrangements: [{ ...LIBRARY_SONG_WITH_ARRANGEMENT.arrangements[0], origin: 'edited' }]
+          }
+        ]
+      },
+      {
+        songs: [
+          {
+            ...LIBRARY_SONG_WITH_ARRANGEMENT,
+            arrangements: [{ ...LIBRARY_SONG_WITH_ARRANGEMENT.arrangements[0], name: '' }]
+          }
+        ]
+      }
+    ]
   }
 }
 

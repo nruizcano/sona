@@ -19,7 +19,7 @@ Como arreglista, quiero ver mis canciones con sus arreglos para retomar lo que e
 - CA2: Al desplegar una canción veo sus arreglos: nombre, origen, tonalidad del arreglo y última edición.
 - CA3: Las canciones sin arreglos aparecen como "Solo ficha".
 - CA4: Por defecto, el orden es la última edición, de la más reciente a la más antigua.
-- CA5: Si la librería está vacía, veo un mensaje y "Crear tu primer arreglo".
+- CA5: Si la librería está vacía, veo un mensaje y "Crea tu primera canción" (en M1 se crean canciones, no arreglos; decisión de la autora, 2026-12-07).
 
 ### H-011 Filtrar la librería
 Como arreglista, quiero filtrar y buscar para encontrar rápido una partitura.

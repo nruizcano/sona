@@ -62,7 +62,7 @@ flowchart LR
   - Renombrar un arreglo.
   - Borrar un arreglo o una canción. Borrar una canción borra sus arreglos, previa confirmación con el número de arreglos que se borrarán.
 - **Estados:**
-  - Vacía: mensaje de bienvenida y "Crear tu primer arreglo".
+  - Vacía: mensaje de bienvenida y "Crea tu primera canción".
   - Sin resultados, con "Limpiar filtros".
   - Cargando.
 - **Regla:** al guardar la primera edición de una partitura importada, su origen pasa a "arreglo".

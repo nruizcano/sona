@@ -1,5 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type { IpcChannelResult, SonaApi, SonaApiShape, Unsubscribe } from './api'
+import type { Library } from '../domain/library'
 import type { CreateCoverInput, CreateOriginalInput, SongSummary } from '../domain/song'
 import type { I18nSettings } from '../i18n/schema'
 import type { Appearance, AppearancePatch } from '../ui/appearance'
@@ -53,7 +54,9 @@ describe('SonaApi', () => {
     expectTypeOf<keyof SonaApi['appearance']>().toEqualTypeOf<
       'getSettings' | 'setSettings' | 'onSettingsChanged'
     >()
-    expectTypeOf<keyof SonaApi['songs']>().toEqualTypeOf<'createCover' | 'createOriginal' | 'get'>()
+    expectTypeOf<keyof SonaApi['songs']>().toEqualTypeOf<
+      'createCover' | 'createOriginal' | 'get' | 'list'
+    >()
   })
 
   it('songs: crear un cover a mano o una composición y leer la ficha mínima (SONA-24)', () => {
@@ -98,6 +101,43 @@ describe('SonaApi', () => {
       tempo: { bpm: number } | null
       createdAt: string
       updatedAt: string
+    }>()
+  })
+
+  it('songs.list() no recibe argumentos y devuelve la librería (SONA-25)', () => {
+    expectTypeOf<SonaApi['songs']['list']>().toEqualTypeOf<
+      () => Promise<IpcResult<Library, 'INVALID_INPUT' | 'INTERNAL'>>
+    >()
+    type Key = {
+      tonic: string
+      mode:
+        | 'major'
+        | 'minor'
+        | 'ionian'
+        | 'dorian'
+        | 'phrygian'
+        | 'lydian'
+        | 'mixolydian'
+        | 'aeolian'
+        | 'locrian'
+    } | null
+    expectTypeOf<Library>().toEqualTypeOf<{
+      songs: {
+        id: string
+        kind: 'cover' | 'original'
+        title: string
+        artist: string | null
+        key: Key
+        arrangementCount: number
+        lastEditedAt: string
+        arrangements: {
+          id: string
+          name: string
+          origin: 'created' | 'imported'
+          key: Key
+          updatedAt: string
+        }[]
+      }[]
     }>()
   })
 

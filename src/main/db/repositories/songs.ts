@@ -9,8 +9,12 @@
  *
  * En M1 se crea solo la canción con su ficha: ningún arreglo (decisión de la
  * autora, 2026-12-07). Los duplicados (H-020 CA3) no se comprueban aquí.
+ *
+ * La librería (H-010, SONA-25) ya devuelve los arreglos de cada canción, para
+ * que la interfaz los muestre en M2 sin cambiar el contrato.
  */
-import { eq, sql } from 'drizzle-orm'
+import { asc, eq, sql } from 'drizzle-orm'
+import type { Library, LibraryArrangement, LibrarySong } from '@shared/domain/library'
 import {
   normalizeForSearch,
   type CreateCoverInput,
@@ -26,7 +30,7 @@ import {
 } from '@shared/domain/songFacts'
 import { MODES, type Mode } from '@shared/music/format/types'
 import type { SonaDatabase } from '../client'
-import { songFieldValues, songs } from '../schema'
+import { arrangements, songFieldValues, songs } from '../schema'
 
 export interface SongsRepository {
   /** Cover introducido a mano (H-022): título y artista; el resto, vacío. */
@@ -35,6 +39,8 @@ export interface SongsRepository {
   createOriginal(input: CreateOriginalInput): SongSummary
   /** Datos de la ficha mínima, o `undefined` si la canción no existe. */
   getSummary(id: string): SongSummary | undefined
+  /** Librería (H-010): todas las canciones con sus arreglos, ya ordenadas (CA4). */
+  listLibrary(): Library
 }
 
 export interface SongsRepositoryOptions {
@@ -48,12 +54,14 @@ const isMode = (value: string): value is Mode => (MODES as readonly string[]).in
 const isBeatType = (value: number): value is BeatType =>
   (BEAT_TYPES as readonly number[]).includes(value)
 
+/** Tonalidad desnormalizada (`key_tonic`, `key_mode`) → valor (`null` si falta o no es válida). */
+function toKey(tonic: string | null, mode: string | null): KeyValue | null {
+  return tonic !== null && mode !== null && isMode(mode) ? { tonic, mode } : null
+}
+
 /** Columnas desnormalizadas → valores de la ficha mínima (`null` si faltan o no son válidos). */
 function toSummary(row: SongRow): SongSummary {
-  const key: KeyValue | null =
-    row.keyTonic !== null && row.keyMode !== null && isMode(row.keyMode)
-      ? { tonic: row.keyTonic, mode: row.keyMode }
-      : null
+  const key = toKey(row.keyTonic, row.keyMode)
   const timeSignature: TimeSignatureValue | null =
     row.timeBeats !== null && row.timeBeatType !== null && isBeatType(row.timeBeatType)
       ? { beats: row.timeBeats, beatType: row.timeBeatType }
@@ -70,6 +78,21 @@ function toSummary(row: SongRow): SongSummary {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt
   }
+}
+
+/** Comparación de textos sin depender del idioma del sistema (orden estable entre equipos). */
+const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+/** Arreglos: última edición descendente; a igualdad, nombre normalizado y id ascendentes. */
+function compareArrangements(
+  a: { updatedAt: string; nameNorm: string; id: string },
+  b: { updatedAt: string; nameNorm: string; id: string }
+): number {
+  return (
+    compareText(b.updatedAt, a.updatedAt) ||
+    compareText(a.nameNorm, b.nameNorm) ||
+    compareText(a.id, b.id)
+  )
 }
 
 export function createSongsRepository(
@@ -94,8 +117,81 @@ export function createSongsRepository(
     return summary
   }
 
+  /**
+   * Canciones con su número de arreglos y su última edición: el máximo entre
+   * `songs.updated_at` y el `updated_at` de sus arreglos. Las fechas son ISO
+   * 8601 en UTC con el mismo formato, así que se comparan como texto.
+   * `max(a, b)` con dos argumentos es el escalar de SQLite; con uno, el agregado.
+   */
+  const lastEditedAt = sql<string>`max(${songs.updatedAt}, coalesce(max(${arrangements.updatedAt}), ${songs.updatedAt}))`
+  const selectLibrarySongs = db
+    .select({
+      id: songs.id,
+      kind: songs.kind,
+      title: songs.title,
+      artist: songs.artist,
+      keyTonic: songs.keyTonic,
+      keyMode: songs.keyMode,
+      lastEditedAt
+    })
+    .from(songs)
+    .leftJoin(arrangements, eq(arrangements.songId, songs.id))
+    .groupBy(songs.id)
+    .orderBy(sql`${lastEditedAt} desc`, asc(songs.titleNorm), asc(songs.id))
+    .prepare()
+
+  /** Todos los arreglos (una sola consulta: sin N+1). Se ordenan después, en `compareArrangements`. */
+  const selectLibraryArrangements = db
+    .select({
+      id: arrangements.id,
+      songId: arrangements.songId,
+      name: arrangements.name,
+      origin: arrangements.origin,
+      keyTonic: arrangements.keyTonic,
+      keyMode: arrangements.keyMode,
+      updatedAt: arrangements.updatedAt
+    })
+    .from(arrangements)
+    .prepare()
+
+  function listLibrary(): Library {
+    // Las dos lecturas en una transacción: una foto coherente de la BD.
+    return db.transaction(() => {
+      const bySong = new Map<string, (LibraryArrangement & { nameNorm: string })[]>()
+      for (const row of selectLibraryArrangements.all()) {
+        const list = bySong.get(row.songId) ?? []
+        list.push({
+          id: row.id,
+          name: row.name,
+          origin: row.origin,
+          key: toKey(row.keyTonic, row.keyMode),
+          updatedAt: row.updatedAt,
+          nameNorm: normalizeForSearch(row.name)
+        })
+        bySong.set(row.songId, list)
+      }
+      const librarySongs: LibrarySong[] = selectLibrarySongs.all().map((row) => {
+        const list = (bySong.get(row.id) ?? [])
+          .sort(compareArrangements)
+          .map(({ nameNorm: _nameNorm, ...arrangement }) => arrangement)
+        return {
+          id: row.id,
+          kind: row.kind,
+          title: row.title,
+          artist: row.artist,
+          key: toKey(row.keyTonic, row.keyMode),
+          arrangementCount: list.length,
+          lastEditedAt: row.lastEditedAt,
+          arrangements: list
+        }
+      })
+      return { songs: librarySongs }
+    })
+  }
+
   return {
     getSummary,
+    listLibrary,
 
     createCover({ title, artist }) {
       const id = crypto.randomUUID()
