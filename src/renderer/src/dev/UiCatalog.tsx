@@ -4,7 +4,6 @@ import { SUPPORTED_LOCALES, isLocale, type Locale } from '@shared/i18n/locales'
 import {
   CONTRASTS,
   CONTROL_SIZES,
-  DEFAULT_APPEARANCE,
   FONTS,
   MOTIONS,
   TEXT_SIZES,
@@ -16,43 +15,19 @@ import { useFormatters } from '../i18n/format'
 import { LOCALE_NATIVE_NAMES } from '../i18n/localeNames'
 import { useLocale } from '../i18n/useLocale'
 import { usePageTitle } from '../router/usePageTitle'
-import { applyAppearance, snapshotAppearance } from '../theme/appearance'
+import { FONT_NAMES } from '../theme/appearance'
+import { useAppearanceStore } from '../theme/useAppearance'
 import { Select } from '../ui/Select'
 import { ContrastTable } from './ContrastTable'
 import { Gallery } from './Gallery'
 import { ManualChecks } from './ManualChecks'
 import { StageSample } from './StageSample'
 
-/** Nombres de las fuentes: son nombres propios, iguales en los dos idiomas. */
-const FONT_NAMES = {
-  segoe: 'Segoe UI',
-  atkinson: 'Atkinson Hyperlegible Next',
-  lexend: 'Lexend'
-} as const satisfies Record<Appearance['font'], string>
-
-/** Ajustes de partida de la página: los que ya hay en `<html>` (resueltos) o los de por defecto. */
-function initialAppearance(root: HTMLElement): Appearance {
-  const pick = <T extends string>(
-    values: readonly T[],
-    value: string | undefined,
-    fallback: T
-  ): T => values.find((candidate) => candidate === value) ?? fallback
-  const data = root.dataset
-  return {
-    ...DEFAULT_APPEARANCE,
-    contrast: pick(CONTRASTS, data['contrast'], DEFAULT_APPEARANCE.contrast),
-    textSize: pick(TEXT_SIZES, data['textSize'], DEFAULT_APPEARANCE.textSize),
-    textWeight: pick(TEXT_WEIGHTS, data['textWeight'], DEFAULT_APPEARANCE.textWeight),
-    font: pick(FONTS, data['font'], DEFAULT_APPEARANCE.font),
-    controlSize: pick(CONTROL_SIZES, data['controlSize'], DEFAULT_APPEARANCE.controlSize),
-    motion: pick(MOTIONS, data['motion'], DEFAULT_APPEARANCE.motion)
-  }
-}
-
 /**
  * Selectores locales de apariencia e idioma (D7): cambian los `data-*` de
- * `<html>` mientras la página está abierta y los restauran al salir. No llaman
- * a `appearance:setSettings`.
+ * `<html>` mientras la página está abierta (vista previa del almacén de la
+ * apariencia) y, al salir, vuelven los ajustes guardados. No llaman a
+ * `appearance:setSettings`.
  */
 function AppearanceControls({
   appearance,
@@ -252,14 +227,19 @@ export function UiCatalog(): React.JSX.Element {
   const appLocale = useLocale()
   const { t } = useTranslation('uiCatalog')
   usePageTitle(t('title'))
-  const [appearance, setAppearance] = useState(() => initialAppearance(document.documentElement))
+  const store = useAppearanceStore()
+  // Parte de los ajustes guardados (con "Del sistema" sin resolver).
+  const [appearance, setAppearance] = useState(store.getSnapshot)
   const [locale, setLocale] = useState<Locale>(appLocale)
   // Instancia propia de i18next: cambiar el idioma aquí no cambia el de la app.
   const i18n = useMemo(() => createI18n(locale), [locale])
 
-  // Guarda los atributos al entrar y los restaura al salir (no se guarda nada).
-  useEffect(() => snapshotAppearance(document.documentElement), [])
-  useEffect(() => applyAppearance(document.documentElement, appearance), [appearance])
+  // Vista previa sin guardar. Al salir se vuelven a aplicar los ajustes
+  // guardados (también los que hayan cambiado mientras la página estaba abierta).
+  useEffect(() => {
+    store.setPreview(appearance)
+  }, [store, appearance])
+  useEffect(() => () => store.setPreview(null), [store])
 
   return (
     <I18nextProvider i18n={i18n}>

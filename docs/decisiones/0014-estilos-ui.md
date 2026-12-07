@@ -320,7 +320,7 @@ Todos los ajustes forman un bloque **"Apariencia y accesibilidad"** en Ajustes (
 - Pantalla `UiCatalog` en `src/renderer/src/dev/`, accesible **solo en desarrollo** (`import.meta.env.DEV`; no entra en la app empaquetada) desde la navegación de SONA-23 o con un atajo.
 - Muestra cada componente de D2 en todos sus estados (normal, *hover*, foco, deshabilitado, error, cargando), los colores musicales sobre sus fondos (un trozo de cascada, teclado y un compás de VexFlow cuando exista) y **la tabla de contrastes** calculada en vivo (D9).
 - **Claro y oscuro uno al lado del otro**, sin cambiar el tema global: cada mitad lleva `color-scheme: light` o `color-scheme: dark`, y `light-dark()` se resuelve por elemento.
-- Selectores locales (no se guardan) para contraste, tamaño de texto, grosor, fuente, tamaño de controles, movimiento e idioma, que cambian los `data-*` de `<html>`: sirve para recorrer las combinaciones a mano.
+- Selectores locales (no se guardan) para contraste, tamaño de texto, grosor, fuente, tamaño de controles, movimiento e idioma, que cambian los `data-*` de `<html>`: sirve para recorrer las combinaciones a mano. Al salir de la página se vuelven a aplicar los últimos ajustes guardados (SONA-42: vista previa del almacén de apariencia del renderer). Al salir de la página se vuelven a aplicar los últimos ajustes guardados (SONA-42: vista previa del almacén de apariencia del renderer).
 
 ### D8. Reglas de lint
 

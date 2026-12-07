@@ -4,8 +4,11 @@ import { I18nextProvider } from 'react-i18next'
 import type { i18n } from 'i18next'
 import type { ChordNaming, Locale, NoteNaming } from '@shared/i18n/locales'
 import type { I18nSettings } from '@shared/i18n/schema'
+import { DEFAULT_APPEARANCE } from '@shared/ui/appearance'
 import { createI18n } from '../i18n'
 import { I18nSettingsProvider } from '../i18n/I18nSettingsProvider'
+import { createAppearanceStore, type AppearanceStore } from '../theme/appearanceStore'
+import { AppearanceContext } from '../theme/useAppearance'
 
 export interface RenderWithProvidersOptions extends Omit<RenderOptions, 'wrapper'> {
   locale?: Locale
@@ -13,6 +16,12 @@ export interface RenderWithProvidersOptions extends Omit<RenderOptions, 'wrapper
   chordNaming?: ChordNaming
   /** Ajustes iniciales completos (por defecto, coherentes con `locale`). */
   settings?: Partial<I18nSettings>
+  /**
+   * Apariencia de la app (por defecto, la de serie aplicada a un elemento
+   * suelto, para no tocar `<html>`). Los tests que miran los `data-*` de
+   * `<html>` crean el suyo con `createAppearanceStore(document.documentElement, …)`.
+   */
+  appearance?: AppearanceStore
 }
 
 export interface RenderWithProvidersResult extends RenderResult {
@@ -32,7 +41,7 @@ export function createTestI18n(locale: Locale): i18n {
 /**
  * Render de los tests de componentes (ADR 0012 D13): crea una instancia
  * **nueva** de i18next en cada test (sin estado global entre tests) y monta
- * los proveedores de idioma y de preferencias musicales. Todos los tests de
+ * los proveedores de idioma, de preferencias musicales y de apariencia. Todos los tests de
  * componentes la usan en lugar de `render`.
  */
 export function renderWithProviders(
@@ -42,6 +51,7 @@ export function renderWithProviders(
     noteNaming = 'solfege',
     chordNaming = 'american',
     settings,
+    appearance = createAppearanceStore(document.createElement('div'), DEFAULT_APPEARANCE, null),
     ...options
   }: RenderWithProvidersOptions = {}
 ): RenderWithProvidersResult {
@@ -56,7 +66,9 @@ export function renderWithProviders(
   }
   const result = render(
     <I18nextProvider i18n={i18n}>
-      <I18nSettingsProvider initial={initial}>{ui}</I18nSettingsProvider>
+      <I18nSettingsProvider initial={initial}>
+        <AppearanceContext value={appearance}>{ui}</AppearanceContext>
+      </I18nSettingsProvider>
     </I18nextProvider>,
     options
   )

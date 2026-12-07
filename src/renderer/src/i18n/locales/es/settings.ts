@@ -12,8 +12,6 @@ export const settings = {
     language: 'Idioma',
     about: 'Acerca de'
   },
-  // Secciones que aún no tienen contenido.
-  notYetAvailable: 'Esta sección todavía no está disponible.',
   piano: {
     device: 'Piano',
     connectHint: 'Conecta el piano por USB y enciéndelo. Sona lo detecta sin reiniciar.'
@@ -151,6 +149,56 @@ export const settings = {
             'Tiene que estar entre {{min}} y {{max}}. Comprueba que has escrito los dólares que vale 1 €.'
         }
       }
+    }
+  },
+  // Ajustes › Apariencia y accesibilidad (ADR 0014 D5 y D6). Cada cambio se aplica y se guarda al momento.
+  appearance: {
+    intro: 'Los cambios se ven y se guardan al momento.',
+    // Aviso educado (solo para lectores de pantalla) tras guardar un cambio.
+    saved: 'Cambios guardados.',
+    groups: {
+      theme: 'Tema y contraste',
+      text: 'Texto',
+      controls: 'Controles y animaciones'
+    },
+    theme: 'Tema',
+    themeDescription: '«Del sistema» sigue el modo de color de Windows.',
+    themeOptions: {
+      system: 'Del sistema',
+      light: 'Claro',
+      dark: 'Oscuro'
+    },
+    contrast: 'Alto contraste',
+    contrastDescription:
+      'Refuerza el contraste del texto y los bordes de los controles, en el tema claro y en el oscuro. «Del sistema» lo activa cuando Windows pide más contraste.',
+    contrastOptions: {
+      system: 'Del sistema',
+      high: 'Activado',
+      standard: 'Desactivado'
+    },
+    textSize: 'Tamaño del texto',
+    textSizeDescription:
+      'Toda la interfaz crece con el texto, salvo la partitura, que tiene su propio zoom.',
+    textWeight: 'Grosor del texto',
+    textWeightOptions: {
+      normal: 'Normal',
+      bold: 'Negrita'
+    },
+    font: 'Fuente',
+    fontDescription: 'Elige la que te resulte más cómoda de leer. La partitura no cambia.',
+    controlSize: 'Tamaño de los controles',
+    controlSizeDescription: 'Botones, campos, selectores, casillas y pestañas.',
+    controlSizeOptions: {
+      compact: 'Compactos',
+      normal: 'Normales',
+      large: 'Grandes'
+    },
+    motion: 'Animaciones',
+    motionDescription: '«Del sistema» sigue a Efectos de animación de Windows.',
+    motionOptions: {
+      system: 'Del sistema',
+      reduce: 'Reducidas',
+      normal: 'Normales'
     }
   },
   language: 'Idioma',

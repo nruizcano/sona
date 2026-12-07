@@ -118,15 +118,11 @@ export function applyAppearance(
   }
 }
 
-/** Guarda los atributos actuales de `root` para restaurarlos después (página de muestra). */
-export function snapshotAppearance(root: HTMLElement): () => void {
-  const saved = APPEARANCE_ATTRIBUTES.map((name) => [name, root.getAttribute(name)] as const)
-  return () => {
-    for (const [name, value] of saved) {
-      if (value === null) root.removeAttribute(name)
-      else root.setAttribute(name, value)
-    }
-  }
+/** Nombres de las fuentes: son nombres propios, iguales en los dos idiomas. */
+export const FONT_NAMES: Readonly<Record<FontChoice, string>> = {
+  segoe: 'Segoe UI',
+  atkinson: 'Atkinson Hyperlegible Next',
+  lexend: 'Lexend'
 }
 
 /** Familia CSS de cada fuente elegible (la que hay que esperar antes del primer render). */

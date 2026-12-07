@@ -12,7 +12,6 @@ export const settings = {
     language: 'Language',
     about: 'About'
   },
-  notYetAvailable: 'This section is not available yet.',
   piano: {
     device: 'Piano',
     connectHint: 'Connect the piano by USB and switch it on. Sona detects it without restarting.'
@@ -134,6 +133,54 @@ export const settings = {
             'It must be between {{min}} and {{max}}. Check that you entered how many dollars €1 is worth.'
         }
       }
+    }
+  },
+  appearance: {
+    intro: 'Changes are shown and saved straight away.',
+    saved: 'Changes saved.',
+    groups: {
+      theme: 'Theme and contrast',
+      text: 'Text',
+      controls: 'Controls and animations'
+    },
+    theme: 'Theme',
+    themeDescription: '‘System’ follows the Windows colour mode.',
+    themeOptions: {
+      system: 'System',
+      light: 'Light',
+      dark: 'Dark'
+    },
+    contrast: 'High contrast',
+    contrastDescription:
+      'Strengthens the contrast of text and control borders, in both the light and the dark theme. ‘System’ turns it on when Windows asks for more contrast.',
+    contrastOptions: {
+      system: 'System',
+      high: 'On',
+      standard: 'Off'
+    },
+    textSize: 'Text size',
+    textSizeDescription:
+      'The whole interface grows with the text, except the score, which has its own zoom.',
+    textWeight: 'Text weight',
+    textWeightOptions: {
+      normal: 'Normal',
+      bold: 'Bold'
+    },
+    font: 'Font',
+    fontDescription: 'Choose the one you find most comfortable to read. The score does not change.',
+    controlSize: 'Control size',
+    controlSizeDescription: 'Buttons, fields, drop-down lists, checkboxes and tabs.',
+    controlSizeOptions: {
+      compact: 'Compact',
+      normal: 'Normal',
+      large: 'Large'
+    },
+    motion: 'Animations',
+    motionDescription: '‘System’ follows Animation effects in Windows.',
+    motionOptions: {
+      system: 'System',
+      reduce: 'Reduced',
+      normal: 'Normal'
     }
   },
   language: 'Language',

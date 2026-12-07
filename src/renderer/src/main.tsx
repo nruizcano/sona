@@ -11,7 +11,9 @@ import { loadI18nSettings } from './i18n/loadSettings'
 import { createMidiConnectionStore } from './midi/connection'
 import { MidiConnectionContext } from './midi/useMidiConnection'
 import { router } from './router/router'
-import { applyAppearance, loadAppearanceSettings, waitForFont } from './theme/appearance'
+import { loadAppearanceSettings, waitForFont } from './theme/appearance'
+import { createAppearanceStore, followAppearanceChanges } from './theme/appearanceStore'
+import { AppearanceContext } from './theme/useAppearance'
 
 /**
  * Arranque: antes del primer render se leen, en paralelo, los ajustes de
@@ -28,17 +30,11 @@ async function bootstrap(container: HTMLElement): Promise<void> {
   const i18n = createI18n(settings.effectiveLocale)
   applyDocumentLanguage(settings.effectiveLocale)
 
-  const root = document.documentElement
-  let disposeAppearance = applyAppearance(root, appearance)
-  // Los cambios guardados desde Ajustes (o desde otra ventana) se aplican al momento.
-  try {
-    window.sona.appearance.onSettingsChanged((next) => {
-      disposeAppearance()
-      disposeAppearance = applyAppearance(root, next)
-    })
-  } catch (error) {
-    console.error('[ipc] appearance:settingsChanged no disponible', error)
-  }
+  // Aplica los data-* de <html> ya, antes del primer render. El almacén es el
+  // estado global de la apariencia: lo actualizan Ajustes al guardar y el
+  // evento de main, que también llega si el cambio viene de otra ventana.
+  const appearanceStore = createAppearanceStore(document.documentElement, appearance)
+  followAppearanceChanges(appearanceStore, window.sona)
   await waitForFont(appearance.font)
 
   // Estado del piano MIDI de toda la app (barra lateral y Ajustes): un solo acceso.
@@ -48,9 +44,11 @@ async function bootstrap(container: HTMLElement): Promise<void> {
     <StrictMode>
       <I18nextProvider i18n={i18n}>
         <I18nSettingsProvider initial={settings}>
-          <MidiConnectionContext value={midiConnection}>
-            <RouterProvider router={router} />
-          </MidiConnectionContext>
+          <AppearanceContext value={appearanceStore}>
+            <MidiConnectionContext value={midiConnection}>
+              <RouterProvider router={router} />
+            </MidiConnectionContext>
+          </AppearanceContext>
         </I18nSettingsProvider>
       </I18nextProvider>
     </StrictMode>

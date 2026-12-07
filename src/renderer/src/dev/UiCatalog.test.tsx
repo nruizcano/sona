@@ -1,7 +1,9 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_APPEARANCE } from '@shared/ui/appearance'
 import { APPEARANCE_ATTRIBUTES } from '../theme/appearance'
+import { createAppearanceStore } from '../theme/appearanceStore'
 import { expectNoAxeViolations } from '../test/axe'
 import { renderWithProviders } from '../test/render'
 import { createSonaMock } from '../test/sonaMock'
@@ -35,25 +37,40 @@ describe('UiCatalog (página de muestra, ADR 0014 D7)', () => {
     await expectNoAxeViolations(container, { region: true })
   })
 
-  it('los controles cambian los data-* de <html> sin guardar y se restauran al salir', async () => {
+  it('los controles cambian los data-* de <html> sin guardar y, al salir, vuelven los guardados', async () => {
     const user = userEvent.setup()
     // Sin mocks: cualquier llamada a window.sona (p. ej. setSettings) rechazaría.
     const sona = createSonaMock()
     const setSettings = vi.spyOn(sona.appearance, 'setSettings')
     vi.stubGlobal('sona', sona)
     const root = document.documentElement
-    root.setAttribute('data-text-size', '100')
+    const appearance = createAppearanceStore(root, { ...DEFAULT_APPEARANCE, textSize: '125' }, null)
 
-    const { unmount } = renderInMain()
+    const { unmount } = renderWithProviders(
+      <main>
+        <UiCatalog />
+      </main>,
+      { appearance }
+    )
+    // Parte de los ajustes guardados.
+    expect(screen.getByRole('combobox', { name: 'Tamaño del texto' })).toHaveValue('125')
+    expect(screen.getByRole('combobox', { name: 'Contraste' })).toHaveValue('system')
+
     await user.selectOptions(screen.getByRole('combobox', { name: 'Tamaño del texto' }), '150')
     expect(root.dataset['textSize']).toBe('150')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Contraste' }), 'high')
     expect(root.dataset['contrast']).toBe('high')
     expect(setSettings).not.toHaveBeenCalled()
+    expect(appearance.getSnapshot().textSize).toBe('125')
 
+    // Un cambio guardado mientras la página está abierta (evento de main) no la pisa…
+    act(() => appearance.set({ ...DEFAULT_APPEARANCE, textSize: '175' }))
+    expect(root.dataset['textSize']).toBe('150')
+
+    // …y es lo que queda al salir.
     unmount()
-    expect(root.dataset['textSize']).toBe('100')
-    expect(root.dataset['contrast']).toBeUndefined()
+    expect(root.dataset['textSize']).toBe('175')
+    expect(root.dataset['contrast']).toBe('standard')
   })
 
   it('cambia el idioma solo dentro de la página', async () => {

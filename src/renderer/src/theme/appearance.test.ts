@@ -1,41 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_APPEARANCE, type Appearance } from '@shared/ui/appearance'
+import { fakeMatchMedia } from '../test/matchMedia'
 import { createSonaMock, err, ok } from '../test/sonaMock'
 import {
   APPEARANCE_ATTRIBUTES,
   appearanceAttributes,
   applyAppearance,
   loadAppearanceSettings,
-  snapshotAppearance,
   waitForFont
 } from './appearance'
 
 const NO_SYSTEM = { reducedMotion: false, moreContrast: false }
-
-/** `matchMedia` falso con las *media queries* que se le digan activas. */
-function fakeMatchMedia(active: Set<string>) {
-  const listeners = new Map<string, Set<() => void>>()
-  const matchMedia = (query: string): MediaQueryList =>
-    ({
-      get matches() {
-        return active.has(query)
-      },
-      media: query,
-      addEventListener: (_type: string, listener: () => void) => {
-        const set = listeners.get(query) ?? new Set()
-        set.add(listener)
-        listeners.set(query, set)
-      },
-      removeEventListener: (_type: string, listener: () => void) => {
-        listeners.get(query)?.delete(listener)
-      }
-    }) as unknown as MediaQueryList
-  const fire = (query: string): void => {
-    for (const listener of listeners.get(query) ?? []) listener()
-  }
-  const count = (): number => [...listeners.values()].reduce((n, set) => n + set.size, 0)
-  return { matchMedia, fire, count }
-}
 
 afterEach(() => {
   for (const name of APPEARANCE_ATTRIBUTES) document.documentElement.removeAttribute(name)
@@ -120,16 +95,6 @@ describe('applyAppearance', () => {
       media.matchMedia
     )
     expect(media.count()).toBe(0)
-  })
-
-  it('snapshotAppearance restaura los atributos anteriores', () => {
-    const root = document.documentElement
-    applyAppearance(root, DEFAULT_APPEARANCE, null)
-    const restore = snapshotAppearance(root)
-    applyAppearance(root, { ...DEFAULT_APPEARANCE, font: 'atkinson' }, null)
-    expect(root.dataset['font']).toBe('atkinson')
-    restore()
-    expect(root.dataset['font']).toBe('segoe')
   })
 })
 
