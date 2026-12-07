@@ -18,5 +18,9 @@ export const ui = {
   },
   stage: {
     legend: 'Leyenda de las manos'
+  },
+  externalLink: {
+    // Solo para lectores de pantalla, detrás del texto del enlace (el icono lo dice a la vista).
+    opensInBrowser: '(se abre en el navegador)'
   }
 } as const

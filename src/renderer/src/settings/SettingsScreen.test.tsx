@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SUPPORTED_LOCALES } from '@shared/i18n/locales'
 import { expectNoAxeViolations } from '../test/axe'
@@ -77,6 +77,77 @@ describe('Ajustes › Acerca de', () => {
       vi.stubGlobal('sona', createSonaMock())
       renderWithRouter('/settings/about', { locale })
       expect(await screen.findByText(generic)).toBeInTheDocument()
+    })
+  })
+
+  describe.each([
+    {
+      locale: 'es',
+      opens: '(se abre en el navegador)',
+      tagline: 'Tu mano derecha al piano: arregla, toca, aprende',
+      description:
+        'Sona es una app de escritorio que te ayuda a arreglar covers a piano y aprender canciones: reúne la ficha de cada canción, convierte en partitura lo que tocas en tu piano y te deja preguntar al asistente cuando lo necesites.',
+      sourcesTitle: 'Fuentes de datos',
+      license: 'Licencia CC BY-SA 4.0',
+      lyrics:
+        /^Las letras se muestran solo para tu uso personal\. No las compartas ni las publiques/
+    },
+    {
+      locale: 'en-GB',
+      opens: '(opens in your browser)',
+      tagline: 'Your right hand at the piano: arrange, play, learn',
+      description:
+        'Sona is a desktop app that helps you arrange piano covers and learn songs: it puts together a profile of each song, turns what you play on your piano into a score and lets you ask the assistant whenever you need to.',
+      sourcesTitle: 'Data sources',
+      license: 'CC BY-SA 4.0 licence',
+      lyrics: /^Lyrics are shown for your personal use only\. Do not share or publish them/
+    }
+  ] as const)('identidad y créditos en $locale', (texts) => {
+    function renderAbout(): void {
+      vi.stubGlobal(
+        'sona',
+        createSonaMock({ app: { getVersion: () => Promise.resolve(ok('0.1.0')) } })
+      )
+      renderWithRouter('/settings/about', { locale: texts.locale })
+    }
+
+    it('muestra el nombre, el eslogan, la descripción y la versión', async () => {
+      renderAbout()
+      expect(await screen.findByText('0.1.0')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 2, name: 'Sona' })).toBeInTheDocument()
+      expect(screen.getByText(texts.tagline)).toBeInTheDocument()
+      expect(screen.getByText(texts.description)).toBeInTheDocument()
+    })
+
+    it('acredita las fuentes con enlaces visibles que abren el navegador (CA1)', async () => {
+      renderAbout()
+      await screen.findByText('0.1.0')
+      const section = screen.getByRole('region', { name: texts.sourcesTitle })
+      const links = within(section).getAllByRole('link')
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([
+        'https://getsongbpm.com',
+        'https://musicbrainz.org',
+        'https://lrclib.net',
+        'https://www.wikipedia.org',
+        'https://creativecommons.org/licenses/by-sa/4.0/'
+      ])
+      const names = ['GetSongBPM.com', 'MusicBrainz', 'LRCLIB', 'Wikipedia', texts.license]
+      names.forEach((name, index) => {
+        const link = links[index]
+        // Nombre accesible con el aviso de que se abre en el navegador.
+        expect(link).toHaveAccessibleName(`${name} ${texts.opens}`)
+        expect(link).toHaveAttribute('target', '_blank')
+        expect(link).toHaveAttribute('rel', 'noreferrer')
+        // El nombre de la fuente es texto visible, no solo para lectores de pantalla.
+        expect(within(link!).getByText(name)).not.toHaveClass('sr-only')
+      })
+    })
+
+    it('avisa de que las letras son solo para uso personal (CA2) y pasa axe', async () => {
+      renderAbout()
+      await screen.findByText('0.1.0')
+      expect(screen.getByText(texts.lyrics)).toBeInTheDocument()
+      await expectNoAxeViolations(document.body, { region: true })
     })
   })
 })

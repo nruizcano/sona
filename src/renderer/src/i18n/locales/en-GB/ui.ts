@@ -18,5 +18,8 @@ export const ui = {
   },
   stage: {
     legend: 'Hand legend'
+  },
+  externalLink: {
+    opensInBrowser: '(opens in your browser)'
   }
 } as const satisfies CatalogShape<typeof esUi>
