@@ -15,6 +15,7 @@ import { createNativeThemeController, type NativeThemeController } from './appea
 import { readStartupAppearance } from './appearance/preferences'
 import { createAppearanceService } from './appearance/service'
 import { runStorageRecovery } from './db/failureDialog'
+import { showRestoreResult } from './db/restoreDialog'
 import { createSongsRepository } from './db/repositories/songs'
 import { startStorage, type StorageRuntime } from './db/startup'
 import { createIpcHandlers, registerIpcHandlers } from './ipc'
@@ -71,16 +72,23 @@ if (!app.requestSingleInstanceLock()) {
   // antiguo settings.json a la tabla `settings`. Solo la abre la instancia
   // principal (bloqueo de instancia única). Si falla, no se abre la ventana:
   // se muestra el diálogo de la ADR 0013 D5 al llegar a `ready`.
+  //
+  // Antes de abrir la BD aplica la restauración pedida desde Ajustes, si la
+  // hay (ADR 0017 D3), y después hace la copia periódica si toca (D1).
   const userDataDir = app.getPath('userData')
+  const migrationsFolder = join(__dirname, 'migrations')
   const openStorage = ({ restored = false, startEmpty = false } = {}): StorageRuntime =>
     startStorage({
       userDataDir,
-      migrationsFolder: join(__dirname, 'migrations'),
+      migrationsFolder,
       appVersion: app.getVersion(),
       restored,
       startEmpty
     })
   let storage = openStorage()
+  // Solo el primer arranque puede aplicar una restauración pendiente (el
+  // marcador se borra al leerlo): se guarda antes de los reintentos.
+  const pendingRestore = storage.pendingRestore
   app.on('will-quit', () => {
     storage.close()
   })
@@ -140,6 +148,15 @@ if (!app.requestSingleInstanceLock()) {
       // preferencia guardada en la BD se aplica en el siguiente arranque.
       settingsStore.use(storage.settings)
     }
+
+    // Restauración pedida desde Ajustes (ADR 0017 D3): aviso siempre, también
+    // si fue bien (respuesta 4 de la autora), antes de abrir la ventana.
+    showRestoreResult({
+      result: pendingRestore,
+      locale: i18n.service.getEffectiveLocale(),
+      t: i18n.i18n.t,
+      showMessageBox: (options) => dialog.showMessageBoxSync(options)
+    })
     // Empaquetada, sin menú (ni recarga ni DevTools por atajo).
     if (!isDev) Menu.setApplicationMenu(null)
 
@@ -169,7 +186,18 @@ if (!app.requestSingleInstanceLock()) {
         appearance: { service: appearance },
         ai: { secrets, testKey: createAnthropicKeyTester() },
         aiSpend: { spend: ai.spend },
-        songs: { repository: createSongsRepository(storage.database.db) }
+        songs: { repository: createSongsRepository(storage.database.db) },
+        // Copias de seguridad en Ajustes (ADR 0017). Restaurar reinicia Sona:
+        // `quit` (no `exit`) para que `will-quit` cierre la BD limpiamente.
+        backups: {
+          userDataDir,
+          migrationsFolder,
+          restartApp: () => {
+            app.relaunch()
+            app.quit()
+          },
+          openPath: (path) => shell.openPath(path)
+        }
       }),
       (frame) => isAppUrl(frame?.url, appEntryUrl),
       // Validar la salida de los handlers solo fuera de la app empaquetada.

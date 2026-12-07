@@ -28,7 +28,20 @@ export const errors = {
     SERVICE_UNAVAILABLE:
       'El servicio no está disponible ahora mismo. Vuelve a intentarlo dentro de unos minutos.',
     RATE_LIMITED:
-      'Se han hecho demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo.'
+      'Se han hecho demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo.',
+    // Copias de seguridad (ADR 0017).
+    BACKUP_INVALID:
+      'Esta copia está dañada o no es una copia de Sona, así que no se puede restaurar. Prueba con otra.',
+    BACKUP_NEWER_VERSION:
+      'Esta copia es de una versión más nueva de Sona y esta versión no sabe usarla. Actualiza Sona o elige otra copia.',
+    // {{required}}: espacio que hace falta, ya formateado ("120 MB").
+    DISK_FULL:
+      'No hay espacio suficiente en el disco. Libera al menos {{required}} y vuelve a intentarlo.',
+    FILE_ACCESS_DENIED:
+      'Sona no ha podido acceder a los ficheros de las copias. Puede que otro programa los esté usando: ciérralo y vuelve a intentarlo.',
+    OPEN_FOLDER_FAILED: 'No se ha podido abrir la carpeta de copias.',
+    RESTORE_ALREADY_PENDING:
+      'Ya se está restaurando una copia. Sona se reiniciará en unos segundos.'
   },
   actions: {
     openSettings: 'Ir a Ajustes',

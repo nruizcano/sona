@@ -7,6 +7,11 @@ import {
   AiSpendSettingsPatchSchema,
   AiSpendSettingsSchema
 } from '../ai/spend'
+import {
+  BackupListSchema,
+  RestoreBackupInputSchema,
+  RestoreBackupResultSchema
+} from '../backups/schema'
 import { LibrarySchema } from '../domain/library'
 import {
   CreateCoverInputSchema,
@@ -105,7 +110,25 @@ export const ipcContract = {
   },
   'songs:get': { input: SongIdInputSchema, output: SongSummarySchema, errors: ['NOT_FOUND'] },
   // Librería (SONA-25, H-010): todas las canciones con sus arreglos, ya ordenadas (CA4).
-  'songs:list': { input: z.void(), output: LibrarySchema, errors: [] }
+  'songs:list': { input: z.void(), output: LibrarySchema, errors: [] },
+  // Copias de seguridad (SONA-41, ADR 0017 D5). Los tres tipos juntos, más reciente primero.
+  'backups:list': { input: z.void(), output: BackupListSchema, errors: ['FILE_ACCESS_DENIED'] },
+  // Valida la copia, deja el marcador y reinicia Sona justo después de responder;
+  // la sustitución se hace en el siguiente arranque (ADR 0017 D3).
+  'backups:restore': {
+    input: RestoreBackupInputSchema,
+    output: RestoreBackupResultSchema,
+    errors: [
+      'NOT_FOUND',
+      'BACKUP_INVALID',
+      'BACKUP_NEWER_VERSION',
+      'DISK_FULL',
+      'FILE_ACCESS_DENIED',
+      'RESTORE_ALREADY_PENDING'
+    ]
+  },
+  // Abre solo `userData/backups` en el Explorador (la crea si no existe).
+  'backups:openFolder': { input: z.void(), output: z.null(), errors: ['OPEN_FOLDER_FAILED'] }
 } as const satisfies Record<IpcChannel, ChannelSpec>
 
 export const ipcEvents = {

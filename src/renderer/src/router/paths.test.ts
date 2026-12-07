@@ -13,7 +13,7 @@ describe('paths (ADR 0015 D3)', () => {
   })
 
   it('reconoce solo las secciones de Ajustes de la lista', () => {
-    expect(SETTINGS_SECTIONS).toEqual(['piano', 'ai', 'appearance', 'language', 'about'])
+    expect(SETTINGS_SECTIONS).toEqual(['piano', 'ai', 'appearance', 'language', 'backups', 'about'])
     expect(SETTINGS_SECTIONS).toContain(DEFAULT_SETTINGS_SECTION)
     expect(isSettingsSection('about')).toBe(true)
     expect(isSettingsSection('metronome')).toBe(false)

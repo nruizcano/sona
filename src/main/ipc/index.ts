@@ -3,6 +3,7 @@ import { createAiHandlers, type AiHandlersDeps } from './handlers/ai'
 import { createAiSpendHandlers, type AiSpendHandlersDeps } from './handlers/aiSpend'
 import { createAppHandlers, type AppHandlersDeps } from './handlers/app'
 import { createAppearanceHandlers, type AppearanceHandlersDeps } from './handlers/appearance'
+import { createBackupsHandlers, type BackupsHandlersDeps } from './handlers/backups'
 import { createI18nHandlers, type I18nHandlersDeps } from './handlers/i18n'
 import { createSongsHandlers, type SongsHandlersDeps } from './handlers/songs'
 
@@ -16,6 +17,7 @@ export interface IpcHandlersDeps {
   ai: AiHandlersDeps
   aiSpend: AiSpendHandlersDeps
   songs: SongsHandlersDeps
+  backups: BackupsHandlersDeps
 }
 
 /** Junta los handlers de todos los dominios. Si falta un canal, el typecheck falla. */
@@ -26,6 +28,7 @@ export function createIpcHandlers(deps: IpcHandlersDeps): IpcHandlers {
     ...createAppearanceHandlers(deps.appearance),
     ...createAiHandlers(deps.ai),
     ...createAiSpendHandlers(deps.aiSpend),
-    ...createSongsHandlers(deps.songs)
+    ...createSongsHandlers(deps.songs),
+    ...createBackupsHandlers(deps.backups)
   }
 }

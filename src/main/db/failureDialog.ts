@@ -11,7 +11,7 @@
 import type { TFunction } from 'i18next'
 import type { Locale } from '@shared/i18n/locales'
 import {
-  listBackups as listBackupsInDir,
+  listRecoveryBackups,
   moveDatabaseToDamaged as moveToDamaged,
   restoreBackup as restoreBackupFile,
   type BackupInfo
@@ -50,6 +50,7 @@ export interface StorageRecoveryDeps {
   retry: (options: { restored: boolean; startEmpty: boolean }) => StorageRuntime
   logger?: StorageLogger
   // Para los tests (por defecto, las de backup.ts).
+  /** Copias que se ofrecen: las de migración y las periódicas, más reciente primero (ADR 0017 D2). */
   listBackups?: (userDataDir: string) => BackupInfo[]
   restoreBackup?: (userDataDir: string, backupPath: string) => void
   moveDatabaseToDamaged?: (userDataDir: string) => string[]
@@ -62,7 +63,8 @@ type Action = 'retry' | 'openFolder' | 'quit' | 'restore' | 'startEmpty'
 /** Copias que se ofrecen en "Elegir otra…" (una por botón). */
 const MAX_BACKUP_CHOICES = 3
 
-function formatDate(date: Date, locale: Locale): string {
+/** Fecha y hora de una copia en el idioma de la app (también en `restoreDialog.ts`). */
+export function formatDate(date: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
@@ -209,7 +211,7 @@ export function runStorageRecovery(deps: StorageRecoveryDeps): StorageRecoveryOu
     openDataFolder,
     retry,
     logger = console,
-    listBackups = listBackupsInDir,
+    listBackups = listRecoveryBackups,
     restoreBackup = restoreBackupFile,
     moveDatabaseToDamaged = moveToDamaged
   } = deps

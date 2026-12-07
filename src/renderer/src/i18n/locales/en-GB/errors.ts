@@ -21,7 +21,18 @@ export const errors = {
     NETWORK_ERROR: 'Could not connect. Check your internet connection and try again.',
     SERVICE_UNAVAILABLE:
       'The service is not available right now. Please try again in a few minutes.',
-    RATE_LIMITED: 'Too many requests in a row. Wait a moment and try again.'
+    RATE_LIMITED: 'Too many requests in a row. Wait a moment and try again.',
+    BACKUP_INVALID:
+      "This backup is damaged or isn't a Sona backup, so it can't be restored. Try another one.",
+    BACKUP_NEWER_VERSION:
+      "This backup is from a newer version of Sona and this version can't use it. Update Sona or choose another backup.",
+    DISK_FULL:
+      'There is not enough space on the disk. Free up at least {{required}} and try again.',
+    FILE_ACCESS_DENIED:
+      'Sona could not access the backup files. Another app may be using them: close it and try again.',
+    OPEN_FOLDER_FAILED: 'The backups folder could not be opened.',
+    RESTORE_ALREADY_PENDING:
+      'A backup is already being restored. Sona will restart in a few seconds.'
   },
   actions: {
     openSettings: 'Go to Settings',

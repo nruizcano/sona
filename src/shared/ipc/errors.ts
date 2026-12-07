@@ -28,8 +28,14 @@ export const IPC_ERROR_CODES = [
   // canciones cuando tengan canal). Mismos nombres que `SourceError` en main.
   'NETWORK_ERROR', // sin conexión o tiempo de espera agotado
   'SERVICE_UNAVAILABLE', // el servicio falla (5xx, sobrecarga) o responde algo inesperado
-  'RATE_LIMITED' // demasiadas peticiones seguidas (429)
-  // Los de ficheros se añaden con el primer canal que los use.
+  'RATE_LIMITED', // demasiadas peticiones seguidas (429)
+  // Ficheros y copias de seguridad (SONA-41, ADR 0017 D5):
+  'BACKUP_INVALID', // la copia no abre, no es SQLite, no pasa quick_check o no tiene tabla de migraciones
+  'BACKUP_NEWER_VERSION', // la copia es de una versión más nueva de Sona
+  'DISK_FULL', // no hay espacio libre suficiente (details.requiredMb)
+  'FILE_ACCESS_DENIED', // EACCES, EPERM, EBUSY u otro error de fs al leer o escribir
+  'OPEN_FOLDER_FAILED', // el sistema no pudo abrir la carpeta (shell.openPath)
+  'RESTORE_ALREADY_PENDING' // ya se aceptó una restauración y Sona se está reiniciando
 ] as const
 
 export type IpcErrorCode = (typeof IPC_ERROR_CODES)[number]
@@ -56,6 +62,8 @@ export interface IpcErrorDetailsMap {
     typicalEur: number
     worstCaseEur: number
   }
+  /** MB libres que hacen falta (ADR 0017 D3 paso 3). */
+  DISK_FULL: { requiredMb: number }
   /**
    * Límite mensual de Sona (H-073 CA4): gasto registrado del mes, límite y peor
    * caso de la acción bloqueada, en USD y en euros (con el tipo vigente).

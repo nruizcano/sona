@@ -18,7 +18,10 @@ import {
   DAMAGED_DIR_NAME,
   DATABASE_MARKER_FILE_NAME,
   listBackups,
+  listPeriodicBackups,
+  listPreviousBackups,
   moveDatabaseToDamaged,
+  PERIODIC_DIR_NAME,
   PREVIOUS_DIR_NAME
 } from './backup'
 import {
@@ -28,6 +31,7 @@ import {
   type RawSqlite
 } from './client'
 import { MIGRATIONS_TABLE } from './migrator'
+import { writeRestoreMarker } from './pendingRestore'
 import {
   DATABASE_FILE_NAME,
   LEGACY_SETTINGS_FILE_NAME,
@@ -36,7 +40,11 @@ import {
   type StorageRuntime,
   type StorageStartupOptions
 } from './startup'
-import { createMigrationsFolder, SOURCE_MIGRATIONS_FOLDER } from './testDatabase'
+import {
+  createMigrationsFolder,
+  openMigratedDatabase,
+  SOURCE_MIGRATIONS_FOLDER
+} from './testDatabase'
 
 let dir: string
 let userDataDir: string
@@ -676,5 +684,180 @@ describe('startStorage: nunca crea una BD vacía por error', () => {
       'copia'
     )
     expectMissing(start())
+  })
+})
+
+describe('startStorage: copias periódicas (ADR 0017 D1)', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const periodic = (): string => join(userDataDir, BACKUPS_DIR_NAME, PERIODIC_DIR_NAME)
+
+  function writePeriodic(date: Date): string {
+    mkdirSync(periodic(), { recursive: true })
+    const name = backupFileName(date, '0.1.0', '0000_init')
+    writeFileSync(join(periodic(), name), 'copia periódica')
+    return name
+  }
+
+  it('con una BD que ya existía y sin periódicas, hace una al arrancar', () => {
+    createV0Database()
+    const storage = ready(start({ deps: { now: () => NOW } }))
+    expect(storage.periodicBackupPath).toBe(
+      join(periodic(), backupFileName(NOW, APP_VERSION, '0000_init'))
+    )
+    expect(storage.backupPath).toBeNull()
+    closeRuntime()
+    expect(inspect(storage.periodicBackupPath ?? '', (s) => settingValue(s, 'ui.locale'))).toBe(
+      'en-GB'
+    )
+  })
+
+  it('con una periódica de hace más de 7 días hace otra y rota solo las periódicas', () => {
+    createV0Database()
+    const old = [40, 30, 20, 8].map((days) => writePeriodic(new Date(NOW.getTime() - days * DAY)))
+    const migration = backupFileName(new Date(Date.UTC(2025, 0, 1)), '0.1.0', '0000_init')
+    writeFileSync(join(userDataDir, BACKUPS_DIR_NAME, migration), 'copia de migración')
+    mkdirSync(join(userDataDir, BACKUPS_DIR_NAME, PREVIOUS_DIR_NAME))
+    writeFileSync(join(userDataDir, BACKUPS_DIR_NAME, PREVIOUS_DIR_NAME, old[0] ?? ''), 'aparte')
+
+    ready(start({ deps: { now: () => NOW } }))
+    expect(listPeriodicBackups(userDataDir).map((b) => b.fileName)).toEqual([
+      backupFileName(NOW, APP_VERSION, '0000_init'),
+      old[3],
+      old[2]
+    ])
+    expect(listBackups(userDataDir).map((b) => b.fileName)).toEqual([migration])
+    expect(readdirSync(join(userDataDir, BACKUPS_DIR_NAME, PREVIOUS_DIR_NAME))).toEqual([old[0]])
+  })
+
+  it('con una periódica reciente no hace ninguna', () => {
+    createV0Database()
+    const recent = writePeriodic(new Date(NOW.getTime() - 2 * DAY))
+    expect(ready(start({ deps: { now: () => NOW } })).periodicBackupPath).toBeNull()
+    expect(readdirSync(periodic())).toEqual([recent])
+  })
+
+  it('no la hace con una BD creada en este arranque', () => {
+    expect(ready(start({ deps: { now: () => NOW } })).periodicBackupPath).toBeNull()
+    expect(existsSync(periodic())).toBe(false)
+  })
+
+  it('no la hace con restored ni con startEmpty', () => {
+    createV0Database()
+    expect(ready(start({ restored: true })).periodicBackupPath).toBeNull()
+    closeRuntime()
+    rmSync(dbPath())
+    expect(ready(start({ startEmpty: true })).periodicBackupPath).toBeNull()
+    expect(existsSync(periodic())).toBe(false)
+  })
+
+  it('si además se migra, hace las dos copias; la periódica con el tag ya migrado', () => {
+    createV0Database()
+    const storage = ready(
+      start({ migrationsFolder: withExtraMigrations(ADD_TABLE), deps: { now: () => NOW } })
+    )
+    expect(storage.backupPath).toBe(
+      join(userDataDir, BACKUPS_DIR_NAME, backupFileName(NOW, APP_VERSION, '0000_init'))
+    )
+    expect(storage.periodicBackupPath).toBe(
+      join(periodic(), backupFileName(NOW, APP_VERSION, ADD_TABLE.tag))
+    )
+  })
+
+  it('si la copia periódica falla, la app arranca igual y solo avisa', () => {
+    createV0Database()
+    const storage = ready(
+      start({
+        deps: {
+          now: () => NOW,
+          createBackup: () => {
+            throw Object.assign(new Error('database or disk is full'), { code: 'SQLITE_FULL' })
+          }
+        }
+      })
+    )
+    expect(storage.periodicBackupPath).toBeNull()
+    expect(storage.settings.get('ui.locale')).toBe('en-GB')
+    expect(logger.warn).toHaveBeenCalledWith('db: no se pudo hacer la copia periódica', {
+      code: 'SQLITE_FULL',
+      message: 'database or disk is full'
+    })
+    expect(logger.error).not.toHaveBeenCalled()
+  })
+
+  it('sin espacio para la periódica, arranca igual', () => {
+    createV0Database()
+    const storage = ready(start({ deps: { now: () => NOW, readFreeSpace: () => 1024 } }))
+    expect(storage.periodicBackupPath).toBeNull()
+  })
+})
+
+describe('startStorage: restauración pendiente (ADR 0017 D3)', () => {
+  const BACKUP_DATE = new Date(Date.UTC(2026, 10, 20, 8, 0, 0))
+  const periodic = (): string => join(userDataDir, BACKUPS_DIR_NAME, PERIODIC_DIR_NAME)
+
+  /** sona.db con 'en-GB' y una copia periódica (de `folder`) con 'es'. Devuelve su id. */
+  function prepare(folder = SOURCE_MIGRATIONS_FOLDER): string {
+    createV0Database()
+    mkdirSync(periodic(), { recursive: true })
+    const name = backupFileName(BACKUP_DATE, '0.1.0', '0000_init')
+    const copy = openMigratedDatabase(join(periodic(), name), folder)
+    copy.sqlite.exec(
+      "INSERT INTO settings (key, value, updated_at) VALUES ('ui.locale', 'es', '2026-11-20')"
+    )
+    copy.close()
+    return `periodic/${name}`
+  }
+
+  it('aplica la restauración antes de abrir, sin copia periódica, y lo devuelve', () => {
+    const id = prepare()
+    writeRestoreMarker(userDataDir, id, NOW)
+    const storage = ready(start({ deps: { now: () => NOW } }))
+    expect(storage.pendingRestore).toEqual({ status: 'restored', backupCreatedAt: BACKUP_DATE })
+    expect(storage.settings.get('ui.locale')).toBe('es')
+    expect(storage.periodicBackupPath).toBeNull()
+    expect(listPeriodicBackups(userDataDir)).toHaveLength(1)
+    closeRuntime()
+    // La BD anterior, guardada aparte.
+    const [saved] = listPreviousBackups(userDataDir)
+    expect(inspect(saved?.path ?? '', (s) => settingValue(s, 'ui.locale'))).toBe('en-GB')
+    // El arranque siguiente ya no tiene restauración pendiente.
+    expect(ready(start({ deps: { now: () => NOW } })).pendingRestore).toBeNull()
+  })
+
+  it('una copia de un esquema anterior se migra sin hacer copia de migración', () => {
+    const id = prepare()
+    writeRestoreMarker(userDataDir, id, NOW)
+    const storage = ready(
+      start({ migrationsFolder: withExtraMigrations(ADD_TABLE), deps: { now: () => NOW } })
+    )
+    expect(storage.pendingRestore).toMatchObject({ status: 'restored' })
+    expect(storage.backupPath).toBeNull()
+    expect(listBackups(userDataDir)).toEqual([])
+    closeRuntime()
+    expect(inspect(dbPath(), migrationCount)).toBe(2)
+  })
+
+  it('si falla, arranca con la BD de siempre y devuelve el código', () => {
+    prepare()
+    writeRestoreMarker(userDataDir, 'periodic/no-existe.db', NOW)
+    const storage = ready(start({ deps: { now: () => NOW } }))
+    expect(storage.pendingRestore).toEqual({ status: 'failed', code: 'NOT_FOUND' })
+    expect(storage.settings.get('ui.locale')).toBe('en-GB')
+    expectNoPathInLogs()
+  })
+
+  it('el resultado también llega si después la BD falla', () => {
+    writeFileSync(dbPath(), 'esto no es una base de datos SQLite, solo texto '.repeat(50))
+    writeFileSync(join(userDataDir, 'sona.db.restore-pending'), '{roto')
+    const result = start()
+    expect(result.status).toBe('failed')
+    expect(result.pendingRestore).toEqual({ status: 'failed', code: 'INVALID_MARKER' })
+  })
+
+  it('borra un sona.db.restoring que haya quedado de un cierre a medias', () => {
+    createV0Database()
+    writeFileSync(`${dbPath()}.restoring`, 'a medias')
+    expect(ready(start()).pendingRestore).toBeNull()
+    expect(existsSync(`${dbPath()}.restoring`)).toBe(false)
   })
 })

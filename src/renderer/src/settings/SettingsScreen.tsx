@@ -14,6 +14,7 @@ import { useNarrowLayout } from '../shell/narrowLayout'
 import { AboutSettings } from './AboutSettings'
 import { AiSettings } from './AiSettings'
 import { AppearanceSettings } from './AppearanceSettings'
+import { BackupSettings } from './BackupSettings'
 import { LanguageSettings } from './LanguageSettings'
 import { PianoSettings } from './PianoSettings'
 
@@ -29,6 +30,8 @@ function SectionContent({ section }: { section: SettingsSection }): React.JSX.El
       return <AboutSettings />
     case 'appearance':
       return <AppearanceSettings />
+    case 'backups':
+      return <BackupSettings />
   }
 }
 

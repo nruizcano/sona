@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import { describe, expect, it } from 'vitest'
 import type { AiCostEstimate, AiSpend, AiSpendSettings } from '../ai/spend'
+import type { BackupEntry } from '../backups/schema'
 import type { LibrarySong } from '../domain/library'
 import type { CreateOriginalInput, SongSummary } from '../domain/song'
 import type { Appearance } from '../ui/appearance'
@@ -224,6 +225,26 @@ const ESTIMATE_EXPENSIVE: AiCostEstimate = {
   expensive: true,
   calibrated: false,
   warnExpensive: true
+}
+
+const PERIODIC_BACKUP: BackupEntry = {
+  id: 'periodic/sona-20261207-091500-v0.4.0-0003_x.db',
+  kind: 'periodic',
+  createdAt: '2026-12-07T09:15:00.000Z',
+  appVersion: '0.4.0',
+  schemaTag: '0003_x',
+  sizeBytes: 1_048_576,
+  restorable: true
+}
+
+const PREVIOUS_BACKUP_NEWER: BackupEntry = {
+  id: 'previous/sona-20261101-080000-v0.9.0-0009_future-2.db',
+  kind: 'previous',
+  createdAt: '2026-11-01T08:00:00.000Z',
+  appVersion: '0.9.0',
+  schemaTag: '0009_future',
+  sizeBytes: 0,
+  restorable: false
 }
 
 const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
@@ -619,6 +640,44 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
         ]
       }
     ]
+  },
+  'backups:list': {
+    validInputs: [undefined],
+    invalidInputs: [null, {}, { kind: 'periodic' }, 'all'],
+    validOutputs: [{ backups: [] }, { backups: [PERIODIC_BACKUP, PREVIOUS_BACKUP_NEWER] }],
+    invalidOutputs: [
+      undefined,
+      [],
+      [PERIODIC_BACKUP],
+      { backups: [{ ...PERIODIC_BACKUP, kind: 'damaged' }] },
+      { backups: [{ ...PERIODIC_BACKUP, createdAt: '7/12/2026' }] },
+      { backups: [{ ...PERIODIC_BACKUP, sizeBytes: -1 }] },
+      { backups: [{ ...PERIODIC_BACKUP, sizeBytes: 1.5 }] },
+      { backups: [{ ...PERIODIC_BACKUP, id: '' }] },
+      { backups: [{ ...PERIODIC_BACKUP, restorable: undefined }] }
+    ]
+  },
+  'backups:restore': {
+    validInputs: [{ id: PERIODIC_BACKUP.id }, { id: 'x' }, { id: 'x'.repeat(200) }],
+    invalidInputs: [
+      undefined,
+      null,
+      {},
+      PERIODIC_BACKUP.id,
+      { id: '' },
+      { id: 'x'.repeat(201) },
+      { id: 42 },
+      // Nunca rutas ni otros campos.
+      { id: PERIODIC_BACKUP.id, path: 'C:/Users/x/sona.db' }
+    ],
+    validOutputs: [{ restarting: true }],
+    invalidOutputs: [undefined, null, {}, { restarting: false }, true]
+  },
+  'backups:openFolder': {
+    validInputs: [undefined],
+    invalidInputs: [null, {}, { path: 'C:/' }, 'backups'],
+    validOutputs: [null],
+    invalidOutputs: [undefined, {}, '', 'C:/Users']
   }
 }
 

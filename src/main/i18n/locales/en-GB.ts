@@ -62,6 +62,14 @@ export const enGB = {
       chooseBackup: {
         message: 'Which backup do you want to restore?'
       },
+      restoreDone: {
+        message: 'The backup from {{date}} has been restored.',
+        detail: 'Your previous database has been kept in the backups folder (backups\\previous).'
+      },
+      restoreFailed: {
+        message: "The backup couldn't be restored.",
+        detail: 'Sona is still using the database you had; nothing has been changed.'
+      },
       startEmptyConfirm: {
         message: 'Start with an empty database?',
         detail:
@@ -79,7 +87,8 @@ export const enGB = {
         chooseOther: 'Choose another…',
         startEmpty: 'Start with an empty database…',
         startEmptyConfirm: 'Start afresh',
-        cancel: 'Cancel'
+        cancel: 'Cancel',
+        ok: 'OK'
       }
     }
   }

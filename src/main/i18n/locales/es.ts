@@ -8,7 +8,8 @@
  * adelante `dialogs`, `menu`…), con el mismo texto en `en-GB.ts`.
  *
  * - `storage`: diálogos nativos cuando la base de datos no está disponible al
- *   arrancar (ADR 0013 D5).
+ *   arrancar (ADR 0013 D5), y aviso tras aplicar una restauración pedida
+ *   desde Ajustes (ADR 0017 D3).
  *
  * Los textos de la interfaz **no** van aquí: viven en el renderer.
  */
@@ -67,6 +68,15 @@ export const es = {
       chooseBackup: {
         message: '¿Qué copia de seguridad quieres restaurar?'
       },
+      restoreDone: {
+        message: 'Se ha restaurado la copia del {{date}}.',
+        detail:
+          'Tu base de datos anterior se ha guardado en la carpeta de copias (backups\\previous).'
+      },
+      restoreFailed: {
+        message: 'No se ha podido restaurar la copia.',
+        detail: 'Sona sigue con la base de datos que tenías; no se ha cambiado nada.'
+      },
       startEmptyConfirm: {
         message: '¿Empezar con una base de datos vacía?',
         detail:
@@ -84,7 +94,8 @@ export const es = {
         chooseOther: 'Elegir otra…',
         startEmpty: 'Empezar con una base de datos vacía…',
         startEmptyConfirm: 'Empezar de cero',
-        cancel: 'Cancelar'
+        cancel: 'Cancelar',
+        ok: 'Aceptar'
       }
     }
   }

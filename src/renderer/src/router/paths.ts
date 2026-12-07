@@ -5,7 +5,15 @@ import { generatePath } from 'react-router'
  * En M2 se añaden `metronome` y `export`; en F2, `audio`. El orden y los
  * nombres definitivos los cierra `producto`.
  */
-export const SETTINGS_SECTIONS = ['piano', 'ai', 'appearance', 'language', 'about'] as const
+export const SETTINGS_SECTIONS = [
+  'piano',
+  'ai',
+  'appearance',
+  'language',
+  // Copias de seguridad (SONA-41, ADR 0017 D6): antes de "Acerca de".
+  'backups',
+  'about'
+] as const
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 

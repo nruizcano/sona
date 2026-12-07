@@ -53,6 +53,13 @@ export const IPC_CHANNELS = {
     createOriginal: 'songs:createOriginal',
     get: 'songs:get',
     list: 'songs:list'
+  },
+  // Copias de seguridad en Ajustes (SONA-41, ADR 0017 D5). Sin rutas: cada
+  // copia tiene un id opaco. `restore` reinicia Sona tras responder.
+  backups: {
+    list: 'backups:list',
+    restore: 'backups:restore',
+    openFolder: 'backups:openFolder'
   }
 } as const satisfies ChannelMap
 

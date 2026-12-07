@@ -132,6 +132,56 @@ export function readMigrationState(sqlite: RawSqlite, migrationsFolder: string):
   return { lastAppliedMillis, pending, newerThanApp, lastAppliedTag }
 }
 
+/** Estado de las migraciones de una copia, leído sin escribir nada (ADR 0017 D2). */
+export interface BackupMigrationState {
+  /** La copia tiene la tabla `__drizzle_migrations`. Sin ella, no es una copia válida. */
+  hasMigrationsTable: boolean
+  /** created_at de la última migración aplicada, o null si no hay ninguna. */
+  lastAppliedMillis: number | null
+  /** La copia tiene una migración posterior a todas las de la app (versión más nueva). */
+  newerThanApp: boolean
+  /** tag de la última aplicada (del journal de la app), o null si no la conoce. */
+  lastAppliedTag: string | null
+}
+
+/**
+ * Como `readMigrationState`, pero **sin escribir** (no crea la tabla de
+ * control): sirve con una conexión `readonly`, para validar una copia antes
+ * de restaurarla o para leer el *tag* de la BD actual sin tocarla.
+ */
+export function readBackupMigrationState(
+  sqlite: RawSqlite,
+  migrationsFolder: string
+): BackupMigrationState {
+  const migrations = readMigrations(migrationsFolder)
+  const exists = sqlite
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
+    .get(MIGRATIONS_TABLE)
+  if (!exists) {
+    return {
+      hasMigrationsTable: false,
+      lastAppliedMillis: null,
+      newerThanApp: false,
+      lastAppliedTag: null
+    }
+  }
+  const row = sqlite.prepare(`SELECT max(created_at) AS last FROM "${MIGRATIONS_TABLE}"`).get() as
+    { last: number | string | null } | undefined
+  const lastAppliedMillis = row?.last === null || row?.last === undefined ? null : Number(row.last)
+  const newestInApp = migrations.at(-1)?.folderMillis
+  return {
+    hasMigrationsTable: true,
+    lastAppliedMillis,
+    newerThanApp:
+      lastAppliedMillis !== null && (newestInApp === undefined || lastAppliedMillis > newestInApp),
+    lastAppliedTag:
+      lastAppliedMillis === null
+        ? null
+        : (migrations.find((migration) => migration.folderMillis === lastAppliedMillis)?.tag ??
+          null)
+  }
+}
+
 /** Trozos de una migración (`--> statement-breakpoint`), sin los vacíos. */
 function statementsOf(migration: MigrationMeta): string[] {
   return migration.sql.filter((statement) => statement.trim() !== '')
