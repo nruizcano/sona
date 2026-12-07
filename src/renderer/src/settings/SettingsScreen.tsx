@@ -12,6 +12,7 @@ import { usePageTitle } from '../router/usePageTitle'
 import { NavItemLink } from '../shell/NavItemLink'
 import { useNarrowLayout } from '../shell/narrowLayout'
 import { AboutSettings } from './AboutSettings'
+import { AiSettings } from './AiSettings'
 import { LanguageSettings } from './LanguageSettings'
 import { PianoSettings } from './PianoSettings'
 
@@ -22,9 +23,10 @@ function SectionContent({ section }: { section: SettingsSection }): React.JSX.El
       return <PianoSettings />
     case 'language':
       return <LanguageSettings />
+    case 'ai':
+      return <AiSettings />
     case 'about':
       return <AboutSettings />
-    case 'ai':
     case 'appearance':
       return <p className="text-muted">{t('notYetAvailable')}</p>
   }
