@@ -2,6 +2,7 @@
 Estado: aceptada
 Fecha: 2026-12-05 (propuesta y aceptación), 2026-12-05 (actualización: precisiones de la implementación de `back`), 2026-12-05 (actualización: FK tras el `COMMIT` y BD que falta, corregidos en el commit 073c26a), 2026-12-06 (actualización: decisión de la autora sobre las copias al empezar con una BD vacía, implementada en el commit e78aac8)
 
+> **Ampliada por la ADR 0017** (SONA-41, aceptada el 2026-12-07): copias periódicas en `backups/periodic/`, restaurar desde Ajustes y cambios en D1, D3 y D5.
 > Documento del agente `arquitecto`. Resuelve los tres pendientes que dejó `back` en SONA-10 (PR #14, ya fusionado en `develop`). **Precisa** la ADR 0009 (D5: "se aplican al arrancar con el *migrator* de Drizzle") sin cambiar el stack: SQLite + `better-sqlite3` 13 + Drizzle 0.45 + drizzle-kit 0.31. Los textos de los diálogos siguen la ADR 0012 (D5 y D6: catálogo de `main`, `es` y `en-GB`).
 > **Probado de verdad el 2026-12-05** en el PC de la autora (Windows 11, Node 24.23.0, `better-sqlite3` 13.2.0, `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11, SQLite 3.54.1), en una carpeta temporal **fuera del repo**, con migraciones generadas por el drizzle-kit real. Resultados en "Pruebas realizadas".
 
