@@ -99,6 +99,22 @@ describe('createSonaApi: backups (SONA-41)', () => {
   })
 })
 
+describe('createSonaApi: midi (SONA-48)', () => {
+  it('getPreferredInput sin argumento; setPreferredInput con { input }', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    const piano = { id: 'input-0-1234567890', name: 'Roland Digital Piano' }
+    await api.midi.getPreferredInput()
+    await api.midi.setPreferredInput({ input: piano })
+    await api.midi.setPreferredInput({ input: null })
+    expect(transport.invoke.mock.calls).toEqual([
+      ['midi:getPreferredInput'],
+      ['midi:setPreferredInput', { input: piano }],
+      ['midi:setPreferredInput', { input: null }]
+    ])
+  })
+})
+
 describe('createSonaApi: ai (SONA-29)', () => {
   it('getKeyStatus y deleteKey sin argumento; setKey y testKey con su objeto', async () => {
     const transport = fakeTransport()

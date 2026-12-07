@@ -1,7 +1,12 @@
 import { act, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
-import { createFakeMidiInputAccess, createTestMidiStore } from '../test/midi'
+import {
+  createFakeMidiInputAccess,
+  createFakeMidiPreferenceStorage,
+  createTestMidiStore,
+  type FakeMidiPreferenceStorage
+} from '../test/midi'
 import { renderWithRouter } from '../test/router'
 
 afterEach(() => {
@@ -21,14 +26,15 @@ const OTHER = { id: 'kbd', name: 'Teclado USB' }
 
 async function openPiano(
   initial: { id: string; name: string }[],
-  locale: 'es' | 'en-GB' = 'es'
+  locale: 'es' | 'en-GB' = 'es',
+  storage: FakeMidiPreferenceStorage | null = null
 ): Promise<
   ReturnType<typeof renderWithRouter> & { access: ReturnType<typeof createFakeMidiInputAccess> }
 > {
   pretendWebMidi()
   const access = createFakeMidiInputAccess(initial)
   const result = renderWithRouter('/settings/piano', {
-    midi: createTestMidiStore(access),
+    midi: createTestMidiStore(access, storage),
     locale
   })
   await screen.findByRole('heading', { level: 1, name: 'Piano' })
@@ -108,6 +114,52 @@ describe('Ajustes › Piano: dispositivo (CA1)', () => {
     act(() => access.disconnect('kbd'))
     expect(within(main).getByText('No conectado')).toBeInTheDocument()
     expect(within(main).queryByRole('img')).not.toBeInTheDocument()
+  })
+})
+
+describe('Ajustes › Piano: recordar el piano (SONA-48)', () => {
+  it('el selector dice que la elección se recuerda', async () => {
+    await openPiano([FP30X, OTHER])
+    expect(
+      screen.getByRole('combobox', { name: 'Piano que usa Sona' })
+    ).toHaveAccessibleDescription(/Sona lo recordará la próxima vez que la abras/)
+  })
+
+  it('al elegir otro piano lo guarda, sin avisos', async () => {
+    const storage = createFakeMidiPreferenceStorage()
+    const { user } = await openPiano([FP30X, OTHER], 'es', storage)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Piano que usa Sona' }), 'kbd')
+    await vi.waitFor(() => expect(storage.saved).toEqual(OTHER))
+    expect(within(screen.getByRole('main')).queryByText(/no ha podido guardar/)).toBeNull()
+  })
+
+  it('si no se puede guardar, usa el piano igual y lo avisa con un estado educado', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const storage = createFakeMidiPreferenceStorage()
+    storage.failSaves = true
+    const { user } = await openPiano([FP30X, OTHER], 'es', storage)
+    const select = screen.getByRole('combobox', { name: 'Piano que usa Sona' })
+    await user.selectOptions(select, 'kbd')
+
+    const notice = await screen.findByText(/no ha podido guardar la elección/)
+    expect(notice.closest('[role="status"]')).not.toBeNull()
+    expect(select).toHaveValue('kbd')
+    expect(select).toHaveFocus()
+    await expectNoAxeViolations(document.body, { region: true })
+
+    // Si después se guarda bien, el aviso desaparece.
+    storage.failSaves = false
+    await user.selectOptions(select, 'fp30x')
+    await vi.waitFor(() => expect(screen.queryByText(/no ha podido guardar/)).toBeNull())
+  })
+
+  it('en en-GB el aviso está traducido', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const storage = createFakeMidiPreferenceStorage()
+    storage.failSaves = true
+    const { user } = await openPiano([FP30X, OTHER], 'en-GB', storage)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Piano used by Sona' }), 'kbd')
+    expect(await screen.findByText(/could not save your choice/)).toBeInTheDocument()
   })
 })
 

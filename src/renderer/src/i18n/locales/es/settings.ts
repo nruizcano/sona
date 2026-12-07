@@ -21,7 +21,10 @@ export const settings = {
     select: {
       label: 'Piano que usa Sona',
       description:
-        'Hay varios dispositivos MIDI conectados: elige tu piano. Sona recuerda la elección hasta que la cierres.'
+        'Hay varios dispositivos MIDI conectados: elige tu piano. Sona lo recordará la próxima vez que la abras.',
+      // Aviso si no se ha podido guardar la elección (SONA-48): se usa igual en esta sesión.
+      saveFailed:
+        'Sona usará este piano ahora, pero no ha podido guardar la elección: la próxima vez que la abras quizá use otro.'
     },
     // Sin Web MIDI, sin permiso o con un fallo al acceder.
     unavailable: {

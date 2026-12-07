@@ -59,7 +59,7 @@ describe('SonaApi', () => {
 
   it('solo tiene los dominios del contrato', () => {
     expectTypeOf<keyof SonaApi>().toEqualTypeOf<
-      'app' | 'i18n' | 'appearance' | 'ai' | 'songs' | 'backups'
+      'app' | 'i18n' | 'appearance' | 'ai' | 'songs' | 'backups' | 'midi'
     >()
     expectTypeOf<keyof SonaApi['app']>().toEqualTypeOf<'getVersion'>()
     expectTypeOf<keyof SonaApi['i18n']>().toEqualTypeOf<'getSettings' | 'setSettings'>()
@@ -81,6 +81,18 @@ describe('SonaApi', () => {
       'createCover' | 'createOriginal' | 'get' | 'list'
     >()
     expectTypeOf<keyof SonaApi['backups']>().toEqualTypeOf<'list' | 'restore' | 'openFolder'>()
+    expectTypeOf<keyof SonaApi['midi']>().toEqualTypeOf<'getPreferredInput' | 'setPreferredInput'>()
+  })
+
+  it('midi (SONA-48): piano preferido; null = ninguno', () => {
+    type Generic = 'INVALID_INPUT' | 'INTERNAL'
+    type Piano = { id: string; name: string } | null
+    expectTypeOf<SonaApi['midi']['getPreferredInput']>().toEqualTypeOf<
+      () => Promise<IpcResult<Piano, Generic>>
+    >()
+    expectTypeOf<SonaApi['midi']['setPreferredInput']>().toEqualTypeOf<
+      (input: { input: { id: string; name: string } | null }) => Promise<IpcResult<Piano, Generic>>
+    >()
   })
 
   it('backups (SONA-41, ADR 0017 D5): sin rutas, con id opaco y errores propios', () => {

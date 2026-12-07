@@ -37,8 +37,9 @@ async function bootstrap(container: HTMLElement): Promise<void> {
   followAppearanceChanges(appearanceStore, window.sona)
   await waitForFont(appearance.font)
 
-  // Estado del piano MIDI de toda la app (barra lateral y Ajustes): un solo acceso.
-  const midiConnection = createMidiConnectionStore()
+  // Estado del piano MIDI de toda la app (barra lateral y Ajustes): un solo
+  // acceso. Al arrancar lee el piano preferido guardado (SONA-48).
+  const midiConnection = createMidiConnectionStore(undefined, window.sona.midi)
 
   createRoot(container).render(
     <StrictMode>
