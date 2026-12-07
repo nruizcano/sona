@@ -32,6 +32,12 @@ export const IPC_CHANNELS = {
   appearance: {
     getSettings: 'appearance:getSettings',
     setSettings: 'appearance:setSettings'
+  },
+  // Canciones (ADR 0002 D1; SONA-24: H-021 y H-022).
+  songs: {
+    createCover: 'songs:createCover',
+    createOriginal: 'songs:createOriginal',
+    get: 'songs:get'
   }
 } as const satisfies ChannelMap
 

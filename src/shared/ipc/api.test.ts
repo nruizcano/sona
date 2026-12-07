@@ -1,5 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type { IpcChannelResult, SonaApi, SonaApiShape, Unsubscribe } from './api'
+import type { CreateCoverInput, CreateOriginalInput, SongSummary } from '../domain/song'
 import type { I18nSettings } from '../i18n/schema'
 import type { Appearance, AppearancePatch } from '../ui/appearance'
 import type { IpcError } from './errors'
@@ -46,12 +47,58 @@ describe('SonaApi', () => {
   })
 
   it('solo tiene los dominios del contrato', () => {
-    expectTypeOf<keyof SonaApi>().toEqualTypeOf<'app' | 'i18n' | 'appearance'>()
+    expectTypeOf<keyof SonaApi>().toEqualTypeOf<'app' | 'i18n' | 'appearance' | 'songs'>()
     expectTypeOf<keyof SonaApi['app']>().toEqualTypeOf<'getVersion'>()
     expectTypeOf<keyof SonaApi['i18n']>().toEqualTypeOf<'getSettings' | 'setSettings'>()
     expectTypeOf<keyof SonaApi['appearance']>().toEqualTypeOf<
       'getSettings' | 'setSettings' | 'onSettingsChanged'
     >()
+    expectTypeOf<keyof SonaApi['songs']>().toEqualTypeOf<'createCover' | 'createOriginal' | 'get'>()
+  })
+
+  it('songs: crear un cover a mano o una composición y leer la ficha mínima (SONA-24)', () => {
+    type Created = Promise<IpcResult<SongSummary, 'INVALID_INPUT' | 'INTERNAL'>>
+    expectTypeOf<SonaApi['songs']['createCover']>().toEqualTypeOf<
+      (input: CreateCoverInput) => Created
+    >()
+    expectTypeOf<SonaApi['songs']['createOriginal']>().toEqualTypeOf<
+      (input: CreateOriginalInput) => Created
+    >()
+    expectTypeOf<SonaApi['songs']['get']>().toEqualTypeOf<
+      (input: {
+        id: string
+      }) => Promise<IpcResult<SongSummary, 'NOT_FOUND' | 'INVALID_INPUT' | 'INTERNAL'>>
+    >()
+    expectTypeOf<CreateCoverInput>().toEqualTypeOf<{ title: string; artist: string }>()
+    expectTypeOf<CreateOriginalInput>().toEqualTypeOf<{
+      title: string
+      key: { tonic: string; mode: 'major' | 'minor' }
+      timeSignature: { beats: number; beatType: 1 | 2 | 4 | 8 | 16 }
+      tempo: { bpm: number }
+    }>()
+    expectTypeOf<SongSummary>().toEqualTypeOf<{
+      id: string
+      kind: 'cover' | 'original'
+      title: string
+      artist: string | null
+      key: {
+        tonic: string
+        mode:
+          | 'major'
+          | 'minor'
+          | 'ionian'
+          | 'dorian'
+          | 'phrygian'
+          | 'lydian'
+          | 'mixolydian'
+          | 'aeolian'
+          | 'locrian'
+      } | null
+      timeSignature: { beats: number; beatType: 1 | 2 | 4 | 8 | 16 } | null
+      tempo: { bpm: number } | null
+      createdAt: string
+      updatedAt: string
+    }>()
   })
 
   it('appearance: leer, cambiar y suscribirse a los cambios (ADR 0014 D6)', () => {

@@ -1,4 +1,10 @@
 import * as z from 'zod'
+import {
+  CreateCoverInputSchema,
+  CreateOriginalInputSchema,
+  SongIdInputSchema,
+  SongSummarySchema
+} from '../domain/song'
 import { I18nSettingsPatchSchema, I18nSettingsSchema } from '../i18n/schema'
 import { AppearanceSettingsPatchSchema, AppearanceSettingsSchema } from '../ui/appearance'
 import type { IpcChannel, IpcEvent } from './channels'
@@ -42,7 +48,15 @@ export const ipcContract = {
     input: AppearanceSettingsPatchSchema,
     output: AppearanceSettingsSchema,
     errors: []
-  }
+  },
+  // Canciones (SONA-24). Crear devuelve la ficha mínima, para abrirla sin otra petición.
+  'songs:createCover': { input: CreateCoverInputSchema, output: SongSummarySchema, errors: [] },
+  'songs:createOriginal': {
+    input: CreateOriginalInputSchema,
+    output: SongSummarySchema,
+    errors: []
+  },
+  'songs:get': { input: SongIdInputSchema, output: SongSummarySchema, errors: ['NOT_FOUND'] }
 } as const satisfies Record<IpcChannel, ChannelSpec>
 
 export const ipcEvents = {

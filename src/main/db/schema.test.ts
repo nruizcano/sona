@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { eq, getTableName, is, sql } from 'drizzle-orm'
 import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { afterEach, describe, expect, it } from 'vitest'
+import { SONG_KINDS } from '@shared/domain/song'
 import { SUPPORTED_LOCALES } from '@shared/i18n/locales'
 import type { DatabaseConnection } from './client'
 import * as schema from './schema'
@@ -93,6 +94,10 @@ describe('migraciones', () => {
 describe('esquema', () => {
   it('DB_LOCALES coincide con los idiomas de la app (ADR 0012 D9)', () => {
     expect([...schema.DB_LOCALES]).toEqual([...SUPPORTED_LOCALES])
+  })
+
+  it('SONG_KINDS coincide con el del dominio compartido', () => {
+    expect([...schema.SONG_KINDS]).toEqual([...SONG_KINDS])
   })
 
   it('rellena id y fechas por defecto y guarda JSON', () => {

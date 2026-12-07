@@ -56,6 +56,27 @@ describe('createSonaApi', () => {
   })
 })
 
+describe('createSonaApi: songs (SONA-24)', () => {
+  it('createCover, createOriginal y get envían la entrada como único argumento', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    const original = {
+      title: 'Vals',
+      key: { tonic: 'C', mode: 'major' },
+      timeSignature: { beats: 3, beatType: 4 },
+      tempo: { bpm: 90 }
+    } as const
+    await api.songs.createCover({ title: 'Song', artist: 'Band' })
+    await api.songs.createOriginal(original)
+    await api.songs.get({ id: '0b6f8a52-3c1d-4e2f-9a7b-5c4d3e2f1a0b' })
+    expect(transport.invoke.mock.calls).toEqual([
+      ['songs:createCover', { title: 'Song', artist: 'Band' }],
+      ['songs:createOriginal', original],
+      ['songs:get', { id: '0b6f8a52-3c1d-4e2f-9a7b-5c4d3e2f1a0b' }]
+    ])
+  })
+})
+
 describe('buildApi (canales y eventos de ejemplo)', () => {
   const channels = { songs: { get: 'songs:get', list: 'songs:list' } }
   const events = { ai: { spendChanged: 'ai:spendChanged' } }

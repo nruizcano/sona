@@ -20,8 +20,8 @@
 | Entra | Pantalla | Historias |
 |---|---|---|
 | Navegación con una barra lateral fija | P0 | H-001 |
-| Mi librería: canciones con sus arreglos, búsqueda y filtros. En M1 los arreglos todavía no tienen partitura. | P1 | H-010, H-011 |
-| Nueva: cover (buscar por título o artista) o composición (datos a mano). Si la canción ya existe, se crea otro arreglo de la misma canción. | P2 | H-020, H-021, H-022, H-025 |
+| Mi librería: canciones con sus arreglos, búsqueda y filtros. En M1 se crean solo canciones con su ficha ("Solo ficha"): el primer arreglo se crea con "Nuevo arreglo" cuando haya partitura, en M2 (decisión de la autora, 2026-12-07). | P1 | H-010, H-011 |
+| Nueva: cover (buscar por título o artista) o composición (datos a mano). Crea la canción y abre su ficha. Si la canción ya existe, se ofrece abrir su ficha (en M2, también crear otro arreglo). | P2 | H-020, H-021, H-022, H-025 |
 | Ficha de canción a pantalla completa, **compartida por todos sus arreglos**: tonalidad, tempo, compás, acordes sugeridos, letra, contexto y curiosidades, con la procedencia y la confianza de cada dato. Todo es editable. | P3 | H-030 a H-035 |
 | **Ámbito de la melodía** (nota más grave y más aguda) y selector **"Ver en"** para ver los acordes y el ámbito transportados a la tonalidad de un arreglo (solo cambia la vista) | P3 | H-037, H-038 |
 | Estructura de la canción: **deseable**. Entra si sale barata (propuesta de la IA "por verificar"). Si no, pasa a F3. | P3 | H-036 |

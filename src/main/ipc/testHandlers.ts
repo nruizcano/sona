@@ -15,6 +15,9 @@ export function failingHandlers(overrides: Partial<IpcHandlers> = {}): IpcHandle
     'i18n:setSettings': fail('i18n:setSettings'),
     'appearance:getSettings': fail('appearance:getSettings'),
     'appearance:setSettings': fail('appearance:setSettings'),
+    'songs:createCover': fail('songs:createCover'),
+    'songs:createOriginal': fail('songs:createOriginal'),
+    'songs:get': fail('songs:get'),
     ...overrides
   }
 }
