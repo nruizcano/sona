@@ -169,12 +169,12 @@ describe('Ajustes › Idioma', () => {
 })
 
 describe('Ajustes › secciones sin contenido todavía', () => {
-  it.each([
-    ['ai', 'IA'],
-    ['appearance', 'Apariencia y accesibilidad']
-  ])('/settings/%s lo dice', async (section, title) => {
-    renderWithRouter(`/settings/${section}`)
-    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
-    expect(screen.getByText('Esta sección todavía no está disponible.')).toBeInTheDocument()
-  })
+  it.each([['appearance', 'Apariencia y accesibilidad']])(
+    '/settings/%s lo dice',
+    async (section, title) => {
+      renderWithRouter(`/settings/${section}`)
+      expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+      expect(screen.getByText('Esta sección todavía no está disponible.')).toBeInTheDocument()
+    }
+  )
 })

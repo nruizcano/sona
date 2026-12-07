@@ -1,5 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type { IpcChannelResult, SonaApi, SonaApiShape, Unsubscribe } from './api'
+import type { AiKeyStatus } from '../ai/apiKey'
 import type { Library } from '../domain/library'
 import type { CreateCoverInput, CreateOriginalInput, SongSummary } from '../domain/song'
 import type { I18nSettings } from '../i18n/schema'
@@ -48,14 +49,51 @@ describe('SonaApi', () => {
   })
 
   it('solo tiene los dominios del contrato', () => {
-    expectTypeOf<keyof SonaApi>().toEqualTypeOf<'app' | 'i18n' | 'appearance' | 'songs'>()
+    expectTypeOf<keyof SonaApi>().toEqualTypeOf<'app' | 'i18n' | 'appearance' | 'ai' | 'songs'>()
     expectTypeOf<keyof SonaApi['app']>().toEqualTypeOf<'getVersion'>()
     expectTypeOf<keyof SonaApi['i18n']>().toEqualTypeOf<'getSettings' | 'setSettings'>()
     expectTypeOf<keyof SonaApi['appearance']>().toEqualTypeOf<
       'getSettings' | 'setSettings' | 'onSettingsChanged'
     >()
+    expectTypeOf<keyof SonaApi['ai']>().toEqualTypeOf<
+      'getKeyStatus' | 'setKey' | 'deleteKey' | 'testKey'
+    >()
     expectTypeOf<keyof SonaApi['songs']>().toEqualTypeOf<
       'createCover' | 'createOriginal' | 'get' | 'list'
+    >()
+  })
+
+  it('ai: clave de Claude (SONA-29). Nunca se devuelve la clave, solo su estado', () => {
+    type Generic = 'INVALID_INPUT' | 'INTERNAL'
+    type Status = { configured: boolean; source: 'stored' | 'environment' | null }
+    expectTypeOf<AiKeyStatus>().toEqualTypeOf<Status>()
+    expectTypeOf<SonaApi['ai']['getKeyStatus']>().toEqualTypeOf<
+      () => Promise<IpcResult<AiKeyStatus, Generic>>
+    >()
+    expectTypeOf<SonaApi['ai']['setKey']>().toEqualTypeOf<
+      (input: {
+        apiKey: string
+      }) => Promise<IpcResult<AiKeyStatus, 'ENCRYPTION_UNAVAILABLE' | Generic>>
+    >()
+    expectTypeOf<SonaApi['ai']['deleteKey']>().toEqualTypeOf<
+      () => Promise<IpcResult<AiKeyStatus, Generic>>
+    >()
+    expectTypeOf<SonaApi['ai']['testKey']>().toEqualTypeOf<
+      (input: {
+        apiKey?: string | undefined
+      }) => Promise<
+        IpcResult<
+          null,
+          | 'NO_API_KEY'
+          | 'INVALID_API_KEY'
+          | 'CREDIT_EXHAUSTED'
+          | 'ENCRYPTION_UNAVAILABLE'
+          | 'NETWORK_ERROR'
+          | 'SERVICE_UNAVAILABLE'
+          | 'RATE_LIMITED'
+          | Generic
+        >
+      >
     >()
   })
 

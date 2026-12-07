@@ -5,5 +5,10 @@ export const common = {
   webMidi: 'Web MIDI',
   midiAvailable: 'disponible',
   midiUnavailable: 'no disponible',
-  loading: 'Cargando…'
+  loading: 'Cargando…',
+  // Junto a una función de IA desactivada porque no hay clave (H-070 CA3).
+  aiKeyRequired: {
+    text: 'Para usar la IA, añade tu clave de la API de Claude en Ajustes.',
+    link: 'Ir a Ajustes › IA'
+  }
 } as const

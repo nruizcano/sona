@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { AiKeyStatusSchema, SetAiKeyInputSchema, TestAiKeyInputSchema } from '../ai/apiKey'
 import { LibrarySchema } from '../domain/library'
 import {
   CreateCoverInputSchema,
@@ -49,6 +50,30 @@ export const ipcContract = {
     input: AppearanceSettingsPatchSchema,
     output: AppearanceSettingsSchema,
     errors: []
+  },
+  // Clave de la API de Claude (SONA-29, H-070). Ninguno devuelve la clave: solo su estado.
+  'ai:getKeyStatus': { input: z.void(), output: AiKeyStatusSchema, errors: [] },
+  'ai:setKey': {
+    input: SetAiKeyInputSchema,
+    output: AiKeyStatusSchema,
+    errors: ['ENCRYPTION_UNAVAILABLE']
+  },
+  // Solo borra la guardada: en desarrollo, la del entorno sigue valiendo.
+  'ai:deleteKey': { input: z.void(), output: AiKeyStatusSchema, errors: [] },
+  // Prueba la clave vigente (`{}`) o la recibida sin guardarla (`{ apiKey }`).
+  // Pide la lista de modelos: no gasta tokens. Bien → `null`.
+  'ai:testKey': {
+    input: TestAiKeyInputSchema,
+    output: z.null(),
+    errors: [
+      'NO_API_KEY',
+      'INVALID_API_KEY',
+      'CREDIT_EXHAUSTED',
+      'ENCRYPTION_UNAVAILABLE',
+      'NETWORK_ERROR',
+      'SERVICE_UNAVAILABLE',
+      'RATE_LIMITED'
+    ]
   },
   // Canciones (SONA-24). Crear devuelve la ficha mínima, para abrirla sin otra petición.
   'songs:createCover': { input: CreateCoverInputSchema, output: SongSummarySchema, errors: [] },

@@ -20,8 +20,16 @@ export const IPC_ERROR_CODES = [
   'BUDGET_EXCEEDED',
   'CONFIRMATION_REQUIRED',
   'CREDIT_EXHAUSTED',
-  'PROVIDER_LIMIT'
-  // Los de red, fuentes externas y ficheros se añaden con el primer canal que los use.
+  'PROVIDER_LIMIT',
+  // Secretos (SONA-29): `safeStorage` no puede cifrar ni descifrar, así que la
+  // clave no se guarda ni se lee.
+  'ENCRYPTION_UNAVAILABLE',
+  // Servicios externos (Anthropic en SONA-29; también las fuentes de datos de
+  // canciones cuando tengan canal). Mismos nombres que `SourceError` en main.
+  'NETWORK_ERROR', // sin conexión o tiempo de espera agotado
+  'SERVICE_UNAVAILABLE', // el servicio falla (5xx, sobrecarga) o responde algo inesperado
+  'RATE_LIMITED' // demasiadas peticiones seguidas (429)
+  // Los de ficheros se añaden con el primer canal que los use.
 ] as const
 
 export type IpcErrorCode = (typeof IPC_ERROR_CODES)[number]

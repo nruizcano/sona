@@ -45,6 +45,11 @@ const generic = (_error: IpcError, { t }: ErrorMessageContext): UiErrorMessage =
   text: t('generic')
 })
 
+const retry = (t: TFunction<'errors'>): UiErrorAction => ({
+  kind: 'retry',
+  label: t('actions.retry')
+})
+
 const openSettings = (t: TFunction<'errors'>): UiErrorAction => ({
   kind: 'openSettings',
   label: t('actions.openSettings')
@@ -81,7 +86,18 @@ export const ERROR_MESSAGES: ErrorMessageMap = {
     text: t('codes.CREDIT_EXHAUSTED'),
     action: { kind: 'openAnthropicConsole', label: t('actions.openAnthropicConsole') }
   }),
-  PROVIDER_LIMIT: (_error, { t }) => ({ text: t('codes.PROVIDER_LIMIT') })
+  PROVIDER_LIMIT: (_error, { t }) => ({ text: t('codes.PROVIDER_LIMIT') }),
+
+  // Secretos: safeStorage no puede cifrar ni descifrar (reintentar no lo arregla).
+  ENCRYPTION_UNAVAILABLE: (_error, { t }) => ({ text: t('codes.ENCRYPTION_UNAVAILABLE') }),
+
+  // Servicios externos: fallos pasajeros, se ofrece reintentar.
+  NETWORK_ERROR: (_error, { t }) => ({ text: t('codes.NETWORK_ERROR'), action: retry(t) }),
+  SERVICE_UNAVAILABLE: (_error, { t }) => ({
+    text: t('codes.SERVICE_UNAVAILABLE'),
+    action: retry(t)
+  }),
+  RATE_LIMITED: (_error, { t }) => ({ text: t('codes.RATE_LIMITED'), action: retry(t) })
 }
 
 /** Códigos que indican un bug: se registran en consola además de mostrar el genérico. */

@@ -18,6 +18,53 @@ export const settings = {
     device: 'Piano',
     connectHint: 'Conecta el piano por USB y enciéndelo. Sona lo detecta sin reiniciar.'
   },
+  // Ajustes › IA (H-070). El control del gasto (H-073) irá debajo.
+  ai: {
+    key: {
+      title: 'Clave de la API de Claude',
+      intro:
+        'Las funciones de IA de Sona usan tu propia clave de la API de Claude. Se guarda cifrada en este equipo y nunca se vuelve a mostrar.',
+      // Texto del enlace a la página de claves de la consola.
+      consoleLink: 'Crea una clave en la consola de Anthropic',
+      statusLabel: 'Estado',
+      status: {
+        none: 'Sin configurar',
+        stored: 'Configurada',
+        environment: 'Desde la variable de entorno (desarrollo)'
+      },
+      statusError: 'No se ha podido comprobar si hay una clave guardada.',
+      retryStatus: 'Reintentar',
+      fieldLabel: 'Clave de la API',
+      // Con una clave ya configurada, el campo sirve para sustituirla.
+      replaceLabel: 'Nueva clave de la API',
+      fieldDescription: 'Pégala aquí. Sona la prueba antes de guardarla.',
+      replaceDescription: 'Sustituye a la clave actual. Sona la prueba antes de guardarla.',
+      errors: {
+        empty: 'Escribe o pega tu clave de la API.',
+        tooLong: 'La clave es demasiado larga. Comprueba que has pegado solo la clave.',
+        invalid:
+          'La clave de la API no es válida o ha caducado. Comprueba que la has copiado entera o crea otra en la consola de Anthropic.'
+      },
+      testAndSave: 'Probar y guardar',
+      saveWithoutTesting: 'Guardar sin probar',
+      test: 'Probar la clave',
+      delete: {
+        trigger: 'Borrar la clave',
+        title: '¿Borrar la clave de la API?',
+        description: 'Las funciones de IA se desactivarán hasta que añadas otra clave.',
+        confirm: 'Borrar'
+      },
+      result: {
+        // Aviso de éxito (H-070 CA1): "Funciona" va al principio.
+        saved: 'Funciona. La clave se ha guardado.',
+        tested: 'Funciona. La clave es válida.',
+        savedUntested: 'Se ha guardado la clave sin probarla. Pruébala cuando vuelva la conexión.',
+        deleted: 'Se ha borrado la clave.',
+        deletedEnvironment:
+          'Se ha borrado la clave guardada. Sona sigue usando la de la variable de entorno (desarrollo).'
+      }
+    }
+  },
   language: 'Idioma',
   // {{language}}: nombre del idioma que resulta del sistema, en el idioma de la interfaz.
   systemLanguage: 'Idioma del sistema ({{language}})',
