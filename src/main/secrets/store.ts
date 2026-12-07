@@ -10,8 +10,11 @@
  *   valor `v1:<base64>`), a través de un `SettingsStore`. Nunca en claro.
  * - Si el cifrado no está disponible, lanza `SecretStoreError`
  *   (`ENCRYPTION_UNAVAILABLE`) y no guarda nada.
- * - Solo en desarrollo (`!app.isPackaged`), si no hay secreto guardado, lee las
- *   variables de entorno `SONA_GETSONGBPM_API_KEY` / `SONA_ANTHROPIC_API_KEY`.
+ * - Orden de prioridad (ADR 0016 D3): 1) el secreto guardado; 2) solo en
+ *   desarrollo (`!app.isPackaged`), las variables de entorno
+ *   `SONA_GETSONGBPM_API_KEY` / `SONA_ANTHROPIC_API_KEY`; 3) la clave incluida en
+ *   el build (`bundled`), que solo existe para GetSongBPM (`secrets/bundled.ts`).
+ *   La de Claude nunca se incluye en el build (ADR 0006).
  *
  * Los secretos no salen del proceso principal: este módulo no se expone por IPC
  * tal cual, nunca registra los valores en el log y los mensajes de error no los
@@ -83,11 +86,22 @@ export interface SecretStoreDeps {
   isPackaged: boolean
   /** `process.env`. Solo se consulta sin empaquetar. */
   env?: Readonly<Record<string, string | undefined>>
+  /**
+   * Claves incluidas en el build (ADR 0016), la última opción. Normalmente
+   * `{ getSongBpmApiKey: BUNDLED_GETSONGBPM_API_KEY }`. El tipo no admite la
+   * clave de Claude a propósito.
+   */
+  bundled?: BundledSecrets
   logger?: SecretStoreLogger
 }
 
+/** Secretos que pueden ir incluidos en el build: solo el de GetSongBPM (ADR 0016 D2). */
+export interface BundledSecrets {
+  readonly getSongBpmApiKey?: string | undefined
+}
+
 /** De dónde sale el secreto que se usaría ahora mismo. */
-export type SecretSource = 'stored' | 'environment'
+export type SecretSource = 'stored' | 'environment' | 'bundled'
 
 export interface SecretStore {
   /**
@@ -101,9 +115,12 @@ export interface SecretStore {
    * @throws SecretStoreError `INVALID_SECRET` o `ENCRYPTION_UNAVAILABLE` (no se guarda nada).
    */
   setSecret(name: SecretName, value: string): Promise<void>
-  /** Borra el secreto guardado (la variable de entorno de desarrollo, si la hay, sigue valiendo). */
+  /**
+   * Borra solo el secreto guardado: la variable de entorno de desarrollo y la
+   * clave incluida en el build, si las hay, siguen valiendo.
+   */
   deleteSecret(name: SecretName): Promise<void>
-  /** Si hay secreto (guardado o, en desarrollo, en el entorno). No descifra. */
+  /** Si hay secreto (guardado, en el entorno en desarrollo o incluido en el build). No descifra. */
   hasSecret(name: SecretName): Promise<boolean>
   /** Origen del secreto vigente, o `null` si no hay. Útil para Ajustes. No descifra. */
   getSecretSource(name: SecretName): Promise<SecretSource | null>
@@ -129,6 +146,16 @@ export function createSecretStore(deps: SecretStoreDeps): SecretStore {
     const value = env[SECRET_ENV_VARS[name]]?.trim()
     return value ? value : undefined
   }
+
+  const readBundled = (name: SecretName): string | undefined => {
+    if (name !== 'getSongBpmApiKey') return undefined
+    const value = deps.bundled?.getSongBpmApiKey?.trim()
+    return value ? value : undefined
+  }
+
+  /** Lo que no está guardado: entorno de desarrollo y, si no, la clave incluida. */
+  const readFallback = (name: SecretName): string | undefined =>
+    readEnvironment(name) ?? readBundled(name)
 
   const ensureEncryption = async (name: SecretName): Promise<void> => {
     const available = await safeStorage.isAsyncEncryptionAvailable().catch(() => false)
@@ -185,13 +212,14 @@ export function createSecretStore(deps: SecretStoreDeps): SecretStore {
   const getSecretSource = (name: SecretName): Promise<SecretSource | null> => {
     if (readStored(name) !== undefined) return Promise.resolve('stored')
     if (readEnvironment(name) !== undefined) return Promise.resolve('environment')
+    if (readBundled(name) !== undefined) return Promise.resolve('bundled')
     return Promise.resolve(null)
   }
 
   return {
     async getSecret(name) {
       const stored = readStored(name)
-      if (stored === undefined) return readEnvironment(name)
+      if (stored === undefined) return readFallback(name)
       const { value, shouldReEncrypt } = await decrypt(name, stored)
       if (shouldReEncrypt) {
         // La clave del sistema ha rotado: se vuelve a cifrar con la actual. Si

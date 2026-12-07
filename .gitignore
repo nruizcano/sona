@@ -17,6 +17,8 @@ npm-debug.log*
 # Entorno y secretos
 .env
 .env.*
+# Plantilla sin valores (ADR 0016 D1)
+!.env.example
 .claude/settings.local.json
 
 # Sistema y editores

@@ -252,6 +252,70 @@ describe('createSecretStore', () => {
     })
   })
 
+  describe('clave incluida en el build (ADR 0016)', () => {
+    const BUNDLED = 'clave-incluida'
+    const env = { [SECRET_ENV_VARS.getSongBpmApiKey]: 'clave-del-entorno' }
+
+    it('sin guardada ni entorno, se usa la incluida', async () => {
+      const { secrets } = setup({ bundled: { getSongBpmApiKey: ` ${BUNDLED} ` } })
+      expect(await secrets.getSecret('getSongBpmApiKey')).toBe(BUNDLED)
+      expect(await secrets.hasSecret('getSongBpmApiKey')).toBe(true)
+      expect(await secrets.getSecretSource('getSongBpmApiKey')).toBe('bundled')
+      // Solo existe para GetSongBPM.
+      expect(await secrets.getSecret('anthropicApiKey')).toBeUndefined()
+      expect(await secrets.getSecretSource('anthropicApiKey')).toBeNull()
+    })
+
+    it('la guardada gana a la incluida, y al borrarla se vuelve a la incluida', async () => {
+      const { secrets, settingsStore } = setup({ bundled: { getSongBpmApiKey: BUNDLED } })
+      await secrets.setSecret('getSongBpmApiKey', KEY)
+      expect(await secrets.getSecret('getSongBpmApiKey')).toBe(KEY)
+      expect(await secrets.getSecretSource('getSongBpmApiKey')).toBe('stored')
+      await secrets.deleteSecret('getSongBpmApiKey')
+      expect(settingsStore.get(secretSettingsKey('getSongBpmApiKey'))).toBeUndefined()
+      expect(await secrets.getSecret('getSongBpmApiKey')).toBe(BUNDLED)
+      expect(await secrets.getSecretSource('getSongBpmApiKey')).toBe('bundled')
+    })
+
+    it('sin empaquetar, la variable de entorno gana a la incluida', async () => {
+      const { secrets } = setup({ isPackaged: false, env, bundled: { getSongBpmApiKey: BUNDLED } })
+      expect(await secrets.getSecret('getSongBpmApiKey')).toBe('clave-del-entorno')
+      expect(await secrets.getSecretSource('getSongBpmApiKey')).toBe('environment')
+    })
+
+    it('empaquetada, se ignora el entorno y se usa la incluida', async () => {
+      const { secrets } = setup({ isPackaged: true, env, bundled: { getSongBpmApiKey: BUNDLED } })
+      expect(await secrets.getSecret('getSongBpmApiKey')).toBe(BUNDLED)
+      expect(await secrets.getSecretSource('getSongBpmApiKey')).toBe('bundled')
+    })
+
+    it('vacía o solo espacios cuenta como no incluida', async () => {
+      for (const value of [undefined, '', '   ']) {
+        const { secrets } = setup({ bundled: { getSongBpmApiKey: value } })
+        expect(await secrets.getSecret('getSongBpmApiKey')).toBeUndefined()
+        expect(await secrets.hasSecret('getSongBpmApiKey')).toBe(false)
+      }
+    })
+
+    it('leer la incluida no necesita cifrado', async () => {
+      const unavailable = fakeSafeStorage({ available: false }).safeStorage
+      const { secrets } = setup({
+        safeStorage: unavailable,
+        bundled: { getSongBpmApiKey: BUNDLED }
+      })
+      expect(await secrets.getSecret('getSongBpmApiKey')).toBe(BUNDLED)
+      expect(unavailable.isAsyncEncryptionAvailable).not.toHaveBeenCalled()
+    })
+
+    it('el tipo no admite la clave de Claude', () => {
+      const deps: Partial<SecretStoreDeps> = {
+        // @ts-expect-error La clave de Claude nunca se incluye en el build (ADR 0006).
+        bundled: { anthropicApiKey: 'no' }
+      }
+      expect(deps.bundled).toBeDefined()
+    })
+  })
+
   it('funciona con cualquier SettingsStore (p. ej. el de reserva en memoria)', async () => {
     const backing = new Map<string, string>()
     const store: SettingsStore = {
