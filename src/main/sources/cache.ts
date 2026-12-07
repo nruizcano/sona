@@ -18,6 +18,12 @@ import { apiCache } from '../db/schema'
 import { SourceError } from './errors'
 import type { ExternalSourceName } from './provenance'
 
+/**
+ * Proveedor de una entrada de la caché: las fuentes de datos de canciones y el
+ * tipo de cambio del BCE (ADR 0006 D8, `src/main/ai/fx.ts`).
+ */
+export type CacheProvider = ExternalSourceName | 'ECB'
+
 /** Caducidad de las fuentes externas (ADR 0006 D6). */
 export const SOURCE_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -31,13 +37,7 @@ export interface ApiCache {
   /** Entrada vigente, o `undefined` si no hay o ha caducado. */
   get(key: string): CacheEntry | undefined
   /** Guarda (o sustituye) la respuesta; caduca `ttlMs` después de `fetchedAt`. */
-  set(
-    key: string,
-    provider: ExternalSourceName,
-    response: unknown,
-    fetchedAt: Date,
-    ttlMs: number
-  ): void
+  set(key: string, provider: CacheProvider, response: unknown, fetchedAt: Date, ttlMs: number): void
   /** Borra las entradas caducadas y devuelve cuántas. */
   purgeExpired(): number
 }
@@ -54,7 +54,7 @@ export function normalizeCacheText(text: string): string {
  * tal cual (pueden distinguir mayúsculas). No se le pasa nunca la clave de una API.
  */
 export function buildCacheKey(
-  provider: ExternalSourceName,
+  provider: CacheProvider,
   operation: string,
   params: Readonly<Record<string, string | number | undefined>>
 ): string {

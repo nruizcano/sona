@@ -38,7 +38,15 @@ export interface KeyTesterDeps {
   logger?: KeyTesterLogger
 }
 
-export type KeyTestResult = { ok: true } | { ok: false; code: AnthropicErrorCode }
+/**
+ * Errores que puede dar la prueba. `PROVIDER_LIMIT` no está: listar modelos no
+ * gasta, así que la API no debería devolverlo; si lo hiciera, la clave es
+ * válida (autentica) y la prueba da "Funciona" (el límite lo avisará la
+ * pasarela al usar la IA). Así el canal `ai:testKey` no cambia de errores.
+ */
+export type KeyTestErrorCode = Exclude<AnthropicErrorCode, 'PROVIDER_LIMIT'>
+
+export type KeyTestResult = { ok: true } | { ok: false; code: KeyTestErrorCode }
 
 /** Prueba una clave contra la API. */
 export type AnthropicKeyTester = (apiKey: string) => Promise<KeyTestResult>
@@ -68,6 +76,10 @@ export function createAnthropicKeyTester(deps: KeyTesterDeps = {}): AnthropicKey
       const code = classifyAnthropicError(error)
       // No es un error de la API (un bug): que lo convierta `dispatch` en INTERNAL.
       if (code === null) throw error
+      if (code === 'PROVIDER_LIMIT') {
+        logger.warn('[ai] La clave es válida, pero la cuenta ha llegado a su límite de gasto')
+        return { ok: true }
+      }
       logger.warn(
         `[ai] La prueba de la clave ha fallado (${code}): ${describeAnthropicError(error)}`
       )

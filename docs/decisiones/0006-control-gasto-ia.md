@@ -166,6 +166,18 @@ Como la recarga es manual y Sona no puede leer el saldo (no hay Admin API para c
 
 No quedan preguntas abiertas para la autora en esta ADR.
 
+## Precisiones de la implementación (SONA-30, 2026-12-07)
+
+Detalles fijados al implementar la pasarela (`src/main/ai/`); no cambian las decisiones anteriores, las concretan:
+
+- **D1, prueba de la clave:** `ai:testKey` (SONA-29) no pasa por la pasarela: usa `models.list`, que no gasta tokens, prueba claves aún no guardadas y no debe bloquearse por el límite ni pedir confirmación. Comparte con la pasarela la clasificación de errores (`src/main/ai/errors.ts`) y el `baseURL` fijo.
+- **D1, rechazos:** con Sonnet 5.5 la pasarela activa el *fallback* del servidor (`server-side-fallback-2026-07-01`, `fallbacks: 'default'`). Se registra una sola fila por llamada: `model` es el que respondió y el coste se calcula por iteración con el precio de cada modelo (`usage.iterations`).
+- **D1, respuestas cobradas que no sirven** (rechazo final, `max_tokens`, salida que no cumple el esquema…): se registran con `status = 'error'` y **su coste real**. El coste 0 queda para los errores de la API que no se cobran (saldo agotado, límite, clave…).
+- **D2, ajustes del tipo de cambio:** en lugar de `fx.usdPerEur` y `fx.source`, el tipo manual y el último del BCE se guardan por separado (`fx.manualUsdPerEur`, `fx.manualSetAt`, `fx.ecbUsdPerEur`, `fx.ecbDate`, `fx.ecbFetchedAt`), para que al quitar el manual se recupere el del BCE. `source` (`'ECB' | 'manual' | 'default'`) se calcula al leer. También se guarda `ai.creditLoadedAt`. La respuesta del BCE se guarda 24 h en `api_cache` (proveedor `ECB`); tras un fallo no se reintenta en una hora.
+- **D2, precios:** además de la tabla, escritura de caché de 1 h a 2× la entrada y tramo de Haiku 5.5 por encima de 100 k tokens. Modelo desconocido: precio de Opus 5.5 y aviso en el log.
+- **D3, recalibrado:** mediana de los últimos 50 registros correctos de la `feature` en el idioma actual (si hay al menos 5) y, si no, de la `feature` (ADR 0012 D9). El peor caso nunca baja de la estimación típica.
+- **D4, umbral:** una acción es cara si su estimación típica es **igual o mayor** que `ai.expensiveThresholdUsd` (H-073 CA3: «0,05 USD o más»).
+
 ## Dependencias
 
 Ninguna del `musicologo`.

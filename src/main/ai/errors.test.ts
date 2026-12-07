@@ -6,13 +6,28 @@ import {
   AnthropicError
 } from '@anthropic-ai/sdk'
 import { describe, expect, it } from 'vitest'
-import { classifyAnthropicError, describeAnthropicError, isCreditBalanceMessage } from './errors'
+import {
+  classifyAnthropicError,
+  classifyProviderMessage,
+  describeAnthropicError,
+  isCreditBalanceMessage,
+  isProviderSpendLimitMessage
+} from './errors'
 
 /** Error de la API tal como lo crea el SDK a partir de una respuesta HTTP. */
-function apiError(status: number, type: string, message = 'mensaje', requestId = 'req_123') {
+function apiError(
+  status: number,
+  type: string,
+  message = 'mensaje',
+  requestId = 'req_123',
+  errorCode?: string
+) {
   return APIError.generate(
     status,
-    { type: 'error', error: { type, message } },
+    {
+      type: 'error',
+      error: { type, message, ...(errorCode ? { details: { error_code: errorCode } } : {}) }
+    },
     undefined,
     new Headers({ 'request-id': requestId })
   )
@@ -91,5 +106,75 @@ describe('describeAnthropicError', () => {
     )
     expect(describeAnthropicError(new TypeError('secreto'))).toBe('TypeError')
     expect(describeAnthropicError(42)).toBe('number')
+  })
+})
+
+describe('PROVIDER_LIMIT (ADR 0006 D1)', () => {
+  it('400 por el límite de gasto de la consola (organización o espacio de trabajo)', () => {
+    for (const message of [
+      'You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.',
+      'You have reached your specified workspace API usage limits.'
+    ]) {
+      expect(classifyAnthropicError(apiError(400, 'invalid_request_error', message))).toBe(
+        'PROVIDER_LIMIT'
+      )
+    }
+  })
+
+  it.each(['enforced_spend_limit_reached', 'contract_spend_limit_reached'])(
+    '429 con error_code %s (no se arregla esperando)',
+    (code) => {
+      expect(classifyAnthropicError(apiError(429, 'rate_limit_error', 'x', 'req', code))).toBe(
+        'PROVIDER_LIMIT'
+      )
+    }
+  )
+
+  it('un 429 normal sigue siendo RATE_LIMITED', () => {
+    const error = apiError(
+      429,
+      'rate_limit_error',
+      'Number of request tokens has exceeded your per-minute rate limit'
+    )
+    expect(classifyAnthropicError(error)).toBe('RATE_LIMITED')
+    expect(
+      classifyAnthropicError(apiError(429, 'rate_limit_error', 'x', 'req', 'ramp_limit_exceeded'))
+    ).toBe('RATE_LIMITED')
+  })
+
+  it('el saldo tiene prioridad sobre el límite si el mensaje habla de los dos', () => {
+    expect(classifyProviderMessage('Your credit balance is too low; usage limits apply')).toBe(
+      'CREDIT_EXHAUSTED'
+    )
+  })
+})
+
+describe('classifyProviderMessage (detección por texto)', () => {
+  it.each([
+    ['Your credit balance is too low to access the Anthropic API.', 'CREDIT_EXHAUSTED'],
+    ['You have reached your specified API usage limits.', 'PROVIDER_LIMIT'],
+    ['Monthly spend limit reached', 'PROVIDER_LIMIT'],
+    ['Spending limits exceeded for this workspace', 'PROVIDER_LIMIT'],
+    ['prompt is too long: 250000 tokens > 200000 maximum', null],
+    ['Rate limit exceeded', null],
+    [null, null],
+    [undefined, null]
+  ] as const)('%s → %s', (message, expected) => {
+    expect(classifyProviderMessage(message)).toBe(expected)
+  })
+
+  it('isProviderSpendLimitMessage no confunde el límite de peticiones', () => {
+    expect(isProviderSpendLimitMessage('per-minute rate limit')).toBe(false)
+    expect(isProviderSpendLimitMessage('usage limit')).toBe(true)
+  })
+})
+
+describe('describeAnthropicError', () => {
+  it('incluye el error_code si lo hay, nunca el mensaje', () => {
+    const text = describeAnthropicError(
+      apiError(429, 'rate_limit_error', 'mensaje secreto', 'req_9', 'enforced_spend_limit_reached')
+    )
+    expect(text).toContain('error_code=enforced_spend_limit_reached')
+    expect(text).not.toContain('mensaje secreto')
   })
 })
