@@ -12,6 +12,7 @@ import { Card } from '../ui/Card'
 import { ConfirmDialog } from '../ui/Dialog'
 import { ExternalLink } from '../ui/ExternalLink'
 import { TextField } from '../ui/Field'
+import { AiSpendSection } from './AiSpendSection'
 
 /** Resultado de una petición: el sobre, o `error: null` si el puente rechazó la promesa. */
 type Outcome<T> = { ok: true; value: T } | { ok: false; error: IpcError | null }
@@ -75,12 +76,13 @@ function validateKey(value: string): FieldError | null {
  * - "Borrar la clave" pide confirmación. En desarrollo puede seguir valiendo la
  *   de `SONA_ANTHROPIC_API_KEY` (`source: 'environment'`).
  *
- * El control del gasto (H-073, SONA-31) irá debajo, en su propia sección.
+ * Debajo, el control del gasto (H-073, SONA-31): `AiSpendSection`.
  */
 export function AiSettings(): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <ApiKeySection />
+      <AiSpendSection />
     </div>
   )
 }

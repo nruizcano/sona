@@ -10,11 +10,11 @@ export const errors = {
     NO_API_KEY: 'To use AI, add your Anthropic API key in Settings.',
     INVALID_API_KEY: 'The API key is not valid or has expired.',
     BUDGET_EXCEEDED:
-      'This action would exceed your monthly AI spending limit ({{limit}}). AI is paused until next month or until you raise the limit.',
+      'This action (up to {{estimate}}, approx.) would exceed your monthly AI spending limit ({{limit}}). You have spent {{month}} this month. Raise the limit in Settings or wait until next month; the rest of Sona keeps working.',
     CONFIRMATION_REQUIRED:
-      'This action will cost about {{typical}} (at most {{worstCase}}). Do you want to continue?',
+      'This action will cost about {{typical}} (at most {{worstCase}}), approx. Do you want to continue?',
     CREDIT_EXHAUSTED:
-      'Your Anthropic account has run out of credit. Top up your credit in the console and try again.',
+      'Your Anthropic account has run out of credit. Top up your credit in the Anthropic console and try again. Until then, AI is paused; the rest of Sona keeps working.',
     PROVIDER_LIMIT: 'You have reached the spending limit you set in the Anthropic console.',
     ENCRYPTION_UNAVAILABLE:
       'Windows encryption is not available, so Sona cannot store or read your key securely. Restart Sona and try again.',
