@@ -178,6 +178,18 @@ Detalles fijados al implementar la pasarela (`src/main/ai/`); no cambian las dec
 - **D3, recalibrado:** mediana de los últimos 50 registros correctos de la `feature` en el idioma actual (si hay al menos 5) y, si no, de la `feature` (ADR 0012 D9). El peor caso nunca baja de la estimación típica.
 - **D4, umbral:** una acción es cara si su estimación típica es **igual o mayor** que `ai.expensiveThresholdUsd` (H-073 CA3: «0,05 USD o más»).
 
+## Precisiones de la implementación (SONA-31, 2026-12-07)
+
+Detalles fijados al implementar los canales y la pantalla del gasto; concretan D2, D4, D8 y D10:
+
+- **D10, `ai:estimate`:** recibe `{ feature, promptChars?, model? }` en lugar de `{ feature, songId }`. La interfaz pide la estimación antes de construir el prompt; sin `promptChars` se usa la longitud típica de la acción. Devuelve los importes en USD y EUR, `expensive`, `calibrated` y `warnExpensive`, para que la interfaz decida si muestra el aviso.
+- **D10, canal nuevo `ai:getSettings`:** lee los ajustes del gasto (`AiSpendSettings`). `ai:setSettings` valida el parche con el esquema compartido (`src/shared/ai/spend.ts`); las fechas las pone `main`.
+- **D2, `AiSpend.limitReached`:** `monthUsd >= limitUsd`. La interfaz muestra la IA en pausa sin esperar a un error. Una acción concreta puede bloquearse antes con `BUDGET_EXCEEDED`, porque esa comprobación usa el peor caso.
+- **D4 y D8, umbral en euros:** `AiSpend` incluye `expensiveThresholdUsd` y `expensiveThresholdEur` (convertido en `main`).
+- **D10, errores en euros:** `CONFIRMATION_REQUIRED.details` lleva `typicalEur` y `worstCaseEur`; `BUDGET_EXCEEDED.details`, `monthEur`, `limitEur` y `estimateEur`. El renderer no convierte.
+- **D9, saldo bajo:** Ajustes avisa si el saldo estimado baja de 1 USD (unas 5 fichas).
+- **Confirmación de acción cara:** el diálogo muestra el coste solo en euros (típico y máximo, «aprox.»), como pide H-073 CA3.
+
 ## Dependencias
 
 Ninguna del `musicologo`.

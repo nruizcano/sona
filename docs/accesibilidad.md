@@ -184,7 +184,7 @@ Se prueba con la app en marcha (`npm run dev`, desde Windows), en la pantalla de
 - La reproducción solo suena por acción de la usuaria, y Parar la detiene (1.4.2, 2.2.2).
 
 ### Diálogos de la IA y avisos de coste
-- La **confirmación de una acción cara** (ADR 0006) es un `AlertDialog`: el título dice qué se va a hacer; la descripción, el coste estimado en texto ("≈ 0,15 USD (0,14 €)", formateado con `Intl`). El foco inicial va a **Cancelar**, no a la acción que gasta.
+- La **confirmación de una acción cara** (ADR 0006) es un `AlertDialog`: el título dice qué se va a hacer; la descripción, el coste estimado en euros en texto ("Costará unos 0,14 € (como mucho 0,37 €), aprox.", formateado con `Intl`). El foco inicial va a **Cancelar**, no a la acción que gasta.
 - **IA en pausa** (sin clave, clave no válida, límite alcanzado, crédito agotado): la sección se desactiva con un aviso de texto que dice el motivo y enlaza a Ajustes. No basta con atenuarla.
 - Las respuestas de la IA que llegan por partes se anuncian **al terminar**, no frase a frase; mientras tanto, `aria-busy` y "Generando…".
 - La **procedencia** ("IA, por verificar", "Editado por mí", fuente) es texto con icono; el color solo refuerza.
