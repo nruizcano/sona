@@ -10,6 +10,7 @@ export const settings = {
     ai: 'AI',
     appearance: 'Appearance and accessibility',
     language: 'Language',
+    backups: 'Backups',
     about: 'About'
   },
   piano: {
@@ -190,6 +191,32 @@ export const settings = {
     enGB: 'English (UK)'
   },
   noteNaming: 'Note names',
+  backups: {
+    help: 'The 3 most recent weekly backups and the 3 most recent update backups are kept. Backups kept aside are never deleted.',
+    listTitle: 'Available backups',
+    empty:
+      'There are no backups yet. Sona makes a backup every week when it opens and another before each update.',
+    loadError: 'The list of backups could not be read.',
+    retry: 'Try again',
+    openFolder: 'Open the backups folder',
+    kinds: {
+      periodic: 'Weekly',
+      migration: 'Before an update',
+      previous: 'Kept aside'
+    },
+    version: 'Sona {{version}}',
+    details: '{{kind}} · {{version}} · {{size}}',
+    notRestorable: 'From a newer version of Sona',
+    restore: 'Restore…',
+    restoreName: 'Restore the backup from {{date}}',
+    confirm: {
+      title: 'Restore the backup from {{date}}?',
+      description:
+        'Sona will restart. Any changes made after that date will be lost, but your current database will be kept aside in the backups folder, in case you need it.',
+      confirm: 'Restore and restart'
+    },
+    restarting: 'Restarting Sona…'
+  },
   about: {
     tagline: 'Your right hand at the piano: arrange, play, learn',
     description:

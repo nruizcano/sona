@@ -10,6 +10,7 @@ export const settings = {
     ai: 'IA',
     appearance: 'Apariencia y accesibilidad',
     language: 'Idioma',
+    backups: 'Copias de seguridad',
     about: 'Acerca de'
   },
   piano: {
@@ -209,6 +210,37 @@ export const settings = {
     enGB: 'inglés (Reino Unido)'
   },
   noteNaming: 'Nombres de las notas',
+  // Ajustes › Copias de seguridad (SONA-41; textos de la ADR 0017 D6).
+  backups: {
+    help: 'Se guardan las 3 copias semanales y las 3 de actualización más recientes. Las guardadas aparte no se borran nunca.',
+    listTitle: 'Copias disponibles',
+    empty:
+      'Aún no hay copias. Sona hace una copia cada semana al abrirse y otra antes de cada actualización.',
+    loadError: 'No se ha podido leer la lista de copias.',
+    retry: 'Reintentar',
+    openFolder: 'Abrir la carpeta de copias',
+    kinds: {
+      periodic: 'Semanal',
+      migration: 'Antes de actualizar',
+      previous: 'Guardada aparte'
+    },
+    // {{version}}: versión de Sona que hizo la copia ("0.4.0").
+    version: 'Sona {{version}}',
+    // Datos de cada copia, separados por " · ". {{kind}}: uno de kinds; {{version}}: el de version; {{size}}: "12,3 MB".
+    details: '{{kind}} · {{version}} · {{size}}',
+    notRestorable: 'De una versión más nueva de Sona',
+    // Texto visible del botón de cada copia; el nombre accesible es restoreName.
+    restore: 'Restaurar…',
+    // {{date}}: fecha y hora de la copia ("7 dic 2026, 10:15").
+    restoreName: 'Restaurar la copia del {{date}}',
+    confirm: {
+      title: '¿Restaurar la copia del {{date}}?',
+      description:
+        'Sona se reiniciará. Se perderán los cambios posteriores a esa fecha, pero tu base de datos actual se guardará aparte en la carpeta de copias, por si la necesitas.',
+      confirm: 'Restaurar y reiniciar'
+    },
+    restarting: 'Reiniciando Sona…'
+  },
   // Ajustes › Acerca de (H-072). Eslogan y descripción: copia literal de docs/producto/identidad.md.
   about: {
     tagline: 'Tu mano derecha al piano: arregla, toca, aprende',

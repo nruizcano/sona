@@ -19,6 +19,8 @@ export interface Formatters {
   readonly percent: (fraction: number) => string
   /** Fecha media: "4 dic 2026" / "4 Dec 2026", en la zona horaria del sistema. */
   readonly date: (iso: string) => string
+  /** Fecha y hora: "4 dic 2026, 10:15" / "4 Dec 2026, 10:15", en la zona horaria del sistema. */
+  readonly dateTime: (iso: string) => string
   /** Fecha numérica: "04/12/2026". */
   readonly dateNumeric: (iso: string) => string
   /** Tiempo relativo: "ayer" / "yesterday". `now` solo para tests. */
@@ -61,6 +63,7 @@ export function createFormatters(locale: Locale): Formatters {
   const number = new Intl.NumberFormat(locale)
   const percent = new Intl.NumberFormat(locale, { style: 'percent' })
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
+  const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
   const dateNumeric = new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: '2-digit',
@@ -85,6 +88,7 @@ export function createFormatters(locale: Locale): Formatters {
       options ? new Intl.NumberFormat(locale, options).format(value) : number.format(value),
     percent: (fraction) => percent.format(fraction),
     date: (iso) => date.format(new Date(iso)),
+    dateTime: (iso) => dateTime.format(new Date(iso)),
     dateNumeric: (iso) => dateNumeric.format(new Date(iso)),
     relative(iso, now = new Date()) {
       const seconds = (Date.parse(iso) - now.getTime()) / 1000

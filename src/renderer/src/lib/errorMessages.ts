@@ -105,7 +105,24 @@ export const ERROR_MESSAGES: ErrorMessageMap = {
     text: t('codes.SERVICE_UNAVAILABLE'),
     action: retry(t)
   }),
-  RATE_LIMITED: (_error, { t }) => ({ text: t('codes.RATE_LIMITED'), action: retry(t) })
+  RATE_LIMITED: (_error, { t }) => ({ text: t('codes.RATE_LIMITED'), action: retry(t) }),
+
+  // Ficheros y copias de seguridad (SONA-41, ADR 0017 D3 y D5). Sin acción:
+  // quien los muestra (Ajustes › Copias de seguridad) ya tiene sus botones.
+  BACKUP_INVALID: (_error, { t }) => ({ text: t('codes.BACKUP_INVALID') }),
+  BACKUP_NEWER_VERSION: (_error, { t }) => ({ text: t('codes.BACKUP_NEWER_VERSION') }),
+  DISK_FULL: ({ details }, { t, fmt }) => ({
+    text: t('codes.DISK_FULL', {
+      required: fmt.number(Math.ceil(details.requiredMb), {
+        style: 'unit',
+        unit: 'megabyte',
+        maximumFractionDigits: 0
+      })
+    })
+  }),
+  FILE_ACCESS_DENIED: (_error, { t }) => ({ text: t('codes.FILE_ACCESS_DENIED') }),
+  OPEN_FOLDER_FAILED: (_error, { t }) => ({ text: t('codes.OPEN_FOLDER_FAILED') }),
+  RESTORE_ALREADY_PENDING: (_error, { t }) => ({ text: t('codes.RESTORE_ALREADY_PENDING') })
 }
 
 /** Códigos que indican un bug: se registran en consola además de mostrar el genérico. */

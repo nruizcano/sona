@@ -25,6 +25,9 @@ describe('createFormatters (ADR 0012 D7)', () => {
     expect(en.date(iso)).toBe('4 Dec 2026')
     expect(es.dateNumeric(iso)).toBe('04/12/2026')
     expect(en.dateNumeric(iso)).toBe('04/12/2026')
+    // La hora depende de la zona horaria del equipo: solo se comprueba su forma.
+    expect(es.dateTime(iso)).toMatch(/^4 dic 2026, \d{1,2}:\d{2}$/)
+    expect(en.dateTime(iso)).toMatch(/^4 Dec 2026, \d{2}:\d{2}$/)
   })
 
   it('tiempo relativo', () => {

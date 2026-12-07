@@ -34,7 +34,13 @@ const examples = {
   ENCRYPTION_UNAVAILABLE: err('ENCRYPTION_UNAVAILABLE').error,
   NETWORK_ERROR: err('NETWORK_ERROR').error,
   SERVICE_UNAVAILABLE: err('SERVICE_UNAVAILABLE').error,
-  RATE_LIMITED: err('RATE_LIMITED').error
+  RATE_LIMITED: err('RATE_LIMITED').error,
+  BACKUP_INVALID: err('BACKUP_INVALID').error,
+  BACKUP_NEWER_VERSION: err('BACKUP_NEWER_VERSION').error,
+  DISK_FULL: err('DISK_FULL', { requiredMb: 1234.2 }).error,
+  FILE_ACCESS_DENIED: err('FILE_ACCESS_DENIED').error,
+  OPEN_FOLDER_FAILED: err('OPEN_FOLDER_FAILED').error,
+  RESTORE_ALREADY_PENDING: err('RESTORE_ALREADY_PENDING').error
 } satisfies Record<IpcErrorCode, unknown>
 
 /** Traduce con una instancia nueva (las claves que faltan lanzan). */
@@ -126,6 +132,30 @@ describe('ERROR_MESSAGES', () => {
       kind: 'confirm',
       label: confirm
     })
+  })
+
+  it.each([
+    ['es', 'No hay espacio suficiente en el disco. Libera al menos 1235 MB y vuelve a intentarlo.'],
+    ['en-GB', 'There is not enough space on the disk. Free up at least 1,235 MB and try again.']
+  ] as const)(
+    '%s: DISK_FULL dice los MB que hacen falta, con Intl (ADR 0017 D3)',
+    (locale, text) => {
+      const result = message(examples.DISK_FULL, locale)
+      expect(result.text).toBe(text)
+      expect(result.action).toBeUndefined()
+    }
+  )
+
+  it('los errores de las copias no ofrecen acción (la pantalla tiene sus botones)', () => {
+    for (const code of [
+      'BACKUP_INVALID',
+      'BACKUP_NEWER_VERSION',
+      'FILE_ACCESS_DENIED',
+      'OPEN_FOLDER_FAILED',
+      'RESTORE_ALREADY_PENDING'
+    ] as const) {
+      expect(message(examples[code], 'es').action).toBeUndefined()
+    }
   })
 
   it('los textos en español aprobados no cambian', () => {
