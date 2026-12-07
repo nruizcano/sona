@@ -19,7 +19,9 @@ export const settings = {
     select: {
       label: 'Piano used by Sona',
       description:
-        'Several MIDI devices are connected: choose your piano. Sona remembers your choice until you close it.'
+        'Several MIDI devices are connected: choose your piano. Sona will remember it next time you open it.',
+      saveFailed:
+        'Sona will use this piano now, but could not save your choice: next time you open it, it may use a different one.'
     },
     unavailable: {
       unsupported:

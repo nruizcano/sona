@@ -1,5 +1,11 @@
+import type { PreferredMidiInput } from '@shared/midi/preferredInput'
 import type { MidiInputAccess } from '../midi/access'
-import { createMidiConnectionStore, type MidiConnectionStore } from '../midi/connection'
+import {
+  createMidiConnectionStore,
+  type MidiConnectionStore,
+  type MidiPreferenceStorage
+} from '../midi/connection'
+import { err, ok } from './sonaMock'
 
 /** Acceso MIDI falso (solo entradas), para simular conectar y desconectar el piano. */
 export interface FakeMidiInputAccess extends MidiInputAccess {
@@ -134,13 +140,45 @@ export function createFakeMidiInputAccess(
 
 /**
  * Almacén de conexión MIDI para tests. Sin argumento, se comporta como jsdom:
- * sin Web MIDI (`unsupported`). Con un acceso falso, `ready`.
+ * sin Web MIDI (`unsupported`). Con un acceso falso, `ready`. Sin `storage`,
+ * no hay piano guardado y elegir no guarda nada.
  */
 export function createTestMidiStore(
-  access?: MidiInputAccess | (() => Promise<MidiInputAccess>)
+  access?: MidiInputAccess | (() => Promise<MidiInputAccess>),
+  storage: MidiPreferenceStorage | null = null
 ): MidiConnectionStore {
-  if (typeof access === 'function') return createMidiConnectionStore(access)
-  if (access) return createMidiConnectionStore(() => Promise.resolve(access))
+  if (typeof access === 'function') return createMidiConnectionStore(access, storage)
+  if (access) return createMidiConnectionStore(() => Promise.resolve(access), storage)
   // El acceso real: en jsdom no hay `navigator.requestMIDIAccess`.
-  return createMidiConnectionStore()
+  return createMidiConnectionStore(undefined, storage)
+}
+
+/** `window.sona.midi` falso para el piano preferido (SONA-48). */
+export interface FakeMidiPreferenceStorage extends MidiPreferenceStorage {
+  /** Se puede sustituir, p. ej. para que la lectura llegue tarde. */
+  getPreferredInput: MidiPreferenceStorage['getPreferredInput']
+  /** Lo guardado ahora mismo (lo que devolvería `getPreferredInput`). */
+  saved: PreferredMidiInput | null
+  /** Cada llamada a `setPreferredInput`, en orden. */
+  readonly saves: (PreferredMidiInput | null)[]
+  /** Si es `true`, `setPreferredInput` devuelve `INTERNAL` y no guarda. */
+  failSaves: boolean
+}
+
+export function createFakeMidiPreferenceStorage(
+  initial: PreferredMidiInput | null = null
+): FakeMidiPreferenceStorage {
+  const storage: FakeMidiPreferenceStorage = {
+    saved: initial,
+    saves: [],
+    failSaves: false,
+    getPreferredInput: () => Promise.resolve(ok(storage.saved)),
+    setPreferredInput: ({ input }) => {
+      storage.saves.push(input)
+      if (storage.failSaves) return Promise.resolve(err('INTERNAL'))
+      storage.saved = input
+      return Promise.resolve(ok(input))
+    }
+  }
+  return storage
 }

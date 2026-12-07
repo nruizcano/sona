@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
-import { createFakeMidiInputAccess } from '../test/midi'
+import { createFakeMidiInputAccess, createFakeMidiPreferenceStorage } from '../test/midi'
+import { err, ok } from '../test/sonaMock'
 import { MidiSysexEnabledError } from './access'
 import { createMidiConnectionStore, type MidiConnectionStore } from './connection'
 
@@ -121,7 +122,7 @@ describe('createMidiConnectionStore', () => {
     const store = createMidiConnectionStore(() => Promise.resolve(access))
     await start(store)
     expect(store.getSnapshot()).toMatchObject({ selectedId: 'fp30x' })
-    store.select('kbd')
+    void store.select('kbd')
     expect(store.getSnapshot()).toMatchObject({ selectedId: 'kbd', lastChange: null })
   })
 
@@ -132,7 +133,7 @@ describe('createMidiConnectionStore', () => {
     ])
     const store = createMidiConnectionStore(() => Promise.resolve(access))
     await start(store)
-    store.select('kbd')
+    void store.select('kbd')
 
     access.disconnect('kbd')
     expect(store.getSnapshot()).toMatchObject({
@@ -179,7 +180,7 @@ describe('createMidiConnectionStore', () => {
     expect(message.timeStamp).toBe(12.5)
 
     // Al elegir otra entrada, se escucha esa y se suelta la anterior.
-    store.select('kbd')
+    void store.select('kbd')
     expect(access.messageListenerCount('fp30x')).toBe(0)
     expect(access.messageListenerCount('kbd')).toBe(1)
     access.play('kbd', [0x90, 62, 100])
@@ -200,5 +201,172 @@ describe('createMidiConnectionStore', () => {
     access.disconnect('fp30x')
     expect(access.messageListenerCount('fp30x')).toBe(0)
     expect(access.messageListenerCount('kbd')).toBe(1)
+  })
+})
+
+describe('createMidiConnectionStore: piano preferido entre sesiones (SONA-48)', () => {
+  const FP30X = { id: 'fp30x', name: 'FP-30X' }
+  const KBD = { id: 'kbd', name: 'Teclado USB' }
+
+  /** Deja que se resuelvan las promesas pendientes (lectura y guardado). */
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+
+  it('restaura el piano guardado por su id', async () => {
+    const access = createFakeMidiInputAccess([FP30X, KBD])
+    const storage = createFakeMidiPreferenceStorage(KBD)
+    const store = createMidiConnectionStore(() => Promise.resolve(access), storage)
+    await start(store)
+    await vi.waitFor(() => expect(store.getSnapshot()).toMatchObject({ selectedId: 'kbd' }))
+    await settle()
+    expect(storage.saves).toEqual([])
+  })
+
+  it('si el id ha cambiado, lo reconoce por el nombre y guarda el id nuevo', async () => {
+    const access = createFakeMidiInputAccess([FP30X, { id: 'kbd-2', name: 'Teclado USB' }])
+    const storage = createFakeMidiPreferenceStorage(KBD)
+    const store = createMidiConnectionStore(() => Promise.resolve(access), storage)
+    await start(store)
+    await vi.waitFor(() => expect(store.getSnapshot()).toMatchObject({ selectedId: 'kbd-2' }))
+    await settle()
+    expect(storage.saves).toEqual([{ id: 'kbd-2', name: 'Teclado USB' }])
+    expect(storage.saved).toEqual({ id: 'kbd-2', name: 'Teclado USB' })
+  })
+
+  it('no reconoce por el nombre un piano guardado sin nombre', async () => {
+    const access = createFakeMidiInputAccess([FP30X, { id: 'otro', name: '' }])
+    const storage = createFakeMidiPreferenceStorage({ id: 'sin-nombre', name: '' })
+    const store = createMidiConnectionStore(() => Promise.resolve(access), storage)
+    await start(store)
+    await settle()
+    expect(store.getSnapshot()).toMatchObject({ selectedId: 'fp30x' })
+    expect(storage.saves).toEqual([])
+  })
+
+  it('si el guardado no está conectado usa otro sin borrarlo y lo recupera al volver', async () => {
+    const access = createFakeMidiInputAccess([FP30X])
+    const storage = createFakeMidiPreferenceStorage(KBD)
+    const store = createMidiConnectionStore(() => Promise.resolve(access), storage)
+    await start(store)
+    await settle()
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', selectedId: 'fp30x' })
+    expect(storage.saves).toEqual([])
+    expect(storage.saved).toEqual(KBD)
+
+    access.connect('kbd', 'Teclado USB')
+    expect(store.getSnapshot()).toMatchObject({
+      selectedId: 'kbd',
+      lastChange: { kind: 'connected', name: 'Teclado USB' }
+    })
+  })
+
+  it('al reconectarse con otro id lo recupera por el nombre y guarda el id nuevo', async () => {
+    const access = createFakeMidiInputAccess([FP30X])
+    const storage = createFakeMidiPreferenceStorage(KBD)
+    const store = createMidiConnectionStore(() => Promise.resolve(access), storage)
+    await start(store)
+    await settle()
+
+    access.connect('kbd-2', 'Teclado USB')
+    expect(store.getSnapshot()).toMatchObject({ selectedId: 'kbd-2' })
+    await settle()
+    expect(storage.saved).toEqual({ id: 'kbd-2', name: 'Teclado USB' })
+  })
+
+  it('sin piano guardado (null) usa la primera entrada y no guarda nada', async () => {
+    const access = createFakeMidiInputAccess([FP30X, KBD])
+    const storage = createFakeMidiPreferenceStorage(null)
+    const store = createMidiConnectionStore(() => Promise.resolve(access), storage)
+    await start(store)
+    await settle()
+    expect(store.getSnapshot()).toMatchObject({ selectedId: 'fp30x' })
+    expect(storage.saves).toEqual([])
+  })
+
+  it('si no puede leer el guardado, sigue con la primera entrada y lo registra', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const access = createFakeMidiInputAccess([FP30X, KBD])
+    const store = createMidiConnectionStore(() => Promise.resolve(access), {
+      getPreferredInput: () => Promise.resolve(err('INTERNAL')),
+      setPreferredInput: () => Promise.reject(new Error('no se usa'))
+    })
+    await start(store)
+    await settle()
+    expect(store.getSnapshot()).toMatchObject({ status: 'ready', selectedId: 'fp30x' })
+    expect(consoleError).toHaveBeenCalled()
+  })
+
+  it('al elegir, guarda el id y el nombre', async () => {
+    const access = createFakeMidiInputAccess([FP30X, KBD])
+    const storage = createFakeMidiPreferenceStorage(null)
+    const store = createMidiConnectionStore(() => Promise.resolve(access), storage)
+    await start(store)
+    await settle()
+
+    await expect(store.select('kbd')).resolves.toBe(true)
+    expect(store.getSnapshot()).toMatchObject({ selectedId: 'kbd' })
+    expect(storage.saves).toEqual([KBD])
+  })
+
+  it('si guardar falla, la elección se aplica igual y select devuelve false', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const access = createFakeMidiInputAccess([FP30X, KBD])
+    const storage = createFakeMidiPreferenceStorage(null)
+    storage.failSaves = true
+    const store = createMidiConnectionStore(() => Promise.resolve(access), storage)
+    await start(store)
+    await settle()
+
+    await expect(store.select('kbd')).resolves.toBe(false)
+    expect(store.getSnapshot()).toMatchObject({ selectedId: 'kbd' })
+    expect(consoleError).toHaveBeenCalled()
+  })
+
+  it('si guardar rechaza, select devuelve false sin rechazar', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const access = createFakeMidiInputAccess([FP30X, KBD])
+    const store = createMidiConnectionStore(() => Promise.resolve(access), {
+      getPreferredInput: () => Promise.resolve(ok(null)),
+      setPreferredInput: () => Promise.reject(new Error('IPC caído'))
+    })
+    await start(store)
+    await expect(store.select('kbd')).resolves.toBe(false)
+    expect(store.getSnapshot()).toMatchObject({ selectedId: 'kbd' })
+  })
+
+  it('si el guardado llega después de la conexión, cambia a él', async () => {
+    const access = createFakeMidiInputAccess([FP30X, KBD])
+    let resolveLoad: (value: typeof KBD) => void = () => {}
+    const storage = createFakeMidiPreferenceStorage()
+    storage.getPreferredInput = () =>
+      new Promise((resolve) => {
+        resolveLoad = (value) => resolve(ok(value))
+      })
+    const store = createMidiConnectionStore(() => Promise.resolve(access), storage)
+    await start(store)
+    expect(store.getSnapshot()).toMatchObject({ selectedId: 'fp30x' })
+
+    resolveLoad(KBD)
+    await vi.waitFor(() => expect(store.getSnapshot()).toMatchObject({ selectedId: 'kbd' }))
+    expect(store.getSnapshot()).toMatchObject({ lastChange: null })
+  })
+
+  it('la elección de la usuaria gana al guardado que llega tarde', async () => {
+    const access = createFakeMidiInputAccess([FP30X, KBD, { id: 'otro', name: 'Otro' }])
+    let resolveLoad: (value: typeof KBD) => void = () => {}
+    const storage = createFakeMidiPreferenceStorage()
+    storage.getPreferredInput = () =>
+      new Promise((resolve) => {
+        resolveLoad = (value) => resolve(ok(value))
+      })
+    const store = createMidiConnectionStore(() => Promise.resolve(access), storage)
+    await start(store)
+
+    await store.select('otro')
+    resolveLoad(KBD)
+    await settle()
+    expect(store.getSnapshot()).toMatchObject({ selectedId: 'otro' })
+    expect(storage.saves).toEqual([{ id: 'otro', name: 'Otro' }])
   })
 })

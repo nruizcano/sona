@@ -1,5 +1,14 @@
+import type { SonaApi } from '@shared/ipc/api'
+import type { PreferredMidiInput } from '@shared/midi/preferredInput'
 import { MidiUnsupportedError, requestMidiInputAccess, type MidiInputAccess } from './access'
 import type { MidiInputSource, MidiMessage } from './messages'
+
+/**
+ * Dónde se guarda el piano preferido entre sesiones (SONA-48): en la app,
+ * `window.sona.midi`; en los tests, un falso. Sin él, la elección solo dura la
+ * sesión.
+ */
+export type MidiPreferenceStorage = Pick<SonaApi['midi'], 'getPreferredInput' | 'setPreferredInput'>
 
 /** Entrada MIDI conectada, con lo que necesita la interfaz. */
 export interface MidiInputInfo {
@@ -20,8 +29,9 @@ export interface MidiConnectionChange {
  * - `denied`: se ha denegado el permiso de MIDI.
  * - `error`: cualquier otro fallo (p. ej. un acceso con SysEx, ADR 0010).
  * - `ready`: hay acceso; `inputs` son las entradas conectadas ahora mismo
- *   (puede estar vacía); `selectedId`, la entrada que usa Sona (la elegida si
- *   sigue conectada; si no, la primera; `null` si no hay ninguna), y
+ *   (puede estar vacía); `selectedId`, la entrada que usa Sona (la preferida
+ *   si está conectada, por `id` o por nombre; si no, la primera; `null` si no
+ *   hay ninguna), y
  *   `lastChange`, el último cambio de conexión tras el arranque.
  */
 export type MidiConnectionState =
@@ -38,10 +48,12 @@ export interface MidiConnectionStore {
   readonly subscribe: (listener: () => void) => () => void
   readonly getSnapshot: () => MidiConnectionState
   /**
-   * Elige la entrada que usa Sona (SONA-32, CA1). Se recuerda durante la
-   * sesión: si se desconecta, se usa otra y, al volver, se recupera.
+   * Elige la entrada que usa Sona (SONA-32, CA1) y la guarda para las próximas
+   * sesiones (SONA-48). Si se desconecta, se usa otra y, al volver, se
+   * recupera. La elección se aplica en el acto, se guarde o no: la promesa
+   * dice si se ha guardado (`false` si ha fallado; nunca rechaza).
    */
-  readonly select: (id: string) => void
+  readonly select: (id: string) => Promise<boolean>
   /** Mensajes de la entrada que usa Sona; sigue a la selección y a los cambios de conexión. */
   readonly messages: MidiInputSource
   /** Se da de baja de los avisos del navegador (tests y cierre). */
@@ -63,12 +75,31 @@ function sameInputs(a: readonly MidiInputInfo[], b: readonly MidiInputInfo[]): b
   )
 }
 
-/** La entrada que usa Sona: la preferida si está conectada; si no, la primera. */
+/** Nombre de un puerto tal como se guarda: sin espacios sobrantes; `''` si no tiene. */
+function portName(access: MidiInputAccess | null, id: string): string {
+  return access?.inputs.get(id)?.name?.trim() ?? ''
+}
+
+/**
+ * La entrada que usa Sona (SONA-48):
+ * 1. la preferida, si está conectada con el mismo `id`;
+ * 2. si no, una conectada con el mismo nombre (Chromium puede cambiar el `id`
+ *    de un mismo piano), salvo que el nombre esté vacío;
+ * 3. si no, la primera conectada (sin olvidar la preferida, que se recupera
+ *    cuando vuelva).
+ */
 function effectiveSelection(
   inputs: readonly MidiInputInfo[],
-  preferredId: string | null
+  preferred: PreferredMidiInput | null,
+  access: MidiInputAccess | null
 ): string | null {
-  if (preferredId !== null && inputs.some((input) => input.id === preferredId)) return preferredId
+  if (preferred !== null) {
+    if (inputs.some((input) => input.id === preferred.id)) return preferred.id
+    if (preferred.name !== '') {
+      const sameName = inputs.find((input) => portName(access, input.id) === preferred.name)
+      if (sameName) return sameName.id
+    }
+  }
   return inputs[0]?.id ?? null
 }
 
@@ -116,15 +147,24 @@ function failureStatus(error: unknown): 'unsupported' | 'denied' | 'error' {
  * este estado puede pasar a él sin cambiar a quien usa `useMidiConnection`.
  */
 export function createMidiConnectionStore(
-  request: () => Promise<MidiInputAccess> = requestMidiInputAccess
+  request: () => Promise<MidiInputAccess> = requestMidiInputAccess,
+  storage: MidiPreferenceStorage | null = null
 ): MidiConnectionStore {
   let state: MidiConnectionState = PENDING
   let started = false
   let disposed = false
   let unsubscribeAccess: (() => void) | null = null
   let access: MidiInputAccess | null = null
-  /** Entrada elegida por la usuaria (solo en memoria, durante la sesión). */
-  let preferredId: string | null = null
+  /**
+   * Piano preferido: el guardado (llega de `storage` al arrancar) o el elegido
+   * en esta sesión. No se borra aunque no esté conectado.
+   */
+  let preferred: PreferredMidiInput | null = null
+  /**
+   * La usuaria ya ha elegido en esta sesión: su elección gana a la guardada,
+   * aunque esta llegue después (carrera al arrancar).
+   */
+  let chosenThisSession = false
   const listeners = new Set<() => void>()
   const messageListeners = new Set<(message: MidiMessage) => void>()
   /** Entrada a la que se está escuchando (solo si alguien quiere mensajes). */
@@ -164,9 +204,43 @@ export function createMidiConnectionStore(
     for (const listener of listeners) listener()
   }
 
+  /** Guarda el preferido; `false` si falla (nunca rechaza). */
+  async function save(input: PreferredMidiInput): Promise<boolean> {
+    if (!storage) return true
+    try {
+      const result = await storage.setPreferredInput({ input })
+      if (result.ok) return true
+      console.error('[midi] no se ha podido guardar el piano preferido', result.error)
+    } catch (error) {
+      console.error('[midi] no se ha podido guardar el piano preferido', error)
+    }
+    return false
+  }
+
+  /**
+   * Si la entrada en uso es la preferida reconocida por el nombre (con otro
+   * `id`), guarda el `id` nuevo. Un fallo solo se registra: la usuaria no ha
+   * hecho nada y la próxima vez se volverá a reconocer por el nombre.
+   */
+  function adoptRenamedPreferred(selectedId: string | null): void {
+    if (preferred === null || selectedId === null || selectedId === preferred.id) return
+    if (preferred.name === '' || portName(access, selectedId) !== preferred.name) return
+    preferred = { id: selectedId, name: preferred.name }
+    void save(preferred)
+  }
+
+  /** Vuelve a calcular la entrada en uso (p. ej. al llegar el preferido guardado). */
+  function reselect(): void {
+    if (state.status !== 'ready') return
+    const selectedId = effectiveSelection(state.inputs, preferred, access)
+    adoptRenamedPreferred(selectedId)
+    if (selectedId !== state.selectedId) setState({ ...state, selectedId })
+  }
+
   function refresh(current: MidiInputAccess): void {
     const inputs = connectedInputs(current)
-    const selectedId = effectiveSelection(inputs, preferredId)
+    const selectedId = effectiveSelection(inputs, preferred, current)
+    adoptRenamedPreferred(selectedId)
     if (state.status === 'ready') {
       if (sameInputs(state.inputs, inputs)) return
       setState({
@@ -181,8 +255,29 @@ export function createMidiConnectionStore(
     }
   }
 
+  /** Lee el piano guardado. Si falla, se sigue sin él (la primera entrada). */
+  function loadPreferred(): void {
+    if (!storage) return
+    storage.getPreferredInput().then(
+      (result) => {
+        if (disposed || chosenThisSession) return
+        if (!result.ok) {
+          console.error('[midi] no se ha podido leer el piano preferido', result.error)
+          return
+        }
+        preferred = result.value
+        reselect()
+      },
+      (error: unknown) => {
+        if (!disposed) console.error('[midi] no se ha podido leer el piano preferido', error)
+      }
+    )
+  }
+
   function start(): void {
     started = true
+    // En paralelo con el permiso: si el guardado llega después, se cambia a él.
+    loadPreferred()
     request().then(
       (granted) => {
         if (disposed) return
@@ -209,10 +304,10 @@ export function createMidiConnectionStore(
     },
     getSnapshot: () => state,
     select: (id) => {
-      preferredId = id
-      if (state.status !== 'ready') return
-      const selectedId = effectiveSelection(state.inputs, preferredId)
-      if (selectedId !== state.selectedId) setState({ ...state, selectedId })
+      chosenThisSession = true
+      preferred = { id, name: portName(access, id) }
+      reselect()
+      return save(preferred)
     },
     messages: {
       subscribe: (listener) => {
