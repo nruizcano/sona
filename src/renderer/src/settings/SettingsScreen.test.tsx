@@ -168,13 +168,15 @@ describe('Ajustes › Idioma', () => {
   })
 })
 
-describe('Ajustes › secciones sin contenido todavía', () => {
-  it.each([['appearance', 'Apariencia y accesibilidad']])(
-    '/settings/%s lo dice',
-    async (section, title) => {
-      renderWithRouter(`/settings/${section}`)
-      expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
-      expect(screen.getByText('Esta sección todavía no está disponible.')).toBeInTheDocument()
-    }
-  )
+describe('Ajustes › Apariencia y accesibilidad', () => {
+  it.each([
+    ['es', 'Apariencia y accesibilidad', 'Tamaño del texto'],
+    ['en-GB', 'Appearance and accessibility', 'Text size']
+  ] as const)('monta los ajustes de apariencia (%s)', async (locale, title, textSize) => {
+    renderWithRouter('/settings/appearance', { locale })
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: textSize })).toHaveValue('100')
+    expect(screen.getAllByRole('combobox')).toHaveLength(7)
+    await expectNoAxeViolations(document.body, { region: true })
+  })
 })

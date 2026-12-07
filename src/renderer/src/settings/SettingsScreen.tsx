@@ -13,11 +13,11 @@ import { NavItemLink } from '../shell/NavItemLink'
 import { useNarrowLayout } from '../shell/narrowLayout'
 import { AboutSettings } from './AboutSettings'
 import { AiSettings } from './AiSettings'
+import { AppearanceSettings } from './AppearanceSettings'
 import { LanguageSettings } from './LanguageSettings'
 import { PianoSettings } from './PianoSettings'
 
 function SectionContent({ section }: { section: SettingsSection }): React.JSX.Element {
-  const { t } = useTranslation('settings')
   switch (section) {
     case 'piano':
       return <PianoSettings />
@@ -28,7 +28,7 @@ function SectionContent({ section }: { section: SettingsSection }): React.JSX.El
     case 'about':
       return <AboutSettings />
     case 'appearance':
-      return <p className="text-muted">{t('notYetAvailable')}</p>
+      return <AppearanceSettings />
   }
 }
 
