@@ -11,6 +11,7 @@ import { Button } from './Button'
 import { Card, ListRow } from './Card'
 import { Checkbox } from './Checkbox'
 import { ConfirmDialog, Dialog } from './Dialog'
+import { ExternalLink } from './ExternalLink'
 import { TextField } from './Field'
 import { Icon } from './Icon'
 import { ProvenanceTag } from './ProvenanceTag'
@@ -246,6 +247,28 @@ describe('Alert', () => {
     renderWithProviders(<Alert tone="success">Guardado.</Alert>)
     expect(screen.getByRole('status')).toHaveTextContent('Hecho: Guardado.')
   })
+})
+
+describe('ExternalLink', () => {
+  it.each([
+    ['es', '(se abre en el navegador)'],
+    ['en-GB', '(opens in your browser)']
+  ] as const)(
+    'abre en el navegador y lo dice en el nombre accesible (%s)',
+    async (locale, opens) => {
+      const { container } = renderWithProviders(
+        <ExternalLink href="https://musicbrainz.org">MusicBrainz</ExternalLink>,
+        { locale }
+      )
+      const link = screen.getByRole('link', { name: `MusicBrainz ${opens}` })
+      expect(link).toHaveAttribute('href', 'https://musicbrainz.org')
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noreferrer')
+      expect(screen.getByText(opens)).toHaveClass('sr-only')
+      expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+      await expectNoAxeViolations(container)
+    }
+  )
 })
 
 describe('ConfirmDialog', () => {
