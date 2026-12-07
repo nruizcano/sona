@@ -124,7 +124,7 @@ Se prueba con la app en marcha (`npm run dev`, desde Windows), en la pantalla de
 3. Comprueba que se ven todos los bordes de los controles, el foco, los iconos, la pestaña activa y la opción elegida; y que la partitura, la cascada y el teclado usan los colores del sistema y siguen distinguiendo las manos y las voces sin color.
 
 ### Alto contraste propio
-1. En la página de muestra (o en Ajustes, cuando exista), contraste **alto**, en claro y en oscuro.
+1. En Ajustes › Apariencia y accesibilidad (o en la página de muestra), contraste **alto**, en claro y en oscuro.
 2. Comprueba que no hay brillos ni degradados, que los controles tienen borde y que la cascada mágica pasa a la simple.
 
 ### Tamaño de texto y escalado
