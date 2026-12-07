@@ -35,6 +35,9 @@ win:
     - target: nsis
       arch: x64
   executableName: Sona
+  # Icono del ejecutable, el instalador y los accesos directos (SONA-6).
+  # Se genera con `npm run logo:icons` desde assets/logo/.
+  icon: resources/icon.ico
 
 nsis:
   oneClick: false
