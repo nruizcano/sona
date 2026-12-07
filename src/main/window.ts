@@ -21,6 +21,9 @@ export function createMainWindow(
     minWidth: 960,
     minHeight: 600,
     title: 'Sona',
+    // Icono de la ventana y de la barra de tareas (SONA-6). El ejecutable
+    // empaquetado ya lleva `resources/icon.ico`; esto cubre `npm run dev`.
+    icon: join(__dirname, '../../resources/icon.png'),
     // Se muestra en `ready-to-show`, con el fondo ya correcto (sin destello).
     show: false,
     backgroundColor: options.backgroundColor,
