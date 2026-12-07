@@ -128,6 +128,7 @@ export const uiCatalog = {
     text: 'Always dark, also in the light theme. The waterfall will be drawn in its own ticket; only its colours are here.',
     noHand: 'no hand',
     keys: 'Pressed keys (with the ink mark at the bottom)',
+    keyboard: 'Keyboard (as in Settings › Piano): LH hatched, RH solid and no hand',
     glows: 'Magic waterfall glows, from low to high'
   },
   contrast: {

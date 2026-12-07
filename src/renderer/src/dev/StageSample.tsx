@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMusicFormatter } from '../i18n/useMusicFormatter'
+import { PianoKeyboard, type KeyHand } from '../piano/PianoKeyboard'
+import { useThemeColors } from '../theme/colors'
 import { HandLegend, Stage } from '../ui/Stage'
 
 /** Relleno de la MI (U4): contorno y rayas a 45° del color de la mano sobre el mismo color al 35 %. */
@@ -19,6 +21,15 @@ function keyMark(ink: string, hatched: boolean): CSSProperties {
     : { backgroundColor: ink }
 }
 
+/** Teclas encendidas de la muestra del teclado: MI, MD y sin mano, en blancas y negras. */
+const SAMPLE_KEYS = new Map<number, KeyHand>([
+  [48, 'left'],
+  [51, 'left'],
+  [60, 'none'],
+  [64, 'right'],
+  [66, 'right']
+])
+
 const FX_GLOWS = Array.from({ length: 8 }, (_, i) => `var(--sona-fx-glow-${i + 1})`)
 
 /**
@@ -28,6 +39,7 @@ const FX_GLOWS = Array.from({ length: 8 }, (_, i) => `var(--sona-fx-glow-${i + 1
 export function StageSample(): React.JSX.Element {
   const { t } = useTranslation('uiCatalog')
   const format = useMusicFormatter()
+  const colors = useThemeColors().stage
   const bars = [
     { key: 'right', label: format.hand('right'), style: RIGHT_HAND_FILL },
     { key: 'left', label: format.hand('left'), style: LEFT_HAND_FILL },
@@ -71,6 +83,15 @@ export function StageSample(): React.JSX.Element {
           )
         })}
       </div>
+      <p className="text-sm">{t('stage.keyboard')}</p>
+      <PianoKeyboard
+        colors={colors}
+        active={SAMPLE_KEYS}
+        label={t('stage.keyboard')}
+        low={48}
+        high={72}
+        className="max-w-xl"
+      />
       <p className="text-sm">{t('stage.glows')}</p>
       <div aria-hidden="true" className="flex gap-2">
         {FX_GLOWS.map((color) => (

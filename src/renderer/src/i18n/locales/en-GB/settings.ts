@@ -15,7 +15,42 @@ export const settings = {
   },
   piano: {
     device: 'Piano',
-    connectHint: 'Connect the piano by USB and switch it on. Sona detects it without restarting.'
+    connectHint: 'Connect the piano by USB and switch it on. Sona detects it without restarting.',
+    select: {
+      label: 'Piano used by Sona',
+      description:
+        'Several MIDI devices are connected: choose your piano. Sona remembers your choice until you close it.'
+    },
+    unavailable: {
+      unsupported:
+        'Web MIDI is not available here, so Sona cannot listen to the piano. Open Sona as a desktop app.',
+      denied:
+        'Sona does not have permission to use MIDI. Close Sona and open it again; if nothing changes, it is a fault in Sona.',
+      error:
+        'Sona could not access MIDI. Close Sona and open it again; if nothing changes, it is a fault in Sona.'
+    },
+    tips: {
+      title: 'If Sona cannot find your piano',
+      cable:
+        "Check that the USB cable is firmly plugged into the computer and into the piano's computer port (on the FP-30X, 'USB Computer'), not the USB memory port.",
+      power:
+        'Switch the piano on. If it was already on, switch it off and on again with the cable connected.',
+      otherApp:
+        'Close other apps that might be using the piano, such as a DAW or other music software: on Windows, sometimes only one app at a time can use it.',
+      port: 'Try another USB port on the computer or another cable: some cables only charge and do not carry data.'
+    },
+    test: {
+      title: 'Piano test',
+      intro: 'Play any key: it will light up on this keyboard.',
+      keyboardLabel: '88-key piano keyboard. The keys that are sounding light up.',
+      idle: 'Play a key to test.',
+      received: 'Received: {{note}}',
+      pedalDown: '{{pedal}}: down',
+      pedalUp: '{{pedal}}: up',
+      middleC:
+        'Middle C is shown as {{middleC}}. Some apps call it C3: it is only the label, the note is the same.',
+      troubleshoot: 'Keys not lighting up?'
+    }
   },
   ai: {
     key: {

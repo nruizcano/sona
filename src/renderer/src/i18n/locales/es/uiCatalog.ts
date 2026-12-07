@@ -129,6 +129,7 @@ export const uiCatalog = {
     text: 'Siempre oscuro, también en el tema claro. La cascada se dibujará en su ticket; aquí solo están sus colores.',
     noHand: 'sin mano',
     keys: 'Teclas pulsadas (con la marca inferior en tinta)',
+    keyboard: 'Teclado (el de Ajustes › Piano): MI rayada, MD sólida y sin mano',
     glows: 'Halos de la cascada mágica, del grave al agudo'
   },
   contrast: {

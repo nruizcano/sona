@@ -12,15 +12,15 @@ export interface MidiStatus {
 
 /**
  * Estado del piano MIDI en texto (SONA-23, CA3), para la barra lateral y para
- * Ajustes › Piano. Si hay varias entradas conectadas se muestra la primera; el
- * selector de dispositivo llegará con la sección Piano de Ajustes.
+ * Ajustes › Piano. Si hay varias entradas conectadas, se muestra la que usa
+ * Sona (la elegida en Ajustes › Piano o, si no, la primera; SONA-32).
  */
 export function useMidiStatus(): MidiStatus {
   const { t } = useTranslation('shell')
   const state = useMidiConnection()
   switch (state.status) {
     case 'ready': {
-      const input = state.inputs[0]
+      const input = state.inputs.find(({ id }) => id === state.selectedId)
       const change = state.lastChange
       return {
         connected: input !== undefined,

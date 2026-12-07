@@ -16,11 +16,11 @@ describe('Ajustes › Piano', () => {
     renderWithRouter('/settings/piano', { midi: createTestMidiStore(access) })
     await screen.findByRole('heading', { level: 1, name: 'Piano' })
     const main = screen.getByRole('main')
-    expect(main).toHaveTextContent('FP-30X')
+    expect(within(main).getByText('FP-30X')).toBeInTheDocument()
 
     act(() => access.disconnect('fp30x'))
-    expect(main).not.toHaveTextContent('FP-30X')
-    expect(main).toHaveTextContent('No conectado')
+    expect(within(main).queryByText('FP-30X')).not.toBeInTheDocument()
+    expect(within(main).getByText('No conectado')).toBeInTheDocument()
     await expectNoAxeViolations(document.body, { region: true })
   })
 

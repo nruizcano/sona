@@ -7,22 +7,94 @@ export interface FakeMidiInputAccess extends MidiInputAccess {
   connect(id: string, name: string): void
   /** Desconecta una entrada y avisa. */
   disconnect(id: string): void
+  /**
+   * Simula que la entrada recibe un mensaje (`midimessage`), con su marca de
+   * tiempo (ADR 0011 D4: tomas reproducibles).
+   */
+  play(id: string, data: readonly number[], timeStamp?: number): void
+  /** Cuántos oyentes de `midimessage` tiene la entrada (0 si nadie la escucha). */
+  messageListenerCount(id: string): number
+}
+
+/**
+ * Entrada MIDI falsa. Como en Chromium, el mismo objeto sigue en el mapa al
+ * desconectarse (con `state: 'disconnected'`) y vuelve a `connected` al
+ * reconectarse.
+ */
+class FakeMidiInput extends EventTarget {
+  readonly type = 'input'
+  state: MIDIPortDeviceState = 'connected'
+  connection: MIDIPortConnectionState = 'closed'
+  listeners = 0
+
+  constructor(
+    readonly id: string,
+    public name: string
+  ) {
+    super()
+  }
+
+  override addEventListener(
+    type: string,
+    callback: EventListenerOrEventListenerObject | null,
+    options?: AddEventListenerOptions | boolean
+  ): void {
+    if (type === 'midimessage' && callback) {
+      this.listeners += 1
+      // Web MIDI abre el puerto al añadir el primer oyente de `midimessage`.
+      this.connection = 'open'
+    }
+    super.addEventListener(type, callback, options)
+  }
+
+  override removeEventListener(
+    type: string,
+    callback: EventListenerOrEventListenerObject | null,
+    options?: EventListenerOptions | boolean
+  ): void {
+    if (type === 'midimessage' && callback) this.listeners = Math.max(0, this.listeners - 1)
+    super.removeEventListener(type, callback, options)
+  }
+
+  open(): Promise<this> {
+    this.connection = 'open'
+    return Promise.resolve(this)
+  }
+
+  close(): Promise<this> {
+    this.connection = 'closed'
+    return Promise.resolve(this)
+  }
+}
+
+/** `MIDIMessageEvent` no existe en jsdom: un `Event` con `data` y `timeStamp`. */
+function midiMessageEvent(data: readonly number[], timeStamp: number): Event {
+  const event = new Event('midimessage')
+  Object.defineProperty(event, 'data', { value: Uint8Array.from(data) })
+  Object.defineProperty(event, 'timeStamp', { value: timeStamp })
+  return event
 }
 
 export function createFakeMidiInputAccess(
   initial: readonly { id: string; name: string }[] = []
 ): FakeMidiInputAccess {
-  const inputs = new Map<string, MIDIInput>()
+  const ports = new Map<string, FakeMidiInput>()
   const listeners = new Set<(input: MIDIInput) => void>()
 
-  const port = (id: string, name: string, state: MIDIPortDeviceState): MIDIInput =>
-    ({ id, name, type: 'input', state, connection: 'closed' }) as unknown as MIDIInput
+  const asInput = (port: FakeMidiInput): MIDIInput => port as unknown as MIDIInput
 
-  const notify = (input: MIDIInput): void => {
-    for (const listener of listeners) listener(input)
+  const notify = (port: FakeMidiInput): void => {
+    for (const listener of listeners) listener(asInput(port))
   }
 
-  for (const { id, name } of initial) inputs.set(id, port(id, name, 'connected'))
+  for (const { id, name } of initial) ports.set(id, new FakeMidiInput(id, name))
+
+  const inputs = new Map<string, MIDIInput>()
+  const syncInputs = (): void => {
+    inputs.clear()
+    for (const [id, port] of ports) inputs.set(id, asInput(port))
+  }
+  syncInputs()
 
   return {
     get inputs() {
@@ -35,17 +107,27 @@ export function createFakeMidiInputAccess(
       }
     },
     connect(id, name) {
-      const input = port(id, name, 'connected')
-      inputs.set(id, input)
-      notify(input)
+      const port = ports.get(id) ?? new FakeMidiInput(id, name)
+      port.name = name
+      port.state = 'connected'
+      ports.set(id, port)
+      syncInputs()
+      notify(port)
     },
     disconnect(id) {
-      const previous = inputs.get(id)
-      if (!previous) return
+      const port = ports.get(id)
+      if (!port) return
       // Chromium deja el puerto en el mapa con `state: 'disconnected'`.
-      const input = port(id, previous.name ?? id, 'disconnected')
-      inputs.set(id, input)
-      notify(input)
+      port.state = 'disconnected'
+      notify(port)
+    },
+    play(id, data, timeStamp = performance.now()) {
+      const port = ports.get(id)
+      if (!port || port.state !== 'connected') return
+      port.dispatchEvent(midiMessageEvent(data, timeStamp))
+    },
+    messageListenerCount(id) {
+      return ports.get(id)?.listeners ?? 0
     }
   }
 }
