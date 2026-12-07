@@ -34,7 +34,9 @@ type SonaGet = Window['sona']['songs']['get']
 
 function stubGet(get: SonaGet) {
   const spy = vi.fn(get)
-  vi.stubGlobal('sona', createSonaMock({ songs: { get: spy } }))
+  // Algunos tests empiezan en P1, que carga la librería: vacía.
+  const list = () => Promise.resolve(ok({ songs: [] }))
+  vi.stubGlobal('sona', createSonaMock({ songs: { get: spy, list } }))
   return spy
 }
 

@@ -1,8 +1,17 @@
 import { act, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
 import { createFakeMidiInputAccess, createTestMidiStore } from '../test/midi'
 import { renderWithRouter } from '../test/router'
+import { createSonaMock, ok } from '../test/sonaMock'
+
+// P1 carga la librería al entrar: vacía en estos tests.
+beforeEach(() => {
+  vi.stubGlobal(
+    'sona',
+    createSonaMock({ songs: { list: () => Promise.resolve(ok({ songs: [] })) } })
+  )
+})
 
 function sidebar(name = 'Principal'): HTMLElement {
   return screen.getByRole('navigation', { name })
