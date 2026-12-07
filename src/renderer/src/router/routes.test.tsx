@@ -1,9 +1,17 @@
 import { act, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
 import { createFakeMidiInputAccess, createTestMidiStore } from '../test/midi'
 import { renderWithRouter } from '../test/router'
 import { createSonaMock, ok } from '../test/sonaMock'
+
+// P1 carga la librería al entrar: vacía en estos tests.
+beforeEach(() => {
+  vi.stubGlobal(
+    'sona',
+    createSonaMock({ songs: { list: () => Promise.resolve(ok({ songs: [] })) } })
+  )
+})
 
 afterEach(() => {
   vi.unstubAllEnvs()

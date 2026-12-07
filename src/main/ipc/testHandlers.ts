@@ -18,6 +18,7 @@ export function failingHandlers(overrides: Partial<IpcHandlers> = {}): IpcHandle
     'songs:createCover': fail('songs:createCover'),
     'songs:createOriginal': fail('songs:createOriginal'),
     'songs:get': fail('songs:get'),
+    'songs:list': fail('songs:list'),
     ...overrides
   }
 }

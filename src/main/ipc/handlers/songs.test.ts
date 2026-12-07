@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { DatabaseConnection } from '../../db/client'
 import { createSongsRepository } from '../../db/repositories/songs'
-import { songs } from '../../db/schema'
+import { arrangements, songs } from '../../db/schema'
 import { openTestDatabase } from '../../db/testDatabase'
 import { dispatch } from '../dispatch'
 import { failingHandlers } from '../testHandlers'
@@ -24,7 +24,7 @@ function handlers() {
   return failingHandlers(createSongsHandlers({ repository }))
 }
 
-describe('handlers de songs (SONA-24)', () => {
+describe('handlers de songs (SONA-24 y SONA-25)', () => {
   it('songs:createCover recorta los textos, guarda y devuelve la ficha mínima', async () => {
     const result = await dispatch(
       'songs:createCover',
@@ -112,5 +112,64 @@ describe('handlers de songs (SONA-24)', () => {
       error: { code: 'INVALID_INPUT', details: { issues: [{ path: 'id' }] } }
     })
     expect(JSON.stringify(result)).not.toContain('drop')
+  })
+
+  it('songs:list devuelve la librería vacía y luego las canciones con sus arreglos', async () => {
+    const all = handlers()
+    expect(await dispatch('songs:list', [], all, strict)).toEqual({
+      ok: true,
+      value: { songs: [] }
+    })
+    const created = await dispatch(
+      'songs:createCover',
+      [{ title: 'Clair de lune', artist: 'Claude Debussy' }],
+      all,
+      strict
+    )
+    if (!created.ok) throw new Error('songs:createCover ha fallado')
+    const arrangementId = '20000000-0000-4000-8000-000000000001'
+    connection.db
+      .insert(arrangements)
+      .values({
+        id: arrangementId,
+        songId: created.value.id,
+        name: 'Sencillo',
+        origin: 'imported',
+        document: { schemaVersion: 1, measures: [] },
+        schemaVersion: 1,
+        updatedAt: '2026-12-08T00:00:00.000Z'
+      })
+      .run()
+    expect(await dispatch('songs:list', [], all, strict)).toEqual({
+      ok: true,
+      value: {
+        songs: [
+          {
+            id: created.value.id,
+            kind: 'cover',
+            title: 'Clair de lune',
+            artist: 'Claude Debussy',
+            key: null,
+            arrangementCount: 1,
+            lastEditedAt: '2026-12-08T00:00:00.000Z',
+            arrangements: [
+              {
+                id: arrangementId,
+                name: 'Sencillo',
+                origin: 'imported',
+                key: null,
+                updatedAt: '2026-12-08T00:00:00.000Z'
+              }
+            ]
+          }
+        ]
+      }
+    })
+  })
+
+  it('songs:list rechaza cualquier argumento', async () => {
+    const result = await dispatch('songs:list', [{ filter: 'secreto' }], handlers(), strict)
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } })
+    expect(JSON.stringify(result)).not.toContain('secreto')
   })
 })

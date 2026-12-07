@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { LibrarySchema } from '../domain/library'
 import {
   CreateCoverInputSchema,
   CreateOriginalInputSchema,
@@ -56,7 +57,9 @@ export const ipcContract = {
     output: SongSummarySchema,
     errors: []
   },
-  'songs:get': { input: SongIdInputSchema, output: SongSummarySchema, errors: ['NOT_FOUND'] }
+  'songs:get': { input: SongIdInputSchema, output: SongSummarySchema, errors: ['NOT_FOUND'] },
+  // Librería (SONA-25, H-010): todas las canciones con sus arreglos, ya ordenadas (CA4).
+  'songs:list': { input: z.void(), output: LibrarySchema, errors: [] }
 } as const satisfies Record<IpcChannel, ChannelSpec>
 
 export const ipcEvents = {

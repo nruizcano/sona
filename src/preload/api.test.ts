@@ -75,6 +75,13 @@ describe('createSonaApi: songs (SONA-24)', () => {
       ['songs:get', { id: '0b6f8a52-3c1d-4e2f-9a7b-5c4d3e2f1a0b' }]
     ])
   })
+
+  it('list (SONA-25) se llama sin argumento', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    await api.songs.list()
+    expect(transport.invoke.mock.calls).toEqual([['songs:list']])
+  })
 })
 
 describe('buildApi (canales y eventos de ejemplo)', () => {

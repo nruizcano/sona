@@ -8,25 +8,10 @@ import { paths } from '../router/paths'
 import { Page } from '../shell/Page'
 import { songFromLocationState } from '../songs/songLocationState'
 import { beatUnitOf } from '../songs/songFacts'
+import { Spoken, type SpokenText } from '../songs/Spoken'
 import { useSong } from '../songs/useSong'
 import { Alert } from '../ui/Alert'
 import { Card } from '../ui/Card'
-
-/** Texto visible y su lectura para lectores de pantalla (forma larga, `terminologia.md` §1). */
-interface SpokenText {
-  visible: string
-  spoken: string
-}
-
-function Spoken({ visible, spoken }: SpokenText): React.JSX.Element {
-  if (visible === spoken) return <>{visible}</>
-  return (
-    <>
-      <span aria-hidden="true">{visible}</span>
-      <span className="sr-only">{spoken}</span>
-    </>
-  )
-}
 
 function LibraryLink(): React.JSX.Element {
   const { t } = useTranslation('song')

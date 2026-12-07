@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { CreateOriginalInput } from '@shared/domain/song'
+import { normalizeForSearch, type CreateOriginalInput } from '@shared/domain/song'
 import type { DatabaseConnection } from '../client'
-import { songFieldValues, songs } from '../schema'
+import { arrangements, songFieldValues, songs } from '../schema'
 import { openTestDatabase } from '../testDatabase'
 import { createSongsRepository, type SongsRepository } from './songs'
 
@@ -147,6 +147,188 @@ describe('createSongsRepository', () => {
         .where(eq(songs.id, id))
         .run()
       expect(repository.getSummary(id)).toMatchObject({ key: null, timeSignature: null })
+    })
+  })
+
+  describe('listLibrary (H-010)', () => {
+    /** Inserta una canción a mano, con id y fechas fijos. */
+    function insertSong(id: string, title: string, updatedAt: string): void {
+      connection.db
+        .insert(songs)
+        .values({
+          id,
+          kind: 'cover',
+          title,
+          artist: 'Band',
+          titleNorm: normalizeForSearch(title),
+          artistNorm: 'band',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt
+        })
+        .run()
+    }
+
+    /** Los arreglos aún no se crean desde la app (M2): se insertan en la tabla. */
+    function insertArrangement(
+      songId: string,
+      values: {
+        id: string
+        name: string
+        updatedAt: string
+        origin?: 'created' | 'imported'
+        keyTonic?: string | null
+        keyMode?: string | null
+      }
+    ): void {
+      connection.db
+        .insert(arrangements)
+        .values({
+          songId,
+          origin: 'created',
+          document: { schemaVersion: 1, measures: [] },
+          schemaVersion: 1,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          ...values
+        })
+        .run()
+    }
+
+    const S1 = '10000000-0000-4000-8000-000000000001'
+    const S2 = '10000000-0000-4000-8000-000000000002'
+    const S3 = '10000000-0000-4000-8000-000000000003'
+    const A1 = '20000000-0000-4000-8000-000000000001'
+    const A2 = '20000000-0000-4000-8000-000000000002'
+    const A3 = '20000000-0000-4000-8000-000000000003'
+    const A4 = '20000000-0000-4000-8000-000000000004'
+
+    it('sin canciones, devuelve una lista vacía', () => {
+      expect(repository.listLibrary()).toEqual({ songs: [] })
+    })
+
+    it('devuelve las canciones como «Solo ficha», de la más reciente a la más antigua', () => {
+      let clock = new Date('2026-12-07T10:00:00.000Z')
+      const timed = createSongsRepository(connection.db, { now: () => clock })
+      const cover = timed.createCover({ title: 'Clair de lune', artist: 'Claude Debussy' })
+      clock = new Date('2026-12-07T11:00:00.000Z')
+      const original = timed.createOriginal(ORIGINAL)
+      clock = new Date('2026-12-06T09:00:00.000Z')
+      const oldest = timed.createCover({ title: 'Antigua', artist: 'Band' })
+
+      expect(timed.listLibrary()).toEqual({
+        songs: [
+          {
+            id: original.id,
+            kind: 'original',
+            title: 'Nana para Lúa',
+            artist: null,
+            key: { tonic: 'Eb', mode: 'major' },
+            arrangementCount: 0,
+            lastEditedAt: '2026-12-07T11:00:00.000Z',
+            arrangements: []
+          },
+          {
+            id: cover.id,
+            kind: 'cover',
+            title: 'Clair de lune',
+            artist: 'Claude Debussy',
+            key: null,
+            arrangementCount: 0,
+            lastEditedAt: '2026-12-07T10:00:00.000Z',
+            arrangements: []
+          },
+          expect.objectContaining({ id: oldest.id, lastEditedAt: '2026-12-06T09:00:00.000Z' })
+        ]
+      })
+    })
+
+    it('a igual fecha, desempata por título normalizado y luego por id', () => {
+      const same = '2026-12-07T10:00:00.000Z'
+      insertSong(S3, 'Zeta', same)
+      insertSong(S2, 'bosque', same)
+      insertSong('10000000-0000-4000-8000-00000000000b', 'Árbol', same)
+      insertSong('10000000-0000-4000-8000-00000000000a', 'árbol', same)
+      const order = repository.listLibrary().songs.map((song) => song.title)
+      // Sin normalizar, «Zeta» y «Árbol» (mayúsculas, tilde) irían fuera de sitio.
+      expect(order).toEqual(['árbol', 'Árbol', 'bosque', 'Zeta'])
+    })
+
+    it('devuelve los arreglos de cada canción (CA2) y la última edición incluye la de los arreglos', () => {
+      insertSong(S1, 'Primera', '2026-12-01T00:00:00.000Z')
+      insertSong(S2, 'Segunda', '2026-12-05T00:00:00.000Z')
+      insertSong(S3, 'Tercera', '2026-12-09T00:00:00.000Z')
+      // S1 es la canción más antigua, pero tiene el arreglo editado más recientemente.
+      insertArrangement(S1, {
+        id: A1,
+        name: 'Sencillo',
+        updatedAt: '2026-12-10T00:00:00.000Z',
+        origin: 'imported',
+        keyTonic: 'Db',
+        keyMode: 'major'
+      })
+      insertArrangement(S1, { id: A2, name: 'Avanzado', updatedAt: '2026-12-02T00:00:00.000Z' })
+      // El arreglo de S3 es más antiguo que su ficha: manda la ficha.
+      insertArrangement(S3, { id: A3, name: 'Único', updatedAt: '2026-12-03T00:00:00.000Z' })
+
+      const { songs: list } = repository.listLibrary()
+      expect(list.map((song) => [song.id, song.lastEditedAt, song.arrangementCount])).toEqual([
+        [S1, '2026-12-10T00:00:00.000Z', 2],
+        [S3, '2026-12-09T00:00:00.000Z', 1],
+        [S2, '2026-12-05T00:00:00.000Z', 0]
+      ])
+      expect(list[0]?.arrangements).toEqual([
+        {
+          id: A1,
+          name: 'Sencillo',
+          origin: 'imported',
+          key: { tonic: 'Db', mode: 'major' },
+          updatedAt: '2026-12-10T00:00:00.000Z'
+        },
+        {
+          id: A2,
+          name: 'Avanzado',
+          origin: 'created',
+          key: null,
+          updatedAt: '2026-12-02T00:00:00.000Z'
+        }
+      ])
+      expect(list[1]?.arrangements.map((arrangement) => arrangement.id)).toEqual([A3])
+      expect(list[2]?.arrangements).toEqual([])
+    })
+
+    it('ordena los arreglos por última edición y desempata por nombre normalizado y id', () => {
+      insertSong(S1, 'Canción', '2026-12-01T00:00:00.000Z')
+      const same = '2026-12-05T00:00:00.000Z'
+      insertArrangement(S1, { id: A4, name: 'Zeta', updatedAt: same })
+      insertArrangement(S1, { id: A3, name: 'Énfasis', updatedAt: same })
+      insertArrangement(S1, { id: A2, name: 'énfasis', updatedAt: same })
+      insertArrangement(S1, { id: A1, name: 'Viejo', updatedAt: '2026-12-04T00:00:00.000Z' })
+      const [song] = repository.listLibrary().songs
+      expect(song?.arrangements.map((arrangement) => arrangement.id)).toEqual([A2, A3, A4, A1])
+      expect(song?.lastEditedAt).toBe(same)
+    })
+
+    it('ignora tonalidades desnormalizadas no válidas (null en vez de datos falsos)', () => {
+      insertSong(S1, 'Canción', '2026-12-01T00:00:00.000Z')
+      connection.db.update(songs).set({ keyTonic: 'C', keyMode: 'weird' }).run()
+      insertArrangement(S1, {
+        id: A1,
+        name: 'A',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        keyTonic: 'C'
+      })
+      const [song] = repository.listLibrary().songs
+      expect(song?.key).toBeNull()
+      expect(song?.arrangements[0]?.key).toBeNull()
+    })
+
+    it('al borrar una canción desaparecen sus arreglos de la librería', () => {
+      insertSong(S1, 'Canción', '2026-12-01T00:00:00.000Z')
+      insertSong(S2, 'Otra', '2026-12-02T00:00:00.000Z')
+      insertArrangement(S1, { id: A1, name: 'A', updatedAt: '2026-12-01T00:00:00.000Z' })
+      connection.db.delete(songs).where(eq(songs.id, S1)).run()
+      expect(repository.listLibrary().songs.map((song) => [song.id, song.arrangements])).toEqual([
+        [S2, []]
+      ])
     })
   })
 })

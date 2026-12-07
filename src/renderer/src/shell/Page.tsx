@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { usePageTitle } from '../router/usePageTitle'
 
 export interface PageProps {
@@ -7,6 +7,10 @@ export interface PageProps {
   title: string
   /** Título del documento si es distinto del visible (por defecto, `title`). */
   documentTitle?: string
+  /** Acciones de la cabecera, junto al título y después de él en el orden de foco. */
+  actions?: ReactNode
+  /** Referencia al `<h1>`, para devolverle el foco (p. ej. al reintentar una carga). */
+  titleRef?: Ref<HTMLHeadingElement>
   children?: ReactNode
   className?: string
 }
@@ -16,13 +20,26 @@ export interface PageProps {
  * `<h1 tabIndex={-1}>` de inmediato (`AppShell` le pasa el foco al cambiar de
  * ruta) y pone el título del documento.
  */
-export function Page({ title, documentTitle, children, className }: PageProps): React.JSX.Element {
+export function Page({
+  title,
+  documentTitle,
+  actions,
+  titleRef,
+  children,
+  className
+}: PageProps): React.JSX.Element {
   usePageTitle(documentTitle ?? title)
+  // La cabecera es siempre la misma estructura: si las acciones aparecen
+  // después (al terminar de cargar), el `<h1>` no se vuelve a crear y no
+  // pierde el foco.
   return (
     <div className={clsx('mx-auto flex w-full max-w-3xl flex-col gap-6 p-6', className)}>
-      <h1 tabIndex={-1} className="text-2xl">
-        {title}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 ref={titleRef} tabIndex={-1} className="text-2xl">
+          {title}
+        </h1>
+        {actions}
+      </div>
       {children}
     </div>
   )
