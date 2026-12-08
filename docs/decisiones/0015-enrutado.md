@@ -1,6 +1,6 @@
 # 0015 — Enrutado: React Router 8 con router por *hash*
 Estado: aceptada
-Fecha: 2026-12-07 (propuesta y aceptación)
+Fecha: 2026-12-07 (propuesta y aceptación), 2026-12-08 (actualización: precisión en D4 con las convenciones de Zustand, SONA-49)
 
 > Documento del agente `arquitecto`. Ticket SONA-23 (navegación y armazón). Fija la librería de enrutado, el mapa de rutas del MVP, cómo convive con Zustand, la accesibilidad al cambiar de pantalla y cómo se prueba.
 > **Decisión tomada por la autora el 2026-12-07.** Esta ADR la deja por escrito con los detalles que necesitan `front` y `back`.
@@ -85,6 +85,21 @@ Ficheros de `front` en `src/renderer/src/router/`:
 - Los datos (canciones, arreglo abierto, borradores, deshacer, estado del MIDI, preferencias) siguen en Zustand. La pantalla lee el id con `useParams()` y pide al *store* que cargue esos datos.
 - **Se navega desde componentes** con `useNavigate()`, `Link` o `NavLink`. Si una acción del *store* termina en otra pantalla (p. ej. crear una canción), devuelve el id y es el componente quien navega a `paths.song(id)`. El *store* no importa el `router`.
 - **Barra lateral plegada** (P4, y forzada al 200 % de texto): es estado de interfaz, no va en la URL.
+
+> **Precisión (2026-12-08, SONA-49): convenciones de Zustand.** No cambia la decisión; fija cómo se escriben los *stores*.
+>
+> - **Versión**: `zustand@^5.1.0`, instalado en SONA-49. Solo lo usa el renderer: va en `devDependencies`, con el mismo criterio que `react-router` (D1).
+> - **Dónde**: `src/renderer/src/stores/<nombre>Store.ts`, **uno por área**: `songsStore` y `libraryFiltersStore`; en M2, `documentStore` y `editorUiStore` (ADR 0003). *Slices* solo si un *store* crece mucho.
+> - **Forma**: una factoría `createXStore(deps)` con `createStore` de `zustand/vanilla`, una instancia por defecto (`xStore = createXStore(...)`) y un *hook* `useX(selector)` que llama a `useStore(xStore, selector)`.
+> - **Selectores siempre**: nunca `useX()` sin selector. Si el selector devuelve un objeto o un *array* nuevo (derivado o con varios campos), se envuelve en `useShallow`.
+> - **Middleware**: sin `persist` (lo que se guarda va por IPC a SQLite, ADR 0002); sin `immer` (el `documentStore` usa `produceWithPatches` con su propio historial, ADR 0002); sin `devtools` por ahora. `subscribeWithSelector` se permite si hace falta suscribirse a una parte del estado fuera de React.
+> - **Tests** (ADR 0011): cada test crea su *store* con la factoría. Las instancias por defecto (las que usan las pantallas) se restauran tras cada test en un solo sitio, `src/renderer/src/test/setup.ts`, con `xStore.setState(xStore.getInitialState(), true)`; cada *store* nuevo con instancia por defecto se añade ahí. Las acciones se prueban sin React, con un `window.sona` falso.
+> - **IPC**: `main` es la fuente de verdad. El *store* guarda **la respuesta de `main`**, no lo que envió; no hay actualizaciones optimistas salvo que una ADR lo diga. Los eventos que emite `main` actualizan el *store*. El *store* no importa el `router` (arriba).
+> - **Fuera de Zustand**, y por qué:
+>   - **Apariencia** (tema, contraste, tamaño): es un aplicador sobre el DOM que escucha `matchMedia`; no lo lee React.
+>   - **Conexión MIDI**: es un adaptador de hardware, y el estado caliente del MIDI no pasa por React (ADR 0001 D2). En M2 podrán ir a un *store* el estado de la conexión y la lista de entradas, **nunca las notas**.
+>   - **_Hooks_ locales de una sola pantalla**: se quedan como *hooks* y pasan a un *store* cuando otra pantalla los necesite.
+>   - **Utilidades que leen el DOM o *media queries***: no son estado de la app.
 
 ### D5. Accesibilidad al cambiar de pantalla
 

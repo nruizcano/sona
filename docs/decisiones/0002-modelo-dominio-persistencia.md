@@ -1,6 +1,6 @@
 # 0002 — Modelo de dominio, persistencia y deshacer/rehacer
 Estado: aceptada
-Fecha: 2026-12-04 (propuesta y aceptación)
+Fecha: 2026-12-04 (propuesta y aceptación), 2026-12-08 (corrección: ruta de los stores en D6, SONA-49)
 
 > Documento del agente `arquitecto`. Concreta y amplía la ADR 0001 (D3 modelo de partitura y D7 persistencia) con lo que han cerrado `producto` y la autora en `docs/producto/` (canción con varios arreglos, tomas en crudo, borradores, procedencia de cada dato).
 > Las ADRs 0003 (editor y render), 0004 (grabación y Ajustar pulso) y 0005 (importar/exportar) se apoyan en este modelo.
@@ -299,7 +299,9 @@ commit(label: string, recipe: (draft: ScoreDocument) => void): void
 | `src/shared/music/` | Funciones puras y deterministas del `musicologo` (`docs/musica/`): `toNotatedDurations`, `normalizeVoice`, `spellPitch`, `accidentalsToDisplay`, `beamGroups`, `quantizeTake`, `assignHands`, `separateVoices`, `toPlaybackNotes`. Las usan el editor, la grabación, la importación (desde `main`) y la exportación MIDI. Se ejecutan en el hilo principal del renderer; solo se moverían a un *worker* si superan el presupuesto de la ADR 0004 (D3). | `front` (implementa); `back` las consume en import/export |
 | `src/shared/formats/` | MusicXML y MIDI (ADR 0005) | `back` |
 | `src/main/db/` | Esquema Drizzle, migraciones, repositorios | `back` |
-| `src/renderer/stores/` | `documentStore` (Immer + historial), stores de UI | `front` |
+| `src/renderer/src/stores/` | `documentStore` (Immer + historial), stores de UI | `front` |
+
+> **Corrección (2026-12-08, SONA-49).** La ruta decía `src/renderer/stores/`; la buena es `src/renderer/src/stores/` (la raíz del código del renderer con electron-vite es `src/renderer/src/`). Convenciones de los *stores* en la ADR 0015 (D4).
 
 ---
 
