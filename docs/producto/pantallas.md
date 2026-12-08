@@ -73,7 +73,7 @@ flowchart LR
 - **Paso 1. ¿Qué vas a crear?** Cover, composición o importar (MusicXML o MIDI, M2).
 - **Cover:**
   - Buscar por título o artista y elegir un resultado (título, artista, álbum, año).
-  - Si la canción **ya está en la librería**, se ofrece abrir su ficha o crear **otro arreglo** de ella.
+  - Si la canción **ya está en la librería** (mismo MBID de MusicBrainz), se ofrece abrir su ficha. Crear **otro arreglo** de ella llega en M2 (SONA-27).
   - Si no aparece, "Introducir a mano".
   - Después se abre la ficha (P3).
 - **Composición:** título, tonalidad, compás y tempo (por defecto: Do mayor, 4/4, 90 bpm). Después se abre la ficha.
@@ -208,13 +208,15 @@ Antes era "Importar". Se integra en P2.
 
 ## P7. Ajustes (M1; ampliados en M2 y F2)
 
-- **Piano MIDI:** dispositivo (Roland FP-30X por USB), selector si hay varios y "Toca una tecla para probar".
+- **Piano MIDI:** dispositivo (Roland FP-30X por USB), selector si hay varios y "Toca una tecla para probar". Recuerda el piano elegido entre sesiones (SONA-48).
 - **IA:**
   - Clave de la API (nunca visible completa) y botón de probar.
   - **Control del gasto (en euros):** límite mensual opcional (vacío = sin límite), gasto estimado del mes y "Avisar antes de las acciones caras" (0,05 USD o más; activado por defecto). Recordatorio de que la cuenta de Anthropic es individual y de recarga manual.
 - **Metrónomo** (M2): sonido, volumen, compases de pre-conteo y **calibración del retardo**, con la recomendación de usar auriculares con cable.
 - **Exportación** (M2): carpeta por defecto.
 - **Audio** (F2): dispositivo de entrada de audio (el FP-30X como audio USB), nivel de entrada con medidor y prueba de grabación.
+- **Apariencia y accesibilidad:** tema (Sistema, Claro u Oscuro), contraste, tamaño del texto (100 % a 200 %), grosor del texto, fuente (Segoe UI, Atkinson Hyperlegible o Lexend), espaciado del texto (normal o amplio), tamaño de los controles y animaciones. Ver la [ADR 0014](../decisiones/0014-estilos-ui.md) y [`docs/accesibilidad.md`](../accesibilidad.md). Añadido en SONA-42 y SONA-44, fuera del plan inicial del MVP.
+- **Copias de seguridad:** copias periódicas automáticas y restaurar una copia. Ver la [ADR 0017](../decisiones/0017-copias-periodicas-restaurar-desde-ajustes.md). Añadido en SONA-41.
 - **Acerca de:** versión, créditos y enlaces de las fuentes (GetSongBPM, MusicBrainz, LRCLIB, Wikipedia) y aviso de que las letras son de uso personal.
 - **Estados:**
   - Sin piano.

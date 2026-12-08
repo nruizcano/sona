@@ -32,7 +32,7 @@ Como arreglista, quiero filtrar y buscar para encontrar rápido una partitura.
 Como arreglista, quiero buscar una canción por título o artista para no introducir sus datos a mano.
 - CA1: Obtengo resultados con el título, el artista, el álbum y el año.
 - CA2: Al elegir uno, se crea la canción y se abre su ficha.
-- CA3: Si la canción ya está en mi librería, se me ofrece abrir su ficha o crear otro arreglo de ella. No se crea una canción duplicada.
+- CA3: Si la canción ya está en mi librería, se me ofrece abrir su ficha o crear otro arreglo de ella. No se crea una canción duplicada. *En M1 solo se ofrece abrir la ficha; "crear otro arreglo" llega en M2 (H-025).*
 - CA4: Sin resultados o sin conexión, puedo "Introducir a mano".
 
 ### H-021 Crear una composición propia
