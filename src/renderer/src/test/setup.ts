@@ -2,8 +2,22 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+import type { StoreApi } from 'zustand/vanilla'
+import { libraryFiltersStore } from '../stores/libraryFiltersStore'
+import { songsStore } from '../stores/songsStore'
+
+/**
+ * Instancias por defecto de los *stores* de Zustand (ADR 0015 D4). Son de la
+ * ventana (módulo), así que viven entre tests: se vuelven a su estado inicial
+ * después de cada uno. Al crear un *store* nuevo, se añade aquí.
+ */
+function resetStore<T>(store: StoreApi<T>): void {
+  store.setState(store.getInitialState(), true)
+}
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  resetStore(libraryFiltersStore)
+  resetStore(songsStore)
 })

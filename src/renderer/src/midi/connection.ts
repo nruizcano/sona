@@ -143,8 +143,8 @@ function failureStatus(error: unknown): 'unsupported' | 'denied' | 'error' {
  * de acceso a Web MIDI, ADR 0010 D7) la primera vez que alguien se suscribe, y
  * se mantiene al día con `onInputStateChange`.
  *
- * No es un *store* de Zustand: Zustand aún no está instalado. Cuando llegue,
- * este estado puede pasar a él sin cambiar a quien usa `useMidiConnection`.
+ * No es un *store* de Zustand (no se migró en SONA-49). Puede pasar a uno sin
+ * cambiar a quien usa `useMidiConnection`.
  */
 export function createMidiConnectionStore(
   request: () => Promise<MidiInputAccess> = requestMidiInputAccess,

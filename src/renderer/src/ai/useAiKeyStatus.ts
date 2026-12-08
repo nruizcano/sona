@@ -26,8 +26,8 @@ export interface UseAiKeyStatusResult {
  * Estado de la clave de la API de Claude (`ai.getKeyStatus`, H-070). Lo usan
  * Ajustes › IA y cada función de IA para mostrarse desactivada sin clave (CA3,
  * con `AiKeyRequiredNotice`). Nunca recibe la clave: solo si hay una y de
- * dónde sale. Hasta que haya Zustand, es un *hook* local como `useLibrary`:
- * cada pantalla lo pide al montarse.
+ * dónde sale. De momento es un *hook* local, no un *store* de Zustand (no se
+ * migró en SONA-49): cada pantalla lo pide al montarse.
  */
 export function useAiKeyStatus(): UseAiKeyStatusResult {
   const [view, setView] = useState<AiKeyStatusView>({ status: 'loading' })

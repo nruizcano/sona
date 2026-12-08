@@ -1,7 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Library, LibrarySong } from '@shared/domain/library'
-import { libraryFiltersStore } from '../library/libraryFiltersStore'
 import { expectNoAxeViolations } from '../test/axe'
 import { renderWithRouter } from '../test/router'
 import { createSonaMock, err, ok } from '../test/sonaMock'
@@ -71,8 +70,6 @@ function factsOf(element: HTMLElement): [string, string][] {
 }
 
 beforeEach(() => {
-  // Los filtros son de la sesión (módulo): cada test empieza sin ellos.
-  libraryFiltersStore.reset()
   // Solo `Date`: los temporizadores reales siguen (user-event los usa).
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)

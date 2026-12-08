@@ -44,8 +44,8 @@ export interface UseAiSpendResult {
  * mostrar `AiPausedNotice` cuando se llega al límite. Se actualiza solo tras
  * cada llamada a Claude y al cambiar los ajustes del gasto.
  *
- * Hasta que haya Zustand, es un *hook* local como `useAiKeyStatus`: cada
- * pantalla lo pide al montarse.
+ * De momento es un *hook* local como `useAiKeyStatus`, no un *store* de
+ * Zustand (no se migró en SONA-49): cada pantalla lo pide al montarse.
  */
 export function useAiSpend(): UseAiSpendResult {
   const [view, setView] = useState<AiSpendView>({ status: 'loading' })
