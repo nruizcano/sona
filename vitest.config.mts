@@ -21,6 +21,9 @@ export default defineConfig({
           // y los scripts de Node del repo.
           name: 'node',
           environment: 'node',
+          // Los tests de la BD (copias con VACUUM INTO, restaurar) hacen E/S real de
+          // SQLite y en el runner de CI pueden pasar de los 5 s por defecto.
+          testTimeout: 30_000,
           include: ['src/{main,preload,shared}/**/*.test.ts', 'scripts/**/*.test.{ts,mjs}']
         }
       },
