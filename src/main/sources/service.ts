@@ -187,8 +187,8 @@ export interface SongSourcesDeps {
 
 /**
  * Crea los cuatro clientes (con una caché y un `User-Agent` comunes, y una cola
- * por fuente) y el servicio. Pensado para `src/main/index.ts` cuando existan los
- * canales IPC de búsqueda y ficha.
+ * por fuente) y el servicio. Lo monta `src/main/index.ts`: hoy lo usa
+ * `songs:searchRecordings` (SONA-28); `fetchSongFacts` llegará con la ficha (SONA-35).
  */
 export function createSongSources(deps: SongSourcesDeps): SongSourcesService {
   const now = deps.now ?? (() => new Date())

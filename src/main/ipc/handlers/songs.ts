@@ -1,16 +1,69 @@
+import {
+  CreateCoverFromRecordingInputSchema,
+  type CreateCoverFromRecordingInput,
+  type RecordingSearchResult
+} from '@shared/domain/song'
 import type { SongsRepository } from '../../db/repositories/songs'
+import { isSourceError, toSearchIpcErrorCode } from '../../sources/errors'
+import type { MusicBrainzRecording } from '../../sources/musicbrainz'
+import type { SongSourcesService } from '../../sources/service'
 import type { IpcHandlers } from '../dispatch'
 import { AppError } from '../errors'
 
 export interface SongsHandlersDeps {
   /** Canciones en SQLite (ADR 0002 D1). */
-  repository: Pick<SongsRepository, 'createCover' | 'createOriginal' | 'getSummary' | 'listLibrary'>
+  repository: Pick<
+    SongsRepository,
+    | 'createCover'
+    | 'createOriginal'
+    | 'createCoverFromRecording'
+    | 'findSongIdsByMbids'
+    | 'getSummary'
+    | 'listLibrary'
+  >
+  /** Fuentes externas (SONA-34): aquí solo la búsqueda en MusicBrainz. */
+  sources: Pick<SongSourcesService, 'searchRecordings'>
 }
 
-/** Handlers del dominio `songs` (SONA-24 y SONA-25). La entrada ya llega validada por `dispatch`. */
-export function createSongsHandlers(
-  deps: SongsHandlersDeps
-): Pick<IpcHandlers, 'songs:createCover' | 'songs:createOriginal' | 'songs:get' | 'songs:list'> {
+type SongsChannels =
+  | 'songs:createCover'
+  | 'songs:createOriginal'
+  | 'songs:get'
+  | 'songs:list'
+  | 'songs:searchRecordings'
+  | 'songs:createCoverFromRecording'
+
+/**
+ * Grabación de MusicBrainz → datos con los que se puede crear el cover, o `null`
+ * si el título o el artista no cumplen los límites de Sona (vacío, demasiado
+ * largo, con caracteres de control). El álbum, el año y la duración que no los
+ * cumplan se quedan en `null`. Así, todo resultado que ve la usuaria se puede
+ * crear tal cual.
+ */
+function toCreatable(recording: MusicBrainzRecording): CreateCoverFromRecordingInput | null {
+  const { shape } = CreateCoverFromRecordingInputSchema
+  const mbid = shape.mbid.safeParse(recording.mbid)
+  const title = shape.title.safeParse(recording.title)
+  const artist = shape.artist.safeParse(recording.artist)
+  if (!mbid.success || !title.success || !artist.success) return null
+  const album = shape.album.safeParse(recording.album)
+  const year = shape.year.safeParse(recording.year)
+  const durationMs = shape.durationMs.safeParse(recording.durationMs)
+  return {
+    mbid: mbid.data,
+    title: title.data,
+    artist: artist.data,
+    album: album.success ? album.data : null,
+    year: year.success ? year.data : null,
+    durationMs: durationMs.success ? durationMs.data : null
+  }
+}
+
+/**
+ * Handlers del dominio `songs` (SONA-24, SONA-25 y SONA-28). La entrada ya
+ * llega validada por `dispatch`.
+ */
+export function createSongsHandlers(deps: SongsHandlersDeps): Pick<IpcHandlers, SongsChannels> {
   return {
     'songs:createCover': (input) => deps.repository.createCover(input),
     'songs:createOriginal': (input) => deps.repository.createOriginal(input),
@@ -20,6 +73,45 @@ export function createSongsHandlers(
       if (!song) throw new AppError('NOT_FOUND', 'Canción no encontrada')
       return song
     },
-    'songs:list': () => deps.repository.listLibrary()
+    'songs:list': () => deps.repository.listLibrary(),
+
+    'songs:searchRecordings': async ({ title, artist }) => {
+      let found
+      try {
+        found = await deps.sources.searchRecordings(
+          artist === undefined ? { title } : { title, artist }
+        )
+      } catch (error) {
+        // Mensaje fijo: nunca lleva lo buscado ni la URL de la petición.
+        if (isSourceError(error)) {
+          throw new AppError(toSearchIpcErrorCode(error.code), 'Fallo al buscar en MusicBrainz')
+        }
+        throw error
+      }
+      const seen = new Set<string>()
+      const results: (CreateCoverFromRecordingInput & { disambiguation: string | null })[] = []
+      for (const { value } of found) {
+        const creatable = toCreatable(value)
+        if (!creatable || seen.has(creatable.mbid)) continue
+        seen.add(creatable.mbid)
+        results.push({ ...creatable, disambiguation: value.disambiguation?.trim() || null })
+      }
+      const existing = deps.repository.findSongIdsByMbids(results.map(({ mbid }) => mbid))
+      const recordings: RecordingSearchResult[] = results.map((result) => ({
+        ...result,
+        existingSongId: existing.get(result.mbid) ?? null
+      }))
+      return { recordings }
+    },
+
+    'songs:createCoverFromRecording': (input) => {
+      const result = deps.repository.createCoverFromRecording(input)
+      if (result.status === 'exists') {
+        throw new AppError('SONG_ALREADY_EXISTS', 'La canción ya está en la librería', {
+          songId: result.songId
+        })
+      }
+      return result.song
+    }
   }
 }

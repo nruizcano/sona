@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest'
 import type { AiCostEstimate, AiSpend, AiSpendSettings } from '../ai/spend'
 import type { BackupEntry } from '../backups/schema'
 import type { LibrarySong } from '../domain/library'
-import type { CreateOriginalInput, SongSummary } from '../domain/song'
+import type {
+  CreateCoverFromRecordingInput,
+  CreateOriginalInput,
+  RecordingSearchResult,
+  SongSummary
+} from '../domain/song'
 import { MIDI_PORT_FIELD_MAX_LENGTH, type PreferredMidiInput } from '../midi/preferredInput'
 import type { Appearance } from '../ui/appearance'
 import type { IpcEventPayload, IpcInput, IpcOutput } from './api'
@@ -114,6 +119,34 @@ const ORIGINAL_INPUT: CreateOriginalInput = {
 }
 
 /** Clave de prueba (no es real). */
+const MBID = 'b1a9c0e9-d987-4042-ae91-78d6a3267d69'
+
+const RECORDING_INPUT: CreateCoverFromRecordingInput = {
+  mbid: MBID,
+  title: 'Bohemian Rhapsody',
+  artist: 'Queen',
+  album: 'A Night at the Opera',
+  year: 1975,
+  durationMs: 354_000
+}
+
+const RECORDING_NEW: RecordingSearchResult = {
+  ...RECORDING_INPUT,
+  disambiguation: null,
+  existingSongId: null
+}
+
+const RECORDING_IN_LIBRARY: RecordingSearchResult = {
+  mbid: '3a8c1e2f-0000-4000-8000-000000000001',
+  title: 'Bohemian Rhapsody',
+  artist: 'Queen',
+  album: null,
+  year: null,
+  durationMs: null,
+  disambiguation: 'live, 1986-07-12: Wembley Stadium',
+  existingSongId: SONG_ID
+}
+
 const TEST_API_KEY = 'sk-ant-api03-test-0123456789abcdef'
 
 /** Estados de la clave que main nunca debe devolver. */
@@ -615,6 +648,74 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
     invalidInputs: [undefined, {}, { id: 'abc' }, { id: 1 }, SONG_ID, { id: SONG_ID, extra: 1 }],
     validOutputs: [COVER_SUMMARY, ORIGINAL_SUMMARY],
     invalidOutputs: [undefined, null, { id: SONG_ID }]
+  },
+  'songs:searchRecordings': {
+    validInputs: [
+      { title: 'Bohemian Rhapsody' },
+      { title: '  Bohemian Rhapsody ', artist: 'Queen' },
+      { title: 'x'.repeat(200), artist: 'Ñandú & Café' }
+    ],
+    invalidInputs: [
+      undefined,
+      null,
+      'Bohemian Rhapsody',
+      {},
+      { artist: 'Queen' },
+      { title: '   ' },
+      { title: 'x'.repeat(201) },
+      { title: 'Dos\nlíneas' },
+      // Sin artista se omite la clave: ni vacío ni null.
+      { title: 'Song', artist: '' },
+      { title: 'Song', artist: null },
+      { title: 'Song', limit: 25 }
+    ],
+    validOutputs: [{ recordings: [] }, { recordings: [RECORDING_NEW, RECORDING_IN_LIBRARY] }],
+    invalidOutputs: [
+      undefined,
+      [],
+      [RECORDING_NEW],
+      { recordings: [{ ...RECORDING_NEW, mbid: 'no-es-un-mbid' }] },
+      { recordings: [{ ...RECORDING_NEW, mbid: MBID.toUpperCase() }] },
+      { recordings: [{ ...RECORDING_NEW, artist: '' }] },
+      { recordings: [{ ...RECORDING_NEW, album: '' }] },
+      { recordings: [{ ...RECORDING_NEW, year: 75 }] },
+      { recordings: [{ ...RECORDING_NEW, durationMs: -1 }] },
+      { recordings: [{ ...RECORDING_NEW, disambiguation: '' }] },
+      { recordings: [{ ...RECORDING_NEW, existingSongId: 'abc' }] },
+      { recordings: [{ ...RECORDING_NEW, existingSongId: undefined }] }
+    ]
+  },
+  'songs:createCoverFromRecording': {
+    validInputs: [
+      RECORDING_INPUT,
+      { ...RECORDING_INPUT, album: null, year: null, durationMs: null },
+      { ...RECORDING_INPUT, year: 1000, durationMs: 0 },
+      { ...RECORDING_INPUT, year: 9999, durationMs: 86_400_000 }
+    ],
+    invalidInputs: [
+      undefined,
+      {},
+      { title: 'Bohemian Rhapsody', artist: 'Queen' },
+      { ...RECORDING_INPUT, mbid: 'no-es-un-mbid' },
+      { ...RECORDING_INPUT, mbid: MBID.toUpperCase() },
+      { ...RECORDING_INPUT, title: ' ' },
+      { ...RECORDING_INPUT, artist: null },
+      { ...RECORDING_INPUT, album: '' },
+      { ...RECORDING_INPUT, album: 'x'.repeat(201) },
+      { ...RECORDING_INPUT, year: 999 },
+      { ...RECORDING_INPUT, year: 1975.5 },
+      { ...RECORDING_INPUT, year: '1975' },
+      { ...RECORDING_INPUT, durationMs: -1 },
+      { ...RECORDING_INPUT, durationMs: 86_400_001 },
+      // Los opcionales son nullables, no se pueden omitir.
+      { mbid: MBID, title: 'Bohemian Rhapsody', artist: 'Queen' },
+      // Lo que no se guarda no viaja.
+      { ...RECORDING_INPUT, disambiguation: null },
+      { ...RECORDING_INPUT, existingSongId: null },
+      { ...RECORDING_INPUT, kind: 'cover' }
+    ],
+    validOutputs: [COVER_SUMMARY],
+    invalidOutputs: [undefined, null, { ...COVER_SUMMARY, title: '' }]
   },
   'songs:list': {
     validInputs: [undefined],

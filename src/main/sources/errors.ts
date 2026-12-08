@@ -3,9 +3,8 @@
  * ADR 0006 D6, ADR 0008): MusicBrainz, GetSongBPM, LRCLIB y Wikipedia.
  *
  * Los clientes **lanzan** `SourceError`; quien combine las fuentes (servicio) lo
- * captura por fuente para que una que falla no bloquee a las demás. Cuando
- * existan canales IPC que usen las fuentes, el handler traducirá cada código a
- * un `AppError` (ver `toIpcErrorCode` cuando se añadan los códigos al contrato).
+ * captura por fuente para que una que falla no bloquee a las demás. Los
+ * handlers IPC traducen cada código a un `AppError` con `toSearchIpcErrorCode`.
  *
  * El `message` es técnico (log y DevTools) y **nunca** contiene la clave de una
  * API, la URL de la petición ni datos de la usuaria (título o artista buscados).
@@ -66,4 +65,26 @@ export function isSourceError(error: unknown): error is SourceError {
 export function toSourceError(error: unknown, source: ExternalSourceName): SourceError {
   if (isSourceError(error)) return error
   return new SourceError('INVALID_RESPONSE', source, 'Error inesperado al procesar la respuesta')
+}
+
+/** Códigos del contrato IPC que puede devolver una búsqueda en una fuente sin clave. */
+export type SearchIpcErrorCode = 'NETWORK_ERROR' | 'SERVICE_UNAVAILABLE' | 'RATE_LIMITED'
+
+/**
+ * Código IPC de un fallo de una fuente sin clave (MusicBrainz). Los de red y de
+ * límite pasan igual; el resto (respuesta inesperada, recurso que no existe,
+ * códigos de clave que no aplican) es, para la usuaria, «el servicio falla».
+ */
+export function toSearchIpcErrorCode(code: SourceErrorCode): SearchIpcErrorCode {
+  switch (code) {
+    case 'NETWORK_ERROR':
+    case 'RATE_LIMITED':
+    case 'SERVICE_UNAVAILABLE':
+      return code
+    case 'NOT_FOUND':
+    case 'INVALID_RESPONSE':
+    case 'NO_API_KEY':
+    case 'INVALID_API_KEY':
+      return 'SERVICE_UNAVAILABLE'
+  }
 }

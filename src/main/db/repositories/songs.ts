@@ -8,15 +8,23 @@
  * transacción.
  *
  * En M1 se crea solo la canción con su ficha: ningún arreglo (decisión de la
- * autora, 2026-12-07). Los duplicados (H-020 CA3) no se comprueban aquí.
+ * autora, 2026-12-07). Los covers a mano no comprueban duplicados; los creados
+ * desde MusicBrainz (H-020, SONA-28) no se duplican: `songs.mbid` es único.
+ *
+ * Título, artista, álbum, año y duración de una grabación de MusicBrainz se
+ * guardan solo en las columnas de `songs`, no en `song_field_values`: la ADR
+ * 0002 D1 reserva esa tabla a los datos de la ficha (`SONG_FIELDS`). La
+ * procedencia de esa cabecera es el propio `mbid` (fuente MusicBrainz; la URL
+ * pública sale de `musicBrainzRecordingUrl(mbid)`).
  *
  * La librería (H-010, SONA-25) ya devuelve los arreglos de cada canción, para
  * que la interfaz los muestre en M2 sin cambiar el contrato.
  */
-import { asc, eq, sql } from 'drizzle-orm'
+import { asc, eq, inArray, sql } from 'drizzle-orm'
 import type { Library, LibraryArrangement, LibrarySong } from '@shared/domain/library'
 import {
   normalizeForSearch,
+  type CreateCoverFromRecordingInput,
   type CreateCoverInput,
   type CreateOriginalInput,
   type SongSummary
@@ -37,11 +45,24 @@ export interface SongsRepository {
   createCover(input: CreateCoverInput): SongSummary
   /** Composición propia (H-021): título, tonalidad, compás y tempo; sin artista. */
   createOriginal(input: CreateOriginalInput): SongSummary
+  /**
+   * Cover desde una grabación de MusicBrainz (H-020 CA2). Si ya hay una canción
+   * con ese MBID, no crea otra y devuelve su id (CA3). La comprobación la hace
+   * la propia inserción (`ON CONFLICT (mbid) DO NOTHING`), así que no hay
+   * carrera entre comprobar e insertar.
+   */
+  createCoverFromRecording(input: CreateCoverFromRecordingInput): CreateFromRecordingResult
+  /** Id de la canción de cada MBID que ya está en la librería (los que no están, no aparecen). */
+  findSongIdsByMbids(mbids: readonly string[]): Map<string, string>
   /** Datos de la ficha mínima, o `undefined` si la canción no existe. */
   getSummary(id: string): SongSummary | undefined
   /** Librería (H-010): todas las canciones con sus arreglos, ya ordenadas (CA4). */
   listLibrary(): Library
 }
+
+/** Resultado de `createCoverFromRecording`. */
+export type CreateFromRecordingResult =
+  { status: 'created'; song: SongSummary } | { status: 'exists'; songId: string }
 
 export interface SongsRepositoryOptions {
   /** Reloj (los tests fijan la fecha). */
@@ -189,9 +210,61 @@ export function createSongsRepository(
     })
   }
 
+  const selectIdByMbid = db
+    .select({ id: songs.id })
+    .from(songs)
+    .where(eq(songs.mbid, sql.placeholder('mbid')))
+    .prepare()
+
   return {
     getSummary,
     listLibrary,
+
+    findSongIdsByMbids(mbids) {
+      const found = new Map<string, string>()
+      if (mbids.length === 0) return found
+      // Una búsqueda devuelve como mucho 25 grabaciones: muy por debajo del
+      // límite de parámetros de SQLite.
+      const rows = db
+        .select({ id: songs.id, mbid: songs.mbid })
+        .from(songs)
+        .where(inArray(songs.mbid, [...new Set(mbids)]))
+        .all()
+      for (const row of rows) {
+        if (row.mbid !== null) found.set(row.mbid, row.id)
+      }
+      return found
+    },
+
+    createCoverFromRecording({ mbid, title, artist, album, year, durationMs }) {
+      const id = crypto.randomUUID()
+      const timestamp = now().toISOString()
+      const { changes } = db
+        .insert(songs)
+        .values({
+          id,
+          kind: 'cover',
+          title,
+          artist,
+          album,
+          year,
+          durationMs,
+          mbid,
+          titleNorm: normalizeForSearch(title),
+          artistNorm: normalizeForSearch(artist),
+          createdAt: timestamp,
+          updatedAt: timestamp
+        })
+        // Solo se ignora el conflicto del MBID; cualquier otro error se lanza.
+        .onConflictDoNothing({ target: songs.mbid })
+        .run()
+      if (changes === 0) {
+        const existing = selectIdByMbid.get({ mbid })
+        if (!existing) throw new Error('Conflicto de MBID sin canción existente')
+        return { status: 'exists', songId: existing.id }
+      }
+      return { status: 'created', song: getCreated(id) }
+    },
 
     createCover({ title, artist }) {
       const id = crypto.randomUUID()

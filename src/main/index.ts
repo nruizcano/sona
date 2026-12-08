@@ -17,6 +17,7 @@ import { createAppearanceService } from './appearance/service'
 import { runStorageRecovery } from './db/failureDialog'
 import { showRestoreResult } from './db/restoreDialog'
 import { createSongsRepository } from './db/repositories/songs'
+import { createSongSources } from './sources/service'
 import { startStorage, type StorageRuntime } from './db/startup'
 import { createIpcHandlers, registerIpcHandlers } from './ipc'
 import { createEmitter } from './ipc/emit'
@@ -186,7 +187,17 @@ if (!app.requestSingleInstanceLock()) {
         appearance: { service: appearance },
         ai: { secrets, testKey: createAnthropicKeyTester() },
         aiSpend: { spend: ai.spend },
-        songs: { repository: createSongsRepository(storage.database.db) },
+        // Búsqueda en MusicBrainz (SONA-28): 1 petición/s, caché en `api_cache`
+        // y `User-Agent` genérico de Sona, sin datos de la usuaria.
+        songs: {
+          repository: createSongsRepository(storage.database.db),
+          sources: createSongSources({
+            db: storage.database.db,
+            appVersion: app.getVersion(),
+            secrets,
+            getLocale: () => i18n.service.getEffectiveLocale()
+          })
+        },
         // Copias de seguridad en Ajustes (ADR 0017). Restaurar reinicia Sona:
         // `quit` (no `exit`) para que `will-quit` cierre la BD limpiamente.
         backups: {
