@@ -302,6 +302,7 @@ describe('SonaApi', () => {
       font: 'segoe' | 'atkinson' | 'lexend'
       controlSize: 'compact' | 'normal' | 'large'
       motion: 'system' | 'reduce' | 'normal'
+      textSpacing: 'normal' | 'wide'
     }>()
   })
 })

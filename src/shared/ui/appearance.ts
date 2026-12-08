@@ -16,6 +16,7 @@ import * as z from 'zod'
  * | `ui.font`          | `font`        | `segoe` \| `atkinson` \| `lexend`         | `segoe`     |
  * | `ui.controlSize`   | `controlSize` | `compact` \| `normal` \| `large`          | `normal`    |
  * | `ui.motion`        | `motion`      | `system` \| `reduce` \| `normal`          | `system`    |
+ * | `ui.textSpacing`   | `textSpacing` | `normal` \| `wide`                        | `normal`    |
  *
  * Todos los valores son **texto**, también `textSize` (`'150'`): así coinciden
  * con lo que se guarda en `settings`, con el atributo `data-text-size="150"` y
@@ -45,6 +46,14 @@ export type ControlSize = (typeof CONTROL_SIZES)[number]
 export const MOTIONS = ['system', 'reduce', 'normal'] as const
 export type MotionPreference = (typeof MOTIONS)[number]
 
+/**
+ * Espaciado del texto (SONA-44, ADR 0014 "Trabajo futuro: espaciado del
+ * texto"). `wide` aplica los valores de WCAG 1.4.12: interlineado 1,5, espacio
+ * tras párrafo 2, entre letras 0,12 y entre palabras 0,16 (veces la fuente).
+ */
+export const TEXT_SPACINGS = ['normal', 'wide'] as const
+export type TextSpacing = (typeof TEXT_SPACINGS)[number]
+
 /** Ajustes de apariencia tal como los devuelve `main` (`appearance:getSettings`). */
 export const AppearanceSettingsSchema = z.object({
   theme: z.enum(THEMES),
@@ -53,7 +62,8 @@ export const AppearanceSettingsSchema = z.object({
   textWeight: z.enum(TEXT_WEIGHTS),
   font: z.enum(FONTS),
   controlSize: z.enum(CONTROL_SIZES),
-  motion: z.enum(MOTIONS)
+  motion: z.enum(MOTIONS),
+  textSpacing: z.enum(TEXT_SPACINGS)
 })
 
 export type Appearance = z.infer<typeof AppearanceSettingsSchema>
@@ -66,7 +76,8 @@ export const AppearanceSettingsPatchSchema = z.strictObject({
   textWeight: z.enum(TEXT_WEIGHTS).optional(),
   font: z.enum(FONTS).optional(),
   controlSize: z.enum(CONTROL_SIZES).optional(),
-  motion: z.enum(MOTIONS).optional()
+  motion: z.enum(MOTIONS).optional(),
+  textSpacing: z.enum(TEXT_SPACINGS).optional()
 })
 
 export type AppearancePatch = z.infer<typeof AppearanceSettingsPatchSchema>
@@ -79,7 +90,8 @@ export const DEFAULT_APPEARANCE: Readonly<Appearance> = Object.freeze({
   textWeight: 'normal',
   font: 'segoe',
   controlSize: 'normal',
-  motion: 'system'
+  motion: 'system',
+  textSpacing: 'normal'
 })
 
 /** Tema ya resuelto (sin `system`). */

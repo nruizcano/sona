@@ -22,7 +22,8 @@ export const APPEARANCE_SETTING_KEYS = {
   textWeight: 'ui.textWeight',
   font: 'ui.font',
   controlSize: 'ui.controlSize',
-  motion: 'ui.motion'
+  motion: 'ui.motion',
+  textSpacing: 'ui.textSpacing'
 } as const satisfies Record<keyof Appearance, string>
 
 const FIELDS = Object.keys(APPEARANCE_SETTING_KEYS) as (keyof Appearance)[]

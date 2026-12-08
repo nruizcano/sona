@@ -19,7 +19,8 @@ describe('preferencias de apariencia (ADR 0014 D6)', () => {
         'ui.textWeight',
         'ui.font',
         'ui.controlSize',
-        'ui.motion'
+        'ui.motion',
+        'ui.textSpacing'
       ].sort()
     )
   })
@@ -40,6 +41,25 @@ describe('preferencias de apariencia (ADR 0014 D6)', () => {
       theme: 'dark',
       textSize: '150'
     })
+  })
+
+  it('lee el espaciado del texto y, si está roto, usa `normal` (SONA-44)', () => {
+    expect(readAppearance(createMemorySettingsStore({ 'ui.textSpacing': 'wide' }))).toEqual({
+      ...DEFAULT_APPEARANCE,
+      textSpacing: 'wide'
+    })
+    for (const broken of ['extra-wide', '', 'WIDE']) {
+      const store = createMemorySettingsStore({ 'ui.textSpacing': broken, 'ui.theme': 'dark' })
+      expect(readAppearance(store)).toEqual({ ...DEFAULT_APPEARANCE, theme: 'dark' })
+    }
+  })
+
+  it('guarda el espaciado del texto en `ui.textSpacing`', () => {
+    const store = createMemorySettingsStore()
+    const set = vi.spyOn(store, 'set')
+    writeAppearance(store, { textSpacing: 'wide' })
+    expect(set).toHaveBeenCalledExactlyOnceWith({ 'ui.textSpacing': 'wide' })
+    expect(readAppearance(store).textSpacing).toBe('wide')
   })
 
   it('guarda solo los campos del cambio, como texto', () => {
