@@ -35,6 +35,9 @@ const examples = {
   NETWORK_ERROR: err('NETWORK_ERROR').error,
   SERVICE_UNAVAILABLE: err('SERVICE_UNAVAILABLE').error,
   RATE_LIMITED: err('RATE_LIMITED').error,
+  SONG_ALREADY_EXISTS: err('SONG_ALREADY_EXISTS', {
+    songId: '0b6c7a9e-3f1d-4c2b-9a8e-1f2d3c4b5a69'
+  }).error,
   BACKUP_INVALID: err('BACKUP_INVALID').error,
   BACKUP_NEWER_VERSION: err('BACKUP_NEWER_VERSION').error,
   DISK_FULL: err('DISK_FULL', { requiredMb: 1234.2 }).error,
@@ -156,6 +159,15 @@ describe('ERROR_MESSAGES', () => {
     ] as const) {
       expect(message(examples[code], 'es').action).toBeUndefined()
     }
+  })
+
+  it.each([
+    ['es', 'Esta canción ya está en tu librería, así que no se ha creado otra.'],
+    ['en-GB', 'This song is already in your library, so another one was not created.']
+  ] as const)('%s: SONG_ALREADY_EXISTS sin acción (P2 ofrece abrir su ficha)', (locale, text) => {
+    const result = message(examples.SONG_ALREADY_EXISTS, locale)
+    expect(result.text).toBe(text)
+    expect(result.action).toBeUndefined()
   })
 
   it('los textos en español aprobados no cambian', () => {

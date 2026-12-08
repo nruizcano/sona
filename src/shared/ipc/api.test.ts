@@ -11,7 +11,14 @@ import type {
 } from '../ai/spend'
 import type { BackupEntry, BackupList } from '../backups/schema'
 import type { Library } from '../domain/library'
-import type { CreateCoverInput, CreateOriginalInput, SongSummary } from '../domain/song'
+import type {
+  CreateCoverFromRecordingInput,
+  CreateCoverInput,
+  CreateOriginalInput,
+  RecordingSearchResults,
+  SearchRecordingsInput,
+  SongSummary
+} from '../domain/song'
 import type { I18nSettings } from '../i18n/schema'
 import type { Appearance, AppearancePatch } from '../ui/appearance'
 import type { IpcError } from './errors'
@@ -78,7 +85,12 @@ describe('SonaApi', () => {
       | 'onSpendChanged'
     >()
     expectTypeOf<keyof SonaApi['songs']>().toEqualTypeOf<
-      'createCover' | 'createOriginal' | 'get' | 'list'
+      | 'createCover'
+      | 'createOriginal'
+      | 'get'
+      | 'list'
+      | 'searchRecordings'
+      | 'createCoverFromRecording'
     >()
     expectTypeOf<keyof SonaApi['backups']>().toEqualTypeOf<'list' | 'restore' | 'openFolder'>()
     expectTypeOf<keyof SonaApi['midi']>().toEqualTypeOf<'getPreferredInput' | 'setPreferredInput'>()
@@ -244,6 +256,52 @@ describe('SonaApi', () => {
       tempo: { bpm: number } | null
       createdAt: string
       updatedAt: string
+    }>()
+  })
+
+  it('songs: buscar en MusicBrainz y crear desde la grabación elegida (SONA-28)', () => {
+    type Generic = 'INVALID_INPUT' | 'INTERNAL'
+    expectTypeOf<SonaApi['songs']['searchRecordings']>().toEqualTypeOf<
+      (
+        input: SearchRecordingsInput
+      ) => Promise<
+        IpcResult<
+          RecordingSearchResults,
+          'NETWORK_ERROR' | 'SERVICE_UNAVAILABLE' | 'RATE_LIMITED' | Generic
+        >
+      >
+    >()
+    expectTypeOf<SonaApi['songs']['createCoverFromRecording']>().toEqualTypeOf<
+      (
+        input: CreateCoverFromRecordingInput
+      ) => Promise<IpcResult<SongSummary, 'SONG_ALREADY_EXISTS' | Generic>>
+    >()
+    expectTypeOf<SearchRecordingsInput>().toEqualTypeOf<{
+      title: string
+      artist?: string | undefined
+    }>()
+    expectTypeOf<CreateCoverFromRecordingInput>().toEqualTypeOf<{
+      mbid: string
+      title: string
+      artist: string
+      album: string | null
+      year: number | null
+      durationMs: number | null
+    }>()
+    expectTypeOf<RecordingSearchResults>().toEqualTypeOf<{
+      recordings: {
+        mbid: string
+        title: string
+        artist: string
+        album: string | null
+        year: number | null
+        durationMs: number | null
+        disambiguation: string | null
+        existingSongId: string | null
+      }[]
+    }>()
+    expectTypeOf<IpcError<'SONG_ALREADY_EXISTS'>['details']>().toEqualTypeOf<{
+      songId: string
     }>()
   })
 

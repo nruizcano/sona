@@ -29,6 +29,9 @@ export const IPC_ERROR_CODES = [
   'NETWORK_ERROR', // sin conexión o tiempo de espera agotado
   'SERVICE_UNAVAILABLE', // el servicio falla (5xx, sobrecarga) o responde algo inesperado
   'RATE_LIMITED', // demasiadas peticiones seguidas (429)
+  // Canciones (SONA-28, H-020 CA3): ya hay una canción con ese MBID en la
+  // librería; no se crea otra (details.songId, para abrir su ficha).
+  'SONG_ALREADY_EXISTS',
   // Ficheros y copias de seguridad (SONA-41, ADR 0017 D5):
   'BACKUP_INVALID', // la copia no abre, no es SQLite, no pasa quick_check o no tiene tabla de migraciones
   'BACKUP_NEWER_VERSION', // la copia es de una versión más nueva de Sona
@@ -62,6 +65,8 @@ export interface IpcErrorDetailsMap {
     typicalEur: number
     worstCaseEur: number
   }
+  /** Id de la canción que ya tiene ese MBID (H-020 CA3). */
+  SONG_ALREADY_EXISTS: { songId: string }
   /** MB libres que hacen falta (ADR 0017 D3 paso 3). */
   DISK_FULL: { requiredMb: number }
   /**

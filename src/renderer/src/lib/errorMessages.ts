@@ -107,6 +107,10 @@ export const ERROR_MESSAGES: ErrorMessageMap = {
   }),
   RATE_LIMITED: (_error, { t }) => ({ text: t('codes.RATE_LIMITED'), action: retry(t) }),
 
+  // Canciones (SONA-28, H-020 CA3). Sin acción: quien lo muestra (P2) ofrece
+  // "Abrir su ficha" con el `songId` de los details.
+  SONG_ALREADY_EXISTS: (_error, { t }) => ({ text: t('codes.SONG_ALREADY_EXISTS') }),
+
   // Ficheros y copias de seguridad (SONA-41, ADR 0017 D3 y D5). Sin acción:
   // quien los muestra (Ajustes › Copias de seguridad) ya tiene sus botones.
   BACKUP_INVALID: (_error, { t }) => ({ text: t('codes.BACKUP_INVALID') }),

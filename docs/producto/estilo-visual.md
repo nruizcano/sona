@@ -11,7 +11,7 @@
 - Efectos de luz.
 - Animaciones suaves, no muy complejas, que den fluidez.
 
-Todo esto se puede ajustar con las opciones de "Apariencia y accesibilidad" de Ajustes: tema (Sistema, Claro u Oscuro), alto contraste, tamaño y grosor del texto, fuente para dislexia, tamaño de los botones y reducir animaciones.
+Todo esto se puede ajustar con las opciones de "Apariencia y accesibilidad" de Ajustes: tema (Sistema, Claro u Oscuro), alto contraste, tamaño y grosor del texto, fuente para dislexia, espaciado del texto, tamaño de los botones y reducir animaciones.
 
 ## Efectos de luz (referencias de la autora, 2026-12-06)
 

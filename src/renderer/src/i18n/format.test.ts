@@ -41,6 +41,13 @@ describe('createFormatters (ADR 0012 D7)', () => {
   it('duración, listas y tamaño de fichero', () => {
     expect(es.duration(185_000)).toBe('0:03:05')
     expect(en.duration(185_000)).toBe('0:03:05')
+    expect(es.trackLength(185_000)).toBe('3:05')
+    expect(en.trackLength(354_400)).toBe('5:54')
+    expect(es.trackLength(45_000)).toBe('0:45')
+    expect(es.trackLength(3_723_000)).toBe('1:02:03')
+    expect(es.trackLengthLong(185_000)).toBe('3 minutos y 5 segundos')
+    expect(en.trackLengthLong(185_000)).toBe('3 minutes, 5 seconds')
+    expect(es.trackLengthLong(0)).toBe('0 segundos')
     expect(es.list(['MusicBrainz', 'LRCLIB', 'Wikipedia'])).toBe('MusicBrainz, LRCLIB y Wikipedia')
     expect(en.list(['MusicBrainz', 'LRCLIB', 'Wikipedia'])).toBe(
       'MusicBrainz, LRCLIB and Wikipedia'

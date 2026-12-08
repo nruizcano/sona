@@ -56,6 +56,76 @@ export const CreateOriginalInputSchema = z.strictObject({
 })
 export type CreateOriginalInput = z.infer<typeof CreateOriginalInputSchema>
 
+// --- Buscar la canción en MusicBrainz (H-020, SONA-28) --------------------------
+
+/**
+ * MBID de una grabación de MusicBrainz: UUID en minúsculas. No se usa `z.uuid()`
+ * porque exige versión y variante RFC 9562, y un MBID solo garantiza la forma.
+ */
+export const MBID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+export const MbidSchema = z.string().regex(MBID_PATTERN)
+
+/** Año de publicación (cuatro cifras). */
+export const SongYearSchema = z.int().min(1000).max(9999)
+
+/** Duración máxima admitida de una grabación: 24 h. */
+export const SONG_MAX_DURATION_MS = 24 * 60 * 60 * 1000
+export const SongDurationMsSchema = z.int().min(0).max(SONG_MAX_DURATION_MS)
+
+/**
+ * Búsqueda de grabaciones (H-020 CA1): título y, opcionalmente, artista. Mismos
+ * límites que al crear un cover. Si no hay artista, se omite la clave (una
+ * cadena vacía o solo con espacios no es válida).
+ */
+export const SearchRecordingsInputSchema = z.strictObject({
+  title: SongTextInputSchema,
+  artist: SongTextInputSchema.optional()
+})
+export type SearchRecordingsInput = z.infer<typeof SearchRecordingsInputSchema>
+
+/**
+ * Una grabación encontrada en MusicBrainz. Los textos ya cumplen los límites de
+ * `createCoverFromRecording`: `main` descarta las grabaciones cuyo título o
+ * artista no los cumplen y deja a `null` el álbum, el año o la duración que no
+ * los cumplan.
+ */
+export const RecordingSearchResultSchema = z.object({
+  mbid: MbidSchema,
+  title: z.string().min(1),
+  artist: z.string().min(1),
+  /** Álbum más representativo (oficial y de estudio si lo hay), o `null`. */
+  album: z.string().min(1).nullable(),
+  /** Año de la primera publicación, o `null`. */
+  year: SongYearSchema.nullable(),
+  durationMs: SongDurationMsSchema.nullable(),
+  /** Aclaración de MusicBrainz («live», «acoustic»…) para distinguir versiones, o `null`. */
+  disambiguation: z.string().min(1).nullable(),
+  /** Id de la canción de la librería con este MBID (H-020 CA3), o `null` si no está. */
+  existingSongId: z.uuid().nullable()
+})
+export type RecordingSearchResult = z.infer<typeof RecordingSearchResultSchema>
+
+/** Salida de `songs:searchRecordings`, por relevancia. Objeto para poder ampliarlo. */
+export const RecordingSearchResultsSchema = z.object({
+  recordings: z.array(RecordingSearchResultSchema)
+})
+export type RecordingSearchResults = z.infer<typeof RecordingSearchResultsSchema>
+
+/**
+ * Cover a partir de la grabación elegida (H-020 CA2): su MBID y sus datos, tal
+ * como llegaron en `songs:searchRecordings` (sin `disambiguation` ni
+ * `existingSongId`).
+ */
+export const CreateCoverFromRecordingInputSchema = z.strictObject({
+  mbid: MbidSchema,
+  title: SongTextInputSchema,
+  artist: SongTextInputSchema,
+  album: SongTextInputSchema.nullable(),
+  year: SongYearSchema.nullable(),
+  durationMs: SongDurationMsSchema.nullable()
+})
+export type CreateCoverFromRecordingInput = z.infer<typeof CreateCoverFromRecordingInputSchema>
+
 /** Entrada de los canales que reciben solo el id de una canción. */
 export const SongIdInputSchema = z.strictObject({ id: z.uuid() })
 export type SongIdInput = z.infer<typeof SongIdInputSchema>

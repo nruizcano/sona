@@ -1,7 +1,8 @@
 /**
- * Nueva canción (P2, SONA-24). En M1 se crea solo la canción (cover a mano o
- * composición propia), sin arreglo; importar llega en M2. Los límites de los
- * errores (`{{max}}`, `{{min}}`) salen de las constantes del contrato.
+ * Nueva canción (P2, SONA-24 y SONA-28). En M1 se crea solo la canción (cover
+ * buscado en MusicBrainz o a mano, o composición propia), sin arreglo;
+ * importar llega en M2. Los límites de los errores (`{{max}}`, `{{min}}`) salen
+ * de las constantes del contrato.
  */
 export const newSong = {
   title: 'Nueva canción',
@@ -12,7 +13,35 @@ export const newSong = {
   },
   cover: {
     intro: 'Una canción de otra persona. Basta con el título y el artista.',
-    submit: 'Crear cover'
+    submit: 'Crear cover',
+    manual: 'Introducir a mano',
+    backToSearch: 'Buscar la canción'
+  },
+  /** Buscar el cover en MusicBrainz (H-020). */
+  search: {
+    intro:
+      'Una canción de otra persona. Búscala para rellenar sus datos; si no la encuentras, introdúcela a mano.',
+    artistLabel: 'Artista (opcional)',
+    submit: 'Buscar',
+    searching: 'Buscando…',
+    resultsTitle: 'Resultados',
+    count_one: '{{count, number}} resultado.',
+    count_many: '{{count, number}} de resultados.',
+    count_other: '{{count, number}} resultados.',
+    empty: 'No hay resultados para «{{title}}».',
+    emptyHint: 'Prueba con otro título o sin el artista, o introdúcela a mano.',
+    errorTitle: 'No se ha podido buscar.',
+    // Región viva tras un reintento que vuelve a fallar (el aviso de error no cambia).
+    stillFailing: 'Sigue sin poder buscarse. Puedes reintentarlo más tarde o introducirla a mano.',
+    resultsLabel: 'Canciones encontradas',
+    inLibrary: 'Ya está en tu librería.',
+    create: 'Crear cover',
+    // Nombre accesible del botón de cada resultado: contiene el texto visible (WCAG 2.5.3).
+    createName: 'Crear cover de «{{title}}», de {{artist}}',
+    open: 'Abrir su ficha',
+    openName: 'Abrir su ficha: «{{title}}», de {{artist}}',
+    // Va seguido del enlace a MusicBrainz (marca, no se traduce).
+    source: 'Fuente de los datos:'
   },
   original: {
     intro: 'Una canción tuya: su título y los datos con los que empieza.',

@@ -77,15 +77,36 @@ describe('P2 Nueva canción (SONA-24)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'New song' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Original composition' })).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Artist' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Artist (optional)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enter manually' })).toBeInTheDocument()
   })
 })
 
+/** Abre P2 y pasa de la búsqueda (por defecto, H-020) al cover a mano. */
+async function openManualCover() {
+  const result = renderWithRouter('/new')
+  await screen.findByRole('heading', { level: 1 })
+  await result.user.click(screen.getByRole('button', { name: 'Introducir a mano' }))
+  return result
+}
+
 describe('P2 › Cover a mano (H-022)', () => {
+  it('se llega desde la búsqueda con el foco en el título, y se puede volver', async () => {
+    const { user } = await openManualCover()
+
+    expect(screen.getByRole('textbox', { name: 'Título' })).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: 'Artista' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Buscar' })).toBeNull()
+    await expectNoAxeViolations(document.body, { region: true })
+
+    await user.click(screen.getByRole('button', { name: 'Buscar la canción' }))
+    expect(screen.getByRole('textbox', { name: 'Título' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Buscar' })).toBeInTheDocument()
+  })
+
   it('crea el cover con el título y el artista recortados y abre su ficha', async () => {
     const { createCover } = stubSongs()
-    const { router, user } = renderWithRouter('/new')
-    await screen.findByRole('heading', { level: 1 })
+    const { router, user } = await openManualCover()
 
     await user.type(screen.getByRole('textbox', { name: 'Título' }), '  Yesterday ')
     await user.type(screen.getByRole('textbox', { name: 'Artista' }), 'The Beatles')
@@ -103,8 +124,7 @@ describe('P2 › Cover a mano (H-022)', () => {
 
   it('sin título ni artista, marca los dos campos, enfoca el primero y no envía', async () => {
     const { createCover } = stubSongs()
-    const { user } = renderWithRouter('/new')
-    await screen.findByRole('heading', { level: 1 })
+    const { user } = await openManualCover()
 
     await user.type(screen.getByRole('textbox', { name: 'Artista' }), '   ')
     await user.click(screen.getByRole('button', { name: 'Crear cover' }))
@@ -129,8 +149,7 @@ describe('P2 › Cover a mano (H-022)', () => {
 
   it('rechaza un título demasiado largo con el límite en el mensaje', async () => {
     const { createCover } = stubSongs()
-    const { user } = renderWithRouter('/new')
-    await screen.findByRole('heading', { level: 1 })
+    const { user } = await openManualCover()
 
     const title = screen.getByRole('textbox', { name: 'Título' })
     await user.click(title)
@@ -160,8 +179,7 @@ describe('P2 › Cover a mano (H-022)', () => {
         }
       })
     )
-    const { router, user } = renderWithRouter('/new')
-    await screen.findByRole('heading', { level: 1 })
+    const { router, user } = await openManualCover()
 
     await user.type(screen.getByRole('textbox', { name: 'Título' }), 'Yesterday')
     await user.type(screen.getByRole('textbox', { name: 'Artista' }), 'The Beatles')
@@ -184,8 +202,7 @@ describe('P2 › Cover a mano (H-022)', () => {
       'sona',
       createSonaMock({ songs: { createCover: () => Promise.reject(new Error('puente')) } })
     )
-    const { user } = renderWithRouter('/new')
-    await screen.findByRole('heading', { level: 1 })
+    const { user } = await openManualCover()
 
     await user.type(screen.getByRole('textbox', { name: 'Título' }), 'Yesterday')
     await user.type(screen.getByRole('textbox', { name: 'Artista' }), 'The Beatles')
@@ -204,8 +221,7 @@ describe('P2 › Cover a mano (H-022)', () => {
       'sona',
       createSonaMock({ songs: { createCover, get: () => Promise.resolve(ok(song)) } })
     )
-    const { user } = renderWithRouter('/new')
-    await screen.findByRole('heading', { level: 1 })
+    const { user } = await openManualCover()
 
     await user.type(screen.getByRole('textbox', { name: 'Título' }), 'Yesterday')
     await user.type(screen.getByRole('textbox', { name: 'Artista' }), 'The Beatles')

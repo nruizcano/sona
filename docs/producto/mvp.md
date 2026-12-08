@@ -25,7 +25,7 @@
 | Ficha de canción a pantalla completa, **compartida por todos sus arreglos**: tonalidad, tempo, compás, acordes sugeridos, letra, contexto y curiosidades, con la procedencia y la confianza de cada dato. Todo es editable. | P3 | H-030 a H-035 |
 | **Ámbito de la melodía** (nota más grave y más aguda) y selector **"Ver en"** para ver los acordes y el ámbito transportados a la tonalidad de un arreglo (solo cambia la vista) | P3 | H-037, H-038 |
 | Estructura de la canción: **deseable**. Entra si sale barata (propuesta de la IA "por verificar"). Si no, pasa a F3. | P3 | H-036 |
-| Ajustes: clave de la API, **control del gasto de IA**, prueba del piano MIDI y créditos ("Acerca de", con el enlace a GetSongBPM) | P7 | H-070 a H-073 |
+| Ajustes: clave de la API, **control del gasto de IA**, prueba del piano MIDI y créditos ("Acerca de", con el enlace a GetSongBPM). Añadidos durante M1 por decisión de la autora: apariencia y accesibilidad, con el espaciado del texto (SONA-42, SONA-44), copias de seguridad (SONA-41) y recordar el piano elegido (SONA-48). | P7 | H-070 a H-073 |
 
 **Fuera de M1:** la partitura, la grabación, importar y exportar.
 

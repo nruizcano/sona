@@ -1,28 +1,49 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SONG_TEXT_MAX_LENGTH } from '@shared/domain/song'
 import { useErrorMessage } from '../lib/errorMessages'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { TextField } from '../ui/Field'
-import { validateSongText } from './songForm'
+import { validateSongText, type CoverFields } from './songForm'
 import { useCreateSong } from './useCreateSong'
 
+export interface CoverFormProps {
+  /** Título y artista, compartidos con la búsqueda (se conservan al cambiar). */
+  fields: CoverFields
+  onFieldsChange: (fields: CoverFields) => void
+  /** Vuelve a la búsqueda (H-020). */
+  onSearch: () => void
+  /** Enfoca el título al montarse (al llegar desde la búsqueda). */
+  focusOnMount?: boolean
+}
+
 /**
- * Cover introducido a mano (H-022 CA1): basta con el título y el artista. La
- * búsqueda (H-020) llegará con su ticket. Los errores de cada campo se ven
+ * Cover introducido a mano (H-022 CA1; H-020 CA4): basta con el título y el
+ * artista. Se llega desde la búsqueda ("Introducir a mano") con lo que ya se
+ * había escrito, y se puede volver a ella. Los errores de cada campo se ven
  * tras el primer envío y se actualizan al escribir; al enviar con errores, el
  * foco va al primer campo con error.
  */
-export function CoverForm(): React.JSX.Element {
+export function CoverForm({
+  fields,
+  onFieldsChange,
+  onSearch,
+  focusOnMount = false
+}: CoverFormProps): React.JSX.Element {
   const { t } = useTranslation('newSong')
   const errorMessage = useErrorMessage()
   const { submitting, error, create } = useCreateSong()
-  const [title, setTitle] = useState('')
-  const [artist, setArtist] = useState('')
+  const { title, artist } = fields
   const [submitted, setSubmitted] = useState(false)
   const titleRef = useRef<HTMLInputElement>(null)
   const artistRef = useRef<HTMLInputElement>(null)
+
+  // Solo al montarse: el botón que trajo aquí ha desaparecido con la búsqueda.
+  const focusTitleOnMount = useRef(focusOnMount)
+  useEffect(() => {
+    if (focusTitleOnMount.current) titleRef.current?.focus()
+  }, [])
 
   const titleError = submitted ? validateSongText(title.trim()) : null
   const artistError = submitted ? validateSongText(artist.trim()) : null
@@ -49,7 +70,7 @@ export function CoverForm(): React.JSX.Element {
         ref={titleRef}
         label={t('fields.title.label')}
         value={title}
-        onChange={(event) => setTitle(event.target.value)}
+        onChange={(event) => onFieldsChange({ ...fields, title: event.target.value })}
         error={titleError && t(`fields.title.errors.${titleError}`, { max: SONG_TEXT_MAX_LENGTH })}
         autoComplete="off"
       />
@@ -57,16 +78,19 @@ export function CoverForm(): React.JSX.Element {
         ref={artistRef}
         label={t('fields.artist.label')}
         value={artist}
-        onChange={(event) => setArtist(event.target.value)}
+        onChange={(event) => onFieldsChange({ ...fields, artist: event.target.value })}
         error={
           artistError && t(`fields.artist.errors.${artistError}`, { max: SONG_TEXT_MAX_LENGTH })
         }
         autoComplete="off"
       />
       {error !== undefined && <Alert tone="danger">{errorMessage(error).text}</Alert>}
-      <div>
+      <div className="flex flex-wrap gap-control-gap">
         <Button type="submit" variant="primary" loading={submitting}>
           {t('cover.submit')}
+        </Button>
+        <Button variant="quiet" disabled={submitting} onClick={onSearch}>
+          {t('cover.backToSearch')}
         </Button>
       </div>
     </form>

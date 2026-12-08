@@ -76,6 +76,27 @@ describe('createSonaApi: songs (SONA-24)', () => {
     ])
   })
 
+  it('searchRecordings y createCoverFromRecording (SONA-28) envían la entrada tal cual', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    const recording = {
+      mbid: 'b1a9c0e9-d987-4042-ae91-78d6a3267d69',
+      title: 'Bohemian Rhapsody',
+      artist: 'Queen',
+      album: null,
+      year: 1975,
+      durationMs: null
+    }
+    await api.songs.searchRecordings({ title: 'Bohemian Rhapsody' })
+    await api.songs.searchRecordings({ title: 'Bohemian Rhapsody', artist: 'Queen' })
+    await api.songs.createCoverFromRecording(recording)
+    expect(transport.invoke.mock.calls).toEqual([
+      ['songs:searchRecordings', { title: 'Bohemian Rhapsody' }],
+      ['songs:searchRecordings', { title: 'Bohemian Rhapsody', artist: 'Queen' }],
+      ['songs:createCoverFromRecording', recording]
+    ])
+  })
+
   it('list (SONA-25) se llama sin argumento', async () => {
     const transport = fakeTransport()
     const api = createSonaApi(transport)

@@ -14,8 +14,11 @@ import {
 } from '../backups/schema'
 import { LibrarySchema } from '../domain/library'
 import {
+  CreateCoverFromRecordingInputSchema,
   CreateCoverInputSchema,
   CreateOriginalInputSchema,
+  RecordingSearchResultsSchema,
+  SearchRecordingsInputSchema,
   SongIdInputSchema,
   SongSummarySchema
 } from '../domain/song'
@@ -112,6 +115,21 @@ export const ipcContract = {
   'songs:get': { input: SongIdInputSchema, output: SongSummarySchema, errors: ['NOT_FOUND'] },
   // Librería (SONA-25, H-010): todas las canciones con sus arreglos, ya ordenadas (CA4).
   'songs:list': { input: z.void(), output: LibrarySchema, errors: [] },
+  // Buscar la canción en MusicBrainz (SONA-28, H-020 CA1). Respeta 1 petición/s
+  // y usa la caché local; cada resultado dice si ya está en la librería (CA3).
+  // Sin resultados → `{ recordings: [] }` (CA4).
+  'songs:searchRecordings': {
+    input: SearchRecordingsInputSchema,
+    output: RecordingSearchResultsSchema,
+    errors: ['NETWORK_ERROR', 'SERVICE_UNAVAILABLE', 'RATE_LIMITED']
+  },
+  // Crear el cover desde la grabación elegida (CA2). Si ya hay una canción con
+  // ese MBID, no se crea otra: `SONG_ALREADY_EXISTS` con su `songId` (CA3).
+  'songs:createCoverFromRecording': {
+    input: CreateCoverFromRecordingInputSchema,
+    output: SongSummarySchema,
+    errors: ['SONG_ALREADY_EXISTS']
+  },
   // Copias de seguridad (SONA-41, ADR 0017 D5). Los tres tipos juntos, más reciente primero.
   'backups:list': { input: z.void(), output: BackupListSchema, errors: ['FILE_ACCESS_DENIED'] },
   // Valida la copia, deja el marcador y reinicia Sona justo después de responder;

@@ -27,6 +27,10 @@ export interface Formatters {
   readonly relative: (iso: string, now?: Date) => string
   /** Duración de una grabación: "0:03:05". */
   readonly duration: (ms: number) => string
+  /** Duración de una canción, sin horas si no llega a una: "3:05", "1:02:03". */
+  readonly trackLength: (ms: number) => string
+  /** La misma duración en palabras, para lectores de pantalla: "3 minutos y 5 segundos". */
+  readonly trackLengthLong: (ms: number) => string
   /** Lista: "A, B y C" / "A, B and C". */
   readonly list: (items: readonly string[]) => string
   /** Tamaño de fichero: "1,5 MB" / "1.5 MB" (múltiplos de 1000, como las unidades del SI). */
@@ -52,6 +56,16 @@ const FILE_SIZE_UNITS: readonly [string, number][] = [
   ['byte', 1]
 ]
 
+/** Milisegundos en horas, minutos y segundos (redondeando al segundo). */
+function splitDuration(ms: number): { hours: number; minutes: number; seconds: number } {
+  const total = Math.max(0, Math.round(ms / 1000))
+  return {
+    hours: Math.floor(total / 3600),
+    minutes: Math.floor((total % 3600) / 60),
+    seconds: total % 60
+  }
+}
+
 /** Crea los formateadores de un idioma (puro: sin React). */
 export function createFormatters(locale: Locale): Formatters {
   const eur = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' })
@@ -71,6 +85,10 @@ export function createFormatters(locale: Locale): Formatters {
   })
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
   const duration = new Intl.DurationFormat(locale, { style: 'digital' })
+  const trackLength = new Intl.DurationFormat(locale, { style: 'digital', hoursDisplay: 'auto' })
+  const trackLengthLong = new Intl.DurationFormat(locale, { style: 'long' })
+  // Con todo a cero, el estilo largo no muestra nada: se fuerzan los segundos.
+  const zeroLength = new Intl.DurationFormat(locale, { style: 'long', secondsDisplay: 'always' })
   const list = new Intl.ListFormat(locale, { type: 'conjunction' })
   const collator = new Intl.Collator(locale, { sensitivity: 'base' })
   const fileSizeFormats = new Map(
@@ -99,13 +117,25 @@ export function createFormatters(locale: Locale): Formatters {
       }
       return relative.format(0, 'second')
     },
-    duration(ms) {
-      const total = Math.max(0, Math.round(ms / 1000))
-      return duration.format({
-        hours: Math.floor(total / 3600),
-        minutes: Math.floor((total % 3600) / 60),
-        seconds: total % 60
-      })
+    duration: (ms) => duration.format(splitDuration(ms)),
+    trackLength(ms) {
+      const parts = splitDuration(ms)
+      // El estilo digital rellena los minutos a dos cifras ("03:05"); sin
+      // horas, los minutos van sin cero delante ("3:05").
+      return trackLength
+        .formatToParts(parts)
+        .map((part) =>
+          parts.hours === 0 && 'unit' in part && part.unit === 'minute'
+            ? number.format(parts.minutes)
+            : part.value
+        )
+        .join('')
+    },
+    trackLengthLong(ms) {
+      const parts = splitDuration(ms)
+      return parts.hours + parts.minutes + parts.seconds === 0
+        ? zeroLength.format(parts)
+        : trackLengthLong.format(parts)
     },
     list: (items) => list.format(items),
     fileSize(bytes) {

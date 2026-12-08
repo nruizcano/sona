@@ -48,11 +48,14 @@ export const IPC_CHANNELS = {
     estimate: 'ai:estimate'
   },
   // Canciones (ADR 0002 D1; SONA-24: H-021 y H-022; SONA-25: H-010).
+  // Buscar en MusicBrainz y crear desde la grabación elegida (SONA-28, H-020).
   songs: {
     createCover: 'songs:createCover',
     createOriginal: 'songs:createOriginal',
     get: 'songs:get',
-    list: 'songs:list'
+    list: 'songs:list',
+    searchRecordings: 'songs:searchRecordings',
+    createCoverFromRecording: 'songs:createCoverFromRecording'
   },
   // Copias de seguridad en Ajustes (SONA-41, ADR 0017 D5). Sin rutas: cada
   // copia tiene un id opaco. `restore` reinicia Sona tras responder.

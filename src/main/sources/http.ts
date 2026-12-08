@@ -13,6 +13,7 @@
  */
 import { SourceError } from './errors'
 import type { ExternalSourceName } from './provenance'
+import type { RateLimiter } from './rateLimiter'
 
 /** Lo que se usa de `fetch` (compatible con el `fetch` global y con `net.fetch`). */
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>
@@ -43,6 +44,11 @@ export interface HttpClientOptions {
   authFailureStatuses?: readonly number[]
   /** Reloj en ms (para `Retry-After` con fecha). */
   now?: () => number
+  /**
+   * Cola de la fuente (p. ej. 1 petición/s en MusicBrainz). **Cada intento**,
+   * también el reintento, pasa por ella y consume su turno.
+   */
+  limiter?: RateLimiter
 }
 
 export interface HttpJsonClient {
@@ -63,6 +69,13 @@ export function parseRetryAfter(value: string | null, nowMs: number): number | u
   return Math.max(0, date - nowMs)
 }
 
+/**
+ * Fallo de conexión de `fetch` (no ha llegado respuesta HTTP y no es el tiempo
+ * máximo de espera). Interno: `getJson` lo reintenta una vez y, si persiste, lo
+ * convierte en `NETWORK_ERROR`.
+ */
+class ConnectionFailure extends Error {}
+
 export function createHttpJsonClient(options: HttpClientOptions): HttpJsonClient {
   const {
     source,
@@ -71,61 +84,86 @@ export function createHttpJsonClient(options: HttpClientOptions): HttpJsonClient
     timeoutMs = DEFAULT_TIMEOUT_MS,
     rateLimitStatuses = [429],
     authFailureStatuses = [],
-    now = Date.now
+    now = Date.now,
+    limiter
   } = options
+
+  const networkError = (): SourceError =>
+    // Sin `cause`: el error de red podría incluir la URL.
+    new SourceError('NETWORK_ERROR', source, 'La petición no ha llegado a la fuente')
+
+  /** Un intento completo: petición, estado HTTP y cuerpo JSON. */
+  async function attempt(url: URL, headers: Readonly<Record<string, string>>): Promise<unknown> {
+    const signal = AbortSignal.timeout(timeoutMs)
+    let response: Response
+    try {
+      response = await fetch(url.toString(), {
+        method: 'GET',
+        headers: { Accept: 'application/json', ...headers, 'User-Agent': userAgent },
+        redirect: 'follow',
+        signal
+      })
+    } catch {
+      // Tiempo máximo agotado: no se reintenta (la fuente ya ha tenido su oportunidad).
+      if (signal.aborted) throw networkError()
+      throw new ConnectionFailure()
+    }
+
+    const { status } = response
+    if (rateLimitStatuses.includes(status)) {
+      const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), now())
+      throw new SourceError(
+        'RATE_LIMITED',
+        source,
+        `Límite de peticiones (HTTP ${status})`,
+        retryAfterMs === undefined ? {} : { retryAfterMs }
+      )
+    }
+    if (authFailureStatuses.includes(status)) {
+      throw new SourceError('INVALID_API_KEY', source, `Clave rechazada (HTTP ${status})`)
+    }
+    if (status === 404) {
+      throw new SourceError('NOT_FOUND', source, 'No encontrado (HTTP 404)')
+    }
+    if (status >= 500 || status === 403) {
+      throw new SourceError('SERVICE_UNAVAILABLE', source, `Fuente no disponible (HTTP ${status})`)
+    }
+    if (status < 200 || status >= 300) {
+      throw new SourceError('INVALID_RESPONSE', source, `Respuesta inesperada (HTTP ${status})`)
+    }
+
+    let text: string
+    try {
+      text = await response.text()
+    } catch {
+      throw new SourceError('NETWORK_ERROR', source, 'La respuesta se ha cortado')
+    }
+    try {
+      return JSON.parse(text) as unknown
+    } catch {
+      throw new SourceError('INVALID_RESPONSE', source, 'La respuesta no es JSON')
+    }
+  }
+
+  const run = (url: URL, headers: Readonly<Record<string, string>>): Promise<unknown> =>
+    limiter ? limiter.schedule(() => attempt(url, headers)) : attempt(url, headers)
 
   return {
     async getJson(url, headers = {}) {
-      let response: Response
       try {
-        response = await fetch(url.toString(), {
-          method: 'GET',
-          headers: { Accept: 'application/json', ...headers, 'User-Agent': userAgent },
-          redirect: 'follow',
-          signal: AbortSignal.timeout(timeoutMs)
-        })
-      } catch {
-        // Sin `cause`: el error de red podría incluir la URL.
-        throw new SourceError('NETWORK_ERROR', source, 'La petición no ha llegado a la fuente')
+        return await run(url, headers)
+      } catch (error) {
+        if (!(error instanceof ConnectionFailure)) throw error
       }
-
-      const { status } = response
-      if (rateLimitStatuses.includes(status)) {
-        const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), now())
-        throw new SourceError(
-          'RATE_LIMITED',
-          source,
-          `Límite de peticiones (HTTP ${status})`,
-          retryAfterMs === undefined ? {} : { retryAfterMs }
-        )
-      }
-      if (authFailureStatuses.includes(status)) {
-        throw new SourceError('INVALID_API_KEY', source, `Clave rechazada (HTTP ${status})`)
-      }
-      if (status === 404) {
-        throw new SourceError('NOT_FOUND', source, 'No encontrado (HTTP 404)')
-      }
-      if (status >= 500 || status === 403) {
-        throw new SourceError(
-          'SERVICE_UNAVAILABLE',
-          source,
-          `Fuente no disponible (HTTP ${status})`
-        )
-      }
-      if (status < 200 || status >= 300) {
-        throw new SourceError('INVALID_RESPONSE', source, `Respuesta inesperada (HTTP ${status})`)
-      }
-
-      let text: string
+      // Un único reintento tras un fallo de conexión: tras un corte de red, el
+      // `fetch` de Node (undici) puede reutilizar una conexión keep-alive que ya
+      // está muerta; el reintento abre una nueva. Es un `GET` (idempotente) y
+      // vuelve a pasar por la cola, así que respeta el límite de la fuente.
       try {
-        text = await response.text()
-      } catch {
-        throw new SourceError('NETWORK_ERROR', source, 'La respuesta se ha cortado')
-      }
-      try {
-        return JSON.parse(text) as unknown
-      } catch {
-        throw new SourceError('INVALID_RESPONSE', source, 'La respuesta no es JSON')
+        return await run(url, headers)
+      } catch (error) {
+        if (error instanceof ConnectionFailure) throw networkError()
+        throw error
       }
     }
   }

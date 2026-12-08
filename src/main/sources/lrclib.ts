@@ -88,7 +88,8 @@ export function createLrclibClient(deps: LrclibClientDeps): LrclibClient {
   const http = createHttpJsonClient({
     source: 'LRCLIB',
     fetch: deps.fetch,
-    userAgent: deps.userAgent
+    userAgent: deps.userAgent,
+    limiter
   })
 
   return {
@@ -120,7 +121,7 @@ export function createLrclibClient(deps: LrclibClientDeps): LrclibClient {
           for (const [name, value] of Object.entries(params)) {
             if (value !== undefined) url.searchParams.set(name, String(value))
           }
-          return limiter.schedule(() => http.getJson(url))
+          return http.getJson(url)
         }
       })
       return {

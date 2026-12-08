@@ -23,6 +23,14 @@ export const DEFAULT_ORIGINAL = {
   bpm: 90
 } as const satisfies { key: KeyChoice; beats: number; beatType: BeatType; bpm: number }
 
+/** Lo escrito en la búsqueda o en el cover a mano (se conserva al cambiar entre ellos). */
+export interface CoverFields {
+  title: string
+  artist: string
+}
+
+export const EMPTY_COVER_FIELDS: CoverFields = { title: '', artist: '' }
+
 /** Motivo por el que un título o un artista no es válido. */
 export type SongTextError = 'required' | 'tooLong' | 'controlCharacters'
 

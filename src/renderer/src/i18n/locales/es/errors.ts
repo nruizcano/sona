@@ -29,6 +29,8 @@ export const errors = {
       'El servicio no está disponible ahora mismo. Vuelve a intentarlo dentro de unos minutos.',
     RATE_LIMITED:
       'Se han hecho demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo.',
+    // Canciones (H-020 CA3): la pantalla ofrece abrir su ficha.
+    SONG_ALREADY_EXISTS: 'Esta canción ya está en tu librería, así que no se ha creado otra.',
     // Copias de seguridad (ADR 0017).
     BACKUP_INVALID:
       'Esta copia está dañada o no es una copia de Sona, así que no se puede restaurar. Prueba con otra.',

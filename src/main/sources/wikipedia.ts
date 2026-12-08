@@ -162,7 +162,8 @@ export function createWikipediaClient(deps: WikipediaClientDeps): WikipediaClien
   const http = createHttpJsonClient({
     source: 'Wikipedia',
     fetch: deps.fetch,
-    userAgent: deps.userAgent
+    userAgent: deps.userAgent,
+    limiter
   })
 
   async function fromEdition(lookup: WikipediaLookup, locale: Locale): Promise<WikipediaContext> {
@@ -178,7 +179,7 @@ export function createWikipediaClient(deps: WikipediaClientDeps): WikipediaClien
         const url = new URL('w/rest.php/v1/search/page', editionUrl(edition))
         url.searchParams.set('q', query)
         url.searchParams.set('limit', String(SEARCH_LIMIT))
-        return limiter.schedule(() => http.getJson(url))
+        return http.getJson(url)
       }
     })
     const page = pickSongPage(search.data.pages, lookup)
@@ -200,7 +201,7 @@ export function createWikipediaClient(deps: WikipediaClientDeps): WikipediaClien
           `api/rest_v1/page/summary/${encodeURIComponent(page.key)}`,
           editionUrl(edition)
         )
-        return limiter.schedule(() => http.getJson(url))
+        return http.getJson(url)
       }
     })
     return {

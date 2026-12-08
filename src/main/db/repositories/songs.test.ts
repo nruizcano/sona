@@ -1,6 +1,10 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { normalizeForSearch, type CreateOriginalInput } from '@shared/domain/song'
+import {
+  normalizeForSearch,
+  type CreateCoverFromRecordingInput,
+  type CreateOriginalInput
+} from '@shared/domain/song'
 import type { DatabaseConnection } from '../client'
 import { arrangements, songFieldValues, songs } from '../schema'
 import { openTestDatabase } from '../testDatabase'
@@ -14,6 +18,15 @@ const ORIGINAL: CreateOriginalInput = {
   key: { tonic: 'Eb', mode: 'major' },
   timeSignature: { beats: 6, beatType: 8 },
   tempo: { bpm: 72.5 }
+}
+
+const RECORDING: CreateCoverFromRecordingInput = {
+  mbid: 'b1a9c0e9-d987-4042-ae91-78d6a3267d69',
+  title: 'Bohemian Rhapsody',
+  artist: 'Queen',
+  album: 'A Night at the Opera',
+  year: 1975,
+  durationMs: 354_000
 }
 
 let connection: DatabaseConnection
@@ -126,6 +139,108 @@ describe('createSongsRepository', () => {
       expect(() => repository.createOriginal(ORIGINAL)).toThrow()
       expect(connection.db.select().from(songs).all()).toEqual([])
       expect(connection.db.select().from(songFieldValues).all()).toEqual([])
+    })
+  })
+
+  describe('createCoverFromRecording (H-020)', () => {
+    it('crea el cover con MBID, álbum, año, duración y textos normalizados', () => {
+      const result = repository.createCoverFromRecording(RECORDING)
+      if (result.status !== 'created') throw new Error('Debería haberse creado')
+      expect(result.song).toEqual({
+        id: expect.stringMatching(UUID) as string,
+        kind: 'cover',
+        title: 'Bohemian Rhapsody',
+        artist: 'Queen',
+        key: null,
+        timeSignature: null,
+        tempo: null,
+        createdAt: NOW.toISOString(),
+        updatedAt: NOW.toISOString()
+      })
+      const row = connection.db.select().from(songs).where(eq(songs.id, result.song.id)).get()
+      expect(row).toMatchObject({
+        kind: 'cover',
+        mbid: RECORDING.mbid,
+        album: 'A Night at the Opera',
+        year: 1975,
+        durationMs: 354_000,
+        titleNorm: 'bohemian rhapsody',
+        artistNorm: 'queen'
+      })
+      // La cabecera no se guarda como valores de la ficha (ADR 0002 D1).
+      expect(connection.db.select().from(songFieldValues).all()).toEqual([])
+    })
+
+    it('guarda null en álbum, año y duración si no se conocen', () => {
+      const result = repository.createCoverFromRecording({
+        ...RECORDING,
+        album: null,
+        year: null,
+        durationMs: null
+      })
+      if (result.status !== 'created') throw new Error('Debería haberse creado')
+      expect(
+        connection.db.select().from(songs).where(eq(songs.id, result.song.id)).get()
+      ).toMatchObject({ album: null, year: null, durationMs: null })
+    })
+
+    it('con un MBID ya en la librería no crea otra canción y devuelve la existente (CA3)', () => {
+      const first = repository.createCoverFromRecording(RECORDING)
+      if (first.status !== 'created') throw new Error('Debería haberse creado')
+      const second = repository.createCoverFromRecording({ ...RECORDING, title: 'Otro título' })
+      expect(second).toEqual({ status: 'exists', songId: first.song.id })
+      expect(connection.db.select().from(songs).all()).toHaveLength(1)
+      expect(connection.db.select().from(songs).get()).toMatchObject({ title: 'Bohemian Rhapsody' })
+    })
+
+    it('carrera: si otra escritura mete el mismo MBID justo antes de insertar, lo detecta el índice único', () => {
+      // El trigger inserta la canción «de otro» antes de la inserción del
+      // repositorio: es lo mismo que una escritura entre comprobar e insertar.
+      const otherId = '30000000-0000-4000-8000-000000000001'
+      connection.sqlite.exec(
+        `create trigger concurrent_insert before insert on songs when new.id <> '${otherId}'
+         begin
+           insert into songs (id, kind, title, artist, mbid, title_norm, artist_norm, created_at, updated_at)
+           values ('${otherId}', 'cover', 'Otra', 'Queen', new.mbid, 'otra', 'queen', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z');
+         end`
+      )
+      expect(repository.createCoverFromRecording(RECORDING)).toEqual({
+        status: 'exists',
+        songId: otherId
+      })
+      expect(connection.db.select().from(songs).all()).toHaveLength(1)
+    })
+
+    it('no confunde con duplicados los covers a mano con el mismo título y artista', () => {
+      const manual = repository.createCover({ title: 'Bohemian Rhapsody', artist: 'Queen' })
+      const result = repository.createCoverFromRecording(RECORDING)
+      expect(result.status).toBe('created')
+      expect(repository.findSongIdsByMbids([RECORDING.mbid]).get(RECORDING.mbid)).not.toBe(
+        manual.id
+      )
+    })
+
+    it('otros errores de la BD se lanzan (no se tratan como duplicado)', () => {
+      connection.sqlite.exec(
+        "create trigger fail_songs before insert on songs begin select raise(abort, 'boom'); end"
+      )
+      expect(() => repository.createCoverFromRecording(RECORDING)).toThrow()
+      expect(connection.db.select().from(songs).all()).toEqual([])
+    })
+  })
+
+  describe('findSongIdsByMbids', () => {
+    it('devuelve el id de cada MBID que está en la librería, y nada para el resto', () => {
+      const created = repository.createCoverFromRecording(RECORDING)
+      if (created.status !== 'created') throw new Error('Debería haberse creado')
+      repository.createCover({ title: 'Sin MBID', artist: 'Band' })
+      const missing = '3a8c1e2f-0000-4000-8000-000000000001'
+      const found = repository.findSongIdsByMbids([RECORDING.mbid, missing, RECORDING.mbid])
+      expect([...found]).toEqual([[RECORDING.mbid, created.song.id]])
+    })
+
+    it('sin MBID no consulta nada', () => {
+      expect(repository.findSongIdsByMbids([]).size).toBe(0)
     })
   })
 
