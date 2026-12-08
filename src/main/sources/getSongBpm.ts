@@ -218,6 +218,7 @@ export function createGetSongBpmClient(deps: GetSongBpmClientDeps): GetSongBpmCl
     source: 'GetSongBPM',
     fetch: deps.fetch,
     userAgent: deps.userAgent,
+    limiter,
     // TODO(SONA-34): confirmar con la clave real qué estado devuelve una clave no válida.
     authFailureStatuses: [401, 403]
   })
@@ -239,7 +240,7 @@ export function createGetSongBpmClient(deps: GetSongBpmClientDeps): GetSongBpmCl
     const apiKey = await requireApiKey()
     const url = new URL(path, GETSONGBPM_API_URL)
     for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value)
-    return limiter.schedule(() => http.getJson(url, { 'X-API-KEY': apiKey }))
+    return http.getJson(url, { 'X-API-KEY': apiKey })
   }
 
   return {

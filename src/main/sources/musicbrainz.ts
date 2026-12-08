@@ -191,6 +191,7 @@ export function createMusicBrainzClient(deps: MusicBrainzClientDeps): MusicBrain
     source: 'MusicBrainz',
     fetch: deps.fetch,
     userAgent: deps.userAgent,
+    limiter,
     // MusicBrainz responde 503 cuando se supera el límite por IP.
     rateLimitStatuses: [429, 503]
   })
@@ -214,7 +215,7 @@ export function createMusicBrainzClient(deps: MusicBrainzClientDeps): MusicBrain
           url.searchParams.set('query', query)
           url.searchParams.set('fmt', 'json')
           url.searchParams.set('limit', String(size))
-          return limiter.schedule(() => http.getJson(url))
+          return http.getJson(url)
         }
       })
       return data.recordings.map((recording) => ({
