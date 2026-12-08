@@ -14,8 +14,14 @@ export interface CreateSong {
    * promesa se rechazó (fallo del puente). `undefined` si no hay error.
    */
   error: IpcError | null | undefined
-  /** Lanza la petición. Si ya hay una en curso, no hace nada (sin envíos dobles). */
-  create: (request: () => Promise<IpcResult<SongSummary, IpcErrorCode>>) => Promise<void>
+  /**
+   * Lanza la petición. Si ya hay una en curso, no hace nada (sin envíos
+   * dobles). Devuelve el error, como `error`, para reaccionar a él (p. ej.
+   * `SONG_ALREADY_EXISTS`); `undefined` si ha ido bien o no se ha lanzado.
+   */
+  create: (
+    request: () => Promise<IpcResult<SongSummary, IpcErrorCode>>
+  ) => Promise<IpcError | null | undefined>
 }
 
 /**
@@ -32,26 +38,29 @@ export function useCreateSong(): CreateSong {
   const create = useCallback<CreateSong['create']>(
     async (request) => {
       // Un `ref` y no el estado: dos clics seguidos llegan antes de que React pinte.
-      if (inFlight.current) return
+      if (inFlight.current) return undefined
       inFlight.current = true
       setSubmitting(true)
       setError(undefined)
+      let failure: IpcError | null
       try {
         const result = await request()
         if (result.ok) {
           const state: SongLocationState = { song: result.value }
           // La pantalla se desmonta: no se vuelve a habilitar el envío.
           await navigate(paths.song(result.value.id), { state })
-          return
+          return undefined
         }
-        setError(result.error)
+        failure = result.error
       } catch (rejection: unknown) {
         // El preload no lanza por errores de la operación (ADR 0008 D5).
         console.error('[ipc] songs: creación rechazada', rejection)
-        setError(null)
+        failure = null
       }
+      setError(failure)
       inFlight.current = false
       setSubmitting(false)
+      return failure
     },
     [navigate]
   )
