@@ -1,10 +1,19 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { Library } from '@shared/domain/library'
+import { LibraryFilterBar } from '../library/LibraryFilterBar'
+import {
+  clearedFilters,
+  effectiveKeyFilter,
+  filterLibrary,
+  libraryKeyOptions
+} from '../library/libraryFilters'
+import { useLibraryFilters } from '../library/libraryFiltersStore'
 import { LibrarySongItem } from '../library/LibrarySongItem'
 import { useLibrary } from '../library/useLibrary'
 import { useErrorMessage } from '../lib/errorMessages'
+import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { paths } from '../router/paths'
 import { Page } from '../shell/Page'
 import { Alert } from '../ui/Alert'
@@ -36,22 +45,76 @@ function EmptyLibrary(): React.JSX.Element {
   )
 }
 
-function SongList({ library }: { library: Library }): React.JSX.Element {
+/** Retardo del anuncio de resultados: se anuncia al dejar de escribir, no a cada tecla. */
+const RESULTS_ANNOUNCE_DELAY_MS = 500
+
+/**
+ * Lista con búsqueda, filtros y orden (SONA-26, H-011). Filtra en el renderer
+ * la librería entera que llega de `main`; los filtros viven en un almacén de
+ * sesión (CA4) y se conservan al volver a la pantalla.
+ *
+ * El número de canciones se ve y se anuncia en una región viva educada
+ * (`role="status"`, siempre montada) con un pequeño retardo, para no
+ * interrumpir al lector de pantalla a cada tecla. Sin resultados (CA3),
+ * "Limpiar filtros" deja la búsqueda y los filtros (no el orden) como estaban y
+ * lleva el foco a la búsqueda.
+ */
+function FilteredSongList({ library }: { library: Library }): React.JSX.Element {
   const { t } = useTranslation('library')
-  // El orden llega hecho de `main` (CA4: última edición, la más reciente primero).
+  const { filters, update } = useLibraryFilters()
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  const keyOptions = useMemo(() => libraryKeyOptions(library), [library])
+  const keyFilter = effectiveKeyFilter(filters, keyOptions)
+  const songs = useMemo(
+    () => filterLibrary(library, { ...filters, key: keyFilter }),
+    [library, filters, keyFilter]
+  )
+  const announcedCount = useDebouncedValue(songs.length, RESULTS_ANNOUNCE_DELAY_MS)
+
+  function clearFilters(): void {
+    update(clearedFilters(filters))
+    searchRef.current?.focus()
+  }
+
   return (
-    <ul aria-label={t('songsLabel')} className="flex flex-col gap-4">
-      {library.songs.map((song) => (
-        <LibrarySongItem key={song.id} song={song} />
-      ))}
-    </ul>
+    <div className="flex flex-col gap-6">
+      <LibraryFilterBar
+        filters={filters}
+        keyFilter={keyFilter}
+        keyOptions={keyOptions}
+        onChange={update}
+        searchRef={searchRef}
+      />
+      <p role="status" className="text-muted">
+        {announcedCount === 0 ? t('noResults.title') : t('results', { count: announcedCount })}
+      </p>
+      {songs.length > 0 ? (
+        // Con "Última edición", el orden llega hecho de `main` (H-010 CA4).
+        <ul aria-label={t('songsLabel')} className="flex flex-col gap-4">
+          {songs.map(({ song, arrangements, hiddenArrangements }) => (
+            <LibrarySongItem
+              key={song.id}
+              song={song}
+              arrangements={arrangements}
+              hiddenArrangements={hiddenArrangements}
+            />
+          ))}
+        </ul>
+      ) : (
+        <Card className="flex flex-col items-start gap-3">
+          <p>{t('noResults.text')}</p>
+          <Button onClick={clearFilters}>{t('noResults.clear')}</Button>
+        </Card>
+      )}
+    </div>
   )
 }
 
 /**
  * P1 Mi librería (SONA-25, H-010): canciones agrupadas con sus arreglos,
- * ordenadas por última edición. Los filtros y la búsqueda (H-011) llegan con
- * su ticket.
+ * ordenadas por última edición, con búsqueda, filtros y orden (SONA-26, H-011).
+ * Vacía, solo la bienvenida: sin canciones, los filtros no aportan nada.
  *
  * El `<h1>` está desde el principio y es siempre el mismo elemento (un solo
  * `Page`, ADR 0015 D5). Al reintentar tras un error, el foco vuelve al `<h1>`
@@ -91,7 +154,7 @@ export function LibraryScreen(): React.JSX.Element {
       )
       break
     case 'ready':
-      content = hasSongs ? <SongList library={view.library} /> : <EmptyLibrary />
+      content = hasSongs ? <FilteredSongList library={view.library} /> : <EmptyLibrary />
       break
   }
 

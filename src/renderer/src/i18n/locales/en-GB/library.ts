@@ -38,5 +38,41 @@ export const library = {
   },
   profileOnly: 'Song profile only',
   showArrangements: 'Show arrangements',
-  hideArrangements: 'Hide arrangements'
+  hideArrangements: 'Hide arrangements',
+  hiddenArrangements_one: '{{count, number}} arrangement hidden by the origin filter.',
+  hiddenArrangements_other: '{{count, number}} arrangements hidden by the origin filter.',
+  filters: {
+    label: 'Search and filter',
+    search: 'Search by title or artist',
+    origin: {
+      label: 'Origin',
+      all: 'All',
+      created: 'Arrangements',
+      imported: 'Imported, not yet edited'
+    },
+    kind: {
+      label: 'Type',
+      all: 'All',
+      cover: 'Covers',
+      original: 'Compositions'
+    },
+    key: {
+      label: 'Key',
+      all: 'All',
+      none: 'No key'
+    },
+    sort: {
+      label: 'Sort by',
+      lastEdited: 'Last edited',
+      title: 'Title',
+      artist: 'Artist'
+    }
+  },
+  results_one: '{{count, number}} song',
+  results_other: '{{count, number}} songs',
+  noResults: {
+    title: 'No songs match your search and filters.',
+    text: 'Try different words or remove a filter.',
+    clear: 'Clear filters'
+  }
 } as const satisfies CatalogShape<typeof esLibrary>

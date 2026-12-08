@@ -1,6 +1,6 @@
 /**
  * Mi librería (P1, SONA-25, H-010): canciones agrupadas con sus arreglos.
- * Los filtros y la búsqueda (H-011) llegan con su ticket.
+ * Búsqueda, filtros y orden: SONA-26, H-011.
  */
 export const library = {
   title: 'Mi librería',
@@ -42,5 +42,47 @@ export const library = {
   /** Canción sin arreglos (H-010 CA3). */
   profileOnly: 'Solo ficha',
   showArrangements: 'Ver arreglos',
-  hideArrangements: 'Ocultar arreglos'
+  hideArrangements: 'Ocultar arreglos',
+  /** Arreglos que no se ven al desplegar porque no cumplen el filtro de origen. */
+  hiddenArrangements_one: '{{count, number}} arreglo oculto por el filtro de origen.',
+  hiddenArrangements_many: '{{count, number}} de arreglos ocultos por el filtro de origen.',
+  hiddenArrangements_other: '{{count, number}} arreglos ocultos por el filtro de origen.',
+  /** Búsqueda, filtros y orden (SONA-26, H-011). */
+  filters: {
+    label: 'Buscar y filtrar',
+    search: 'Buscar por título o artista',
+    origin: {
+      label: 'Origen',
+      all: 'Todos',
+      created: 'Arreglos',
+      imported: 'Importadas sin editar'
+    },
+    kind: {
+      label: 'Tipo',
+      all: 'Todos',
+      cover: 'Covers',
+      original: 'Composiciones'
+    },
+    key: {
+      label: 'Tonalidad',
+      all: 'Todas',
+      none: 'Sin tonalidad'
+    },
+    sort: {
+      label: 'Ordenar por',
+      lastEdited: 'Última edición',
+      title: 'Título',
+      artist: 'Artista'
+    }
+  },
+  /** Número de canciones que se ven (región viva educada). */
+  results_one: '{{count, number}} canción',
+  results_many: '{{count, number}} de canciones',
+  results_other: '{{count, number}} canciones',
+  /** Sin resultados (H-011 CA3). */
+  noResults: {
+    title: 'Ninguna canción coincide con tu búsqueda y los filtros.',
+    text: 'Prueba con otras palabras o quita algún filtro.',
+    clear: 'Limpiar filtros'
+  }
 } as const

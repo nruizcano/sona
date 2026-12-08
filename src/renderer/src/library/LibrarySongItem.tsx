@@ -63,13 +63,27 @@ function ArrangementItem({ arrangement }: { arrangement: LibraryArrangement }): 
   )
 }
 
+export interface LibrarySongItemProps {
+  song: LibrarySong
+  /** Arreglos que se ven al desplegar (por defecto, todos). */
+  arrangements?: readonly LibraryArrangement[]
+  /** Arreglos que oculta el filtro de origen: se dice debajo de los visibles. */
+  hiddenArrangements?: number
+}
+
 /**
  * Una canción de la librería (H-010): título con enlace a su ficha, artista
  * (o "Composición propia"), tipo, tonalidad original, arreglos ("Solo ficha"
  * si no tiene) y última edición. Si tiene arreglos, un botón los despliega
- * (patrón *disclosure*: `aria-expanded` y `aria-controls`).
+ * (patrón *disclosure*: `aria-expanded` y `aria-controls`). Con el filtro de
+ * origen (SONA-26, H-011), solo se despliegan los que lo cumplen y se dice
+ * cuántos quedan ocultos.
  */
-export function LibrarySongItem({ song }: { song: LibrarySong }): React.JSX.Element {
+export function LibrarySongItem({
+  song,
+  arrangements = song.arrangements,
+  hiddenArrangements = 0
+}: LibrarySongItemProps): React.JSX.Element {
   const { t } = useTranslation('library')
   const fmt = useFormatters()
   const keyText = useKeyText()
@@ -112,11 +126,18 @@ export function LibrarySongItem({ song }: { song: LibrarySong }): React.JSX.Elem
                 {expanded ? t('hideArrangements') : t('showArrangements')}
               </Button>
             </div>
-            <ul id={panelId} hidden={!expanded} className="flex flex-col gap-3">
-              {song.arrangements.map((arrangement) => (
-                <ArrangementItem key={arrangement.id} arrangement={arrangement} />
-              ))}
-            </ul>
+            <div id={panelId} hidden={!expanded} className="flex flex-col gap-3">
+              <ul className="flex flex-col gap-3">
+                {arrangements.map((arrangement) => (
+                  <ArrangementItem key={arrangement.id} arrangement={arrangement} />
+                ))}
+              </ul>
+              {hiddenArrangements > 0 && (
+                <p className="border-t-thin border-border pt-3 text-muted">
+                  {t('hiddenArrangements', { count: hiddenArrangements })}
+                </p>
+              )}
+            </div>
           </div>
         )}
       </Card>
