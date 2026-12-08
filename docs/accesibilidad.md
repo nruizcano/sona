@@ -200,14 +200,13 @@ Se prueba con la app en marcha (`npm run dev`, desde Windows), en la pantalla de
 
 ---
 
-## 6. Trabajo futuro: espaciado del texto (WCAG 1.4.12)
+## 6. Espaciado del texto (WCAG 1.4.12)
 
-No entra en el MVP, pero **se abordará** (decisión de la autora; [ADR 0014, "Trabajo futuro"](decisiones/0014-estilos-ui.md#trabajo-futuro-espaciado-del-texto-no-entra-en-el-mvp)).
+Implementado en [SONA-44](https://nerearuizcano.atlassian.net/browse/SONA-44) (2026-12-07); detalles en la [ADR 0014](decisiones/0014-estilos-ui.md#trabajo-futuro-espaciado-del-texto-no-entra-en-el-mvp).
 
-- **Ya es obligatorio** que la interfaz **aguante** sin perder contenido ni funciones: interlineado 1,5 veces el tamaño de la fuente, espacio tras párrafo 2 veces, entre letras 0,12 veces y entre palabras 0,16 veces. Por eso los componentes usan los tokens de interlineado y no fijan alturas.
-- **Más adelante:** ajuste "Espaciado del texto" en "Apariencia y accesibilidad" (`ui.textSpacing`: `normal` | `wide`, aplicado como `data-text-spacing`), con tokens nuevos `--sona-leading-body`, `--sona-tracking-body`, `--sona-word-spacing` y `--sona-paragraph-spacing`. El nivel "amplio" usaría los valores de arriba, que también recomiendan las guías de dislexia.
-- Se probará igual que el tamaño de texto: página de muestra y prueba manual en los dos idiomas.
-- Ticket: [SONA-44](https://nerearuizcano.atlassian.net/browse/SONA-44).
+- **Es obligatorio** que la interfaz **aguante** sin perder contenido ni funciones: interlineado 1,5 veces el tamaño de la fuente, espacio tras párrafo 2 veces, entre letras 0,12 veces y entre palabras 0,16 veces. Por eso los componentes usan los tokens de interlineado y no fijan alturas, ni usan `truncate`, `line-clamp` ni `overflow-hidden` en texto (lo comprueba un test).
+- **Ajuste "Espaciado del texto"** en "Apariencia y accesibilidad" (`ui.textSpacing`: `normal` | `wide`, aplicado como `data-text-spacing`), con los tokens `--sona-leading-body`, `--sona-leading-tight`, `--sona-tracking-body`, `--sona-word-spacing` y `--sona-paragraph-spacing`. El nivel "amplio" usa los valores de arriba (interlineado 1,75 en el cuerpo y 1,5 en los títulos).
+- **Prueba manual:** con "Amplio", en los cinco tamaños de texto, las tres fuentes y los dos idiomas (lo más exigente: 200 % + Lexend + negrita + controles grandes). Mirar la barra lateral (desplegada y plegada), la biblioteca, "Nueva canción", todas las secciones de Ajustes y la página de muestra: nada se corta ni se solapa y no aparece scroll horizontal.
 
 ---
 

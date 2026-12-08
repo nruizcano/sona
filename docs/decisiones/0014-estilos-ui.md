@@ -257,6 +257,7 @@ Todos los ajustes forman un bloque **"Apariencia y accesibilidad"** en Ajustes (
 | `ui.font` | `segoe` \| `atkinson` \| `lexend` | `segoe` | `data-font` |
 | `ui.controlSize` | `compact` \| `normal` \| `large` | `normal` | `data-control-size` |
 | `ui.motion` | `system` \| `reduce` \| `normal` | `system` | `data-motion` (resuelto) |
+| `ui.textSpacing` | `normal` \| `wide` | `normal` | `data-text-spacing` (añadido en SONA-44; ver "Trabajo futuro: espaciado del texto") |
 
 **Tamaño de texto.** `html { font-size: calc(100% * var(--sona-text-scale)); }`, con `--sona-text-scale` de 1 a 2 según `data-text-size`. Como texto, espaciado y controles van en `rem`, **toda la interfaz escala a la vez** sin romper las proporciones. Llegar al 200 % cubre WCAG 1.4.4 (cambio de tamaño del texto) dentro de la propia app.
 - Al 200 % con la ventana mínima (960 × 600) quedan unos 480 × 300 px CSS: la navegación y las pantallas deben **reorganizarse** (barra lateral plegada a iconos con nombre accesible, columnas que pasan a una) sin *scroll* horizontal en las pantallas de texto (WCAG 1.4.10). La partitura, la cascada y el teclado están exentos por ser contenido bidimensional, pero siguen siendo usables con *scroll*. **Esto es un requisito de SONA-23** (armazón).
@@ -456,6 +457,8 @@ La cascada mágica es **solo decoración**. Toda la información (qué nota, qu�
 **Nota para la ADR o el ticket del espacio de trabajo (P4):** el modo de cascada es un **ajuste de la cascada en P4** (no del bloque "Apariencia y accesibilidad"), con su valor por defecto y su persistencia (p. ej. `workspace.waterfallMode` en `settings`). Las reglas de "modo efectivo" de arriba son obligatorias para ese ajuste.
 
 ### Trabajo futuro: espaciado del texto (no entra en el MVP)
+
+> **Implementado en SONA-44 (2026-12-07)**, por decisión de la autora. Ajuste `ui.textSpacing` (`normal` | `wide`) en "Apariencia y accesibilidad" y en la página de muestra. Tokens en `tokens.css`, con valores normal → amplio: `--sona-leading-body` 1,5 → 1,75; `--sona-leading-tight` (títulos) 1,25 → 1,5; `--sona-tracking-body` `normal` → 0,12em; `--sona-word-spacing` `normal` → 0,16em; `--sona-paragraph-spacing` 0 → 2em. Se aplican de forma global en `theme.css`: el espaciado entre letras y palabras se fija en cada elemento, para que el `em` sea el de su propio tamaño; el espacio tras párrafo se pone **entre bloques** (`p + p`, `p + ul/ol/dl`) y no tras cada `<p>`, para no separar la descripción de un campo de su control. La partitura (VexFlow) no lo aplica, igual que la fuente y el tamaño. Lo que sigue es el planteamiento original.
 
 Decisión de la autora: **no en el MVP, pero se abordará más adelante.** Qué implicaría:
 - **Ajuste "Espaciado del texto"** en "Apariencia y accesibilidad" (p. ej. `ui.textSpacing`: `normal` \| `wide`), aplicado como `data-text-spacing` igual que los demás (D6).
