@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { Library } from '@shared/domain/library'
@@ -9,13 +9,13 @@ import {
   filterLibrary,
   libraryKeyOptions
 } from '../library/libraryFilters'
-import { useLibraryFilters } from '../library/libraryFiltersStore'
 import { LibrarySongItem } from '../library/LibrarySongItem'
-import { useLibrary } from '../library/useLibrary'
 import { useErrorMessage } from '../lib/errorMessages'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { paths } from '../router/paths'
 import { Page } from '../shell/Page'
+import { useLibraryFilters } from '../stores/libraryFiltersStore'
+import { useSongs } from '../stores/songsStore'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { buttonClasses } from '../ui/buttonStyles'
@@ -50,7 +50,7 @@ const RESULTS_ANNOUNCE_DELAY_MS = 500
 
 /**
  * Lista con búsqueda, filtros y orden (SONA-26, H-011). Filtra en el renderer
- * la librería entera que llega de `main`; los filtros viven en un almacén de
+ * la librería entera que llega de `main`; los filtros viven en un *store* de
  * sesión (CA4) y se conservan al volver a la pantalla.
  *
  * El número de canciones se ve y se anuncia en una región viva educada
@@ -61,7 +61,8 @@ const RESULTS_ANNOUNCE_DELAY_MS = 500
  */
 function FilteredSongList({ library }: { library: Library }): React.JSX.Element {
   const { t } = useTranslation('library')
-  const { filters, update } = useLibraryFilters()
+  const filters = useLibraryFilters((state) => state.filters)
+  const update = useLibraryFilters((state) => state.update)
   const searchRef = useRef<HTMLInputElement>(null)
 
   const keyOptions = useMemo(() => libraryKeyOptions(library), [library])
@@ -123,14 +124,20 @@ function FilteredSongList({ library }: { library: Library }): React.JSX.Element 
 export function LibraryScreen(): React.JSX.Element {
   const { t } = useTranslation('library')
   const errorMessage = useErrorMessage()
-  const { view, reload } = useLibrary()
+  const view = useSongs((state) => state.library)
+  const load = useSongs((state) => state.load)
   const titleRef = useRef<HTMLHeadingElement>(null)
+
+  // `main` es la fuente de verdad: al entrar se pide la librería otra vez.
+  useEffect(() => {
+    void load()
+  }, [load])
 
   const hasSongs = view.status === 'ready' && view.library.songs.length > 0
 
   function retry(): void {
     titleRef.current?.focus()
-    reload()
+    void load()
   }
 
   let content: React.ReactNode
