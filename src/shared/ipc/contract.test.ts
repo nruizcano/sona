@@ -30,7 +30,8 @@ const DEFAULT_APPEARANCE_EXAMPLE: Appearance = {
   textWeight: 'normal',
   font: 'segoe',
   controlSize: 'normal',
-  motion: 'system'
+  motion: 'system',
+  textSpacing: 'normal'
 }
 
 const HIGH_CONTRAST_EXAMPLE: Appearance = {
@@ -40,7 +41,8 @@ const HIGH_CONTRAST_EXAMPLE: Appearance = {
   textWeight: 'bold',
   font: 'atkinson',
   controlSize: 'large',
-  motion: 'reduce'
+  motion: 'reduce',
+  textSpacing: 'wide'
 }
 
 /** Piano de ejemplo (SONA-48): `id` y `name` de un `MIDIInput` de Web MIDI. */
@@ -355,6 +357,7 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       {},
       { theme: 'dark' },
       { contrast: 'high', motion: 'reduce' },
+      { textSpacing: 'wide' },
       { textSize: '200', textWeight: 'bold', font: 'lexend', controlSize: 'large' },
       DEFAULT_APPEARANCE_EXAMPLE
     ],
@@ -369,6 +372,8 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       { font: 'opendyslexic' },
       { controlSize: 'huge' },
       { motion: 'off' },
+      { textSpacing: 'extra' },
+      { textSpacing: 1.5 },
       { contrast: 'more' },
       { theme: 'dark', extra: true }
     ],
@@ -728,7 +733,13 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
 const eventFixtures: { [E in IpcEvent]: { valid: IpcEventPayload<E>[]; invalid: unknown[] } } = {
   'appearance:settingsChanged': {
     valid: [DEFAULT_APPEARANCE_EXAMPLE, HIGH_CONTRAST_EXAMPLE],
-    invalid: [undefined, {}, { theme: 'dark' }, { ...HIGH_CONTRAST_EXAMPLE, motion: 'none' }]
+    invalid: [
+      undefined,
+      {},
+      { theme: 'dark' },
+      { ...HIGH_CONTRAST_EXAMPLE, motion: 'none' },
+      { ...HIGH_CONTRAST_EXAMPLE, textSpacing: 'narrow' }
+    ]
   },
   'ai:spendChanged': {
     valid: [SPEND_BASIC, SPEND_LIMIT_REACHED],

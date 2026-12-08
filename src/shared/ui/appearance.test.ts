@@ -16,7 +16,8 @@ describe('ajustes de apariencia (ADR 0014 D6)', () => {
       textWeight: 'normal',
       font: 'segoe',
       controlSize: 'normal',
-      motion: 'system'
+      motion: 'system',
+      textSpacing: 'normal'
     })
   })
 

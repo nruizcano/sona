@@ -144,6 +144,15 @@
   --sona-text-2xl: 1.75rem;
   --sona-leading-tight: 1.25;
   --sona-leading-normal: 1.5;
+  /*
+   * Espaciado del texto (SONA-44, WCAG 1.4.12). Se aplican en la base de
+   * theme.css a todo el texto. Las distancias van en `em` para que cada
+   * elemento las calcule con su propio tamaño de letra.
+   */
+  --sona-leading-body: 1.5;
+  --sona-tracking-body: normal;
+  --sona-word-spacing: normal;
+  --sona-paragraph-spacing: 0;
   --sona-weight-normal: 400;
   --sona-weight-strong: 600;
   --sona-weight-heading: 600;
@@ -342,6 +351,21 @@
   --sona-control-padding-x: 1.25rem;
   --sona-control-gap: 0.625rem;
   --sona-control-icon: 1.5rem;
+}
+
+/*
+ * ── Espaciado del texto amplio (SONA-44, WCAG 1.4.12) ─────────────────────
+ * Los valores de 1.4.12: interlineado de al menos 1,5 (también en los títulos),
+ * espacio tras párrafo de 2, entre letras de 0,12 y entre palabras de 0,16
+ * veces el tamaño de la fuente. El texto normal ya tiene interlineado 1,5, así
+ * que el amplio sube a 1,75 para que el cambio se note.
+ */
+:root[data-text-spacing='wide'] {
+  --sona-leading-tight: 1.5;
+  --sona-leading-body: 1.75;
+  --sona-tracking-body: 0.12em;
+  --sona-word-spacing: 0.16em;
+  --sona-paragraph-spacing: 2em;
 }
 
 /* ── Movimiento reducido (D6): sin duraciones, sin efectos ────────────────── */

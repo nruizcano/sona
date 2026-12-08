@@ -57,15 +57,16 @@ const ES_LABELS = [
   'Tamaño del texto',
   'Grosor del texto',
   'Fuente',
+  'Espaciado del texto',
   'Tamaño de los controles',
   'Animaciones'
 ]
 
 describe('Ajustes › Apariencia y accesibilidad', () => {
-  it('muestra los siete ajustes con sus valores guardados y sus opciones', async () => {
+  it('muestra los ocho ajustes con sus valores guardados y sus opciones', async () => {
     renderSettings()
 
-    expect(screen.getAllByRole('combobox')).toHaveLength(7)
+    expect(screen.getAllByRole('combobox')).toHaveLength(8)
     for (const label of ES_LABELS) {
       expect(screen.getByRole('combobox', { name: label })).toBeInTheDocument()
     }
@@ -82,6 +83,13 @@ describe('Ajustes › Apariencia y accesibilidad', () => {
     )
     expect(options('Grosor del texto')).toEqual(['Normal', 'Negrita'])
     expect(options('Fuente')).toEqual(['Segoe UI', 'Atkinson Hyperlegible Next', 'Lexend'])
+    expect(screen.getByRole('combobox', { name: 'Espaciado del texto' })).toHaveValue('normal')
+    expect(options('Espaciado del texto')).toEqual(['Normal', 'Amplio'])
+    expect(
+      screen.getByRole('combobox', { name: 'Espaciado del texto' })
+    ).toHaveAccessibleDescription(
+      '«Amplio» deja más espacio entre líneas, letras, palabras y párrafos. La partitura no cambia.'
+    )
     expect(options('Tamaño de los controles')).toEqual(['Compactos', 'Normales', 'Grandes'])
     expect(screen.getByRole('combobox', { name: 'Tamaño de los controles' })).toHaveValue('normal')
     expect(options('Animaciones')).toEqual(['Del sistema', 'Reducidas', 'Normales'])
@@ -124,6 +132,13 @@ describe('Ajustes › Apariencia y accesibilidad', () => {
     expect(root.dataset['font']).toBe('lexend')
 
     await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Espaciado del texto' }),
+      'Amplio'
+    )
+    expect(setSettings).toHaveBeenLastCalledWith({ textSpacing: 'wide' })
+    expect(root.dataset['textSpacing']).toBe('wide')
+
+    await user.selectOptions(
       screen.getByRole('combobox', { name: 'Tamaño de los controles' }),
       'Grandes'
     )
@@ -148,9 +163,10 @@ describe('Ajustes › Apariencia y accesibilidad', () => {
       textWeight: 'bold',
       font: 'lexend',
       controlSize: 'large',
-      motion: 'reduce'
+      motion: 'reduce',
+      textSpacing: 'wide'
     })
-    expect(setSettings).toHaveBeenCalledTimes(7)
+    expect(setSettings).toHaveBeenCalledTimes(8)
     // Se anuncia sin mover el foco ni repetir el aviso en cada cambio.
     expect(screen.getByRole('status')).toHaveTextContent('Cambios guardados.')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -165,6 +181,7 @@ describe('Ajustes › Apariencia y accesibilidad', () => {
       expect(screen.getByRole('combobox', { name: label })).toHaveFocus()
     }
 
+    await user.tab({ shift: true })
     await user.tab({ shift: true })
     await user.tab({ shift: true })
     const fontSelect = screen.getByRole('combobox', { name: 'Fuente' })
@@ -220,25 +237,28 @@ describe('Ajustes › Apariencia y accesibilidad', () => {
     expect(root.dataset['font']).toBe('segoe')
   })
 
-  it('en inglés británico, al 200 % y con controles grandes, no pierde nada ni tiene infracciones', async () => {
+  it('en inglés británico, al 200 %, con Lexend, espaciado amplio y controles grandes, no pierde nada ni tiene infracciones', async () => {
     const user = userEvent.setup()
     const initial: Appearance = {
       ...DEFAULT_APPEARANCE,
       textSize: '200',
       controlSize: 'large',
       textWeight: 'bold',
-      font: 'lexend'
+      font: 'lexend',
+      textSpacing: 'wide'
     }
     renderSettings({ initial, locale: 'en-GB' })
 
     expect(root.dataset['textSize']).toBe('200')
     expect(root.dataset['controlSize']).toBe('large')
+    expect(root.dataset['textSpacing']).toBe('wide')
     for (const label of [
       'Theme',
       'High contrast',
       'Text size',
       'Text weight',
       'Font',
+      'Text spacing',
       'Control size',
       'Animations'
     ]) {
@@ -255,10 +275,39 @@ describe('Ajustes › Apariencia y accesibilidad', () => {
         .getAllByRole('option')
         .map((option) => option.textContent)
     ).toEqual(['System', 'On', 'Off'])
+    expect(screen.getByRole('combobox', { name: 'Text spacing' })).toHaveValue('wide')
+    expect(
+      within(screen.getByRole('combobox', { name: 'Text spacing' }))
+        .getAllByRole('option')
+        .map((option) => option.textContent)
+    ).toEqual(['Normal', 'Wide'])
     await expectNoAxeViolations(document.body, { region: true })
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Text size' }), '100%')
     expect(root.dataset['textSize']).toBe('100')
     expect(screen.getByRole('status')).toHaveTextContent('Changes saved.')
+  })
+
+  it('en español, al 200 %, con Lexend y espaciado amplio, no pierde nada ni tiene infracciones', async () => {
+    const user = userEvent.setup()
+    renderSettings({
+      initial: { ...DEFAULT_APPEARANCE, textSize: '200', font: 'lexend', textSpacing: 'wide' }
+    })
+
+    expect(root.dataset['textSpacing']).toBe('wide')
+    expect(root.dataset['font']).toBe('lexend')
+    for (const label of ES_LABELS) {
+      expect(screen.getByRole('combobox', { name: label })).toBeVisible()
+    }
+    expect(screen.getByRole('combobox', { name: 'Espaciado del texto' })).toHaveValue('wide')
+    await expectNoAxeViolations(document.body, { region: true })
+
+    // Volver al espaciado normal también se guarda y se aplica.
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Espaciado del texto' }),
+      'Normal'
+    )
+    expect(root.dataset['textSpacing']).toBe('normal')
+    expect(screen.getByRole('status')).toHaveTextContent('Cambios guardados.')
   })
 })

@@ -69,19 +69,19 @@
   --font-ui: var(--sona-font-ui);
   --font-music: var(--sona-font-music-text);
   --text-xs: var(--sona-text-xs);
-  --text-xs--line-height: var(--sona-leading-normal);
+  --text-xs--line-height: var(--sona-leading-body);
   --text-sm: var(--sona-text-sm);
-  --text-sm--line-height: var(--sona-leading-normal);
+  --text-sm--line-height: var(--sona-leading-body);
   --text-base: var(--sona-text-base);
-  --text-base--line-height: var(--sona-leading-normal);
+  --text-base--line-height: var(--sona-leading-body);
   --text-lg: var(--sona-text-lg);
-  --text-lg--line-height: var(--sona-leading-normal);
+  --text-lg--line-height: var(--sona-leading-body);
   --text-xl: var(--sona-text-xl);
   --text-xl--line-height: var(--sona-leading-tight);
   --text-2xl: var(--sona-text-2xl);
   --text-2xl--line-height: var(--sona-leading-tight);
   --leading-tight: var(--sona-leading-tight);
-  --leading-normal: var(--sona-leading-normal);
+  --leading-normal: var(--sona-leading-body);
   --font-weight-normal: var(--sona-weight-normal);
   --font-weight-strong: var(--sona-weight-strong);
   --font-weight-heading: var(--sona-weight-heading);
@@ -186,7 +186,7 @@
     font-size: calc(100% * var(--sona-text-scale));
     font-family: var(--sona-font-ui);
     font-weight: var(--sona-weight-normal);
-    line-height: var(--sona-leading-normal);
+    line-height: var(--sona-leading-body);
     background-color: var(--sona-color-bg);
     color: var(--sona-color-text);
   }
@@ -201,6 +201,35 @@
   h4 {
     font-weight: var(--sona-weight-heading);
     line-height: var(--sona-leading-tight);
+  }
+
+  /*
+   * Espaciado del texto (SONA-44, WCAG 1.4.12). Entre letras y entre palabras
+   * se pone en cada elemento (no se hereda de <html>): así el `em` es el de su
+   * propio tamaño de letra. Los controles de formulario se nombran aparte
+   * porque el preflight de Tailwind les pone `letter-spacing: inherit`.
+   */
+  *,
+  ::before,
+  ::after,
+  ::placeholder,
+  button,
+  input,
+  select,
+  optgroup,
+  textarea {
+    letter-spacing: var(--sona-tracking-body);
+    word-spacing: var(--sona-word-spacing);
+  }
+
+  /*
+   * Espacio tras párrafo: se pone delante del bloque de texto que sigue a un
+   * párrafo, no detrás del último de un grupo, para no separar la descripción
+   * de un campo de su control. `:where` lo deja sin especificidad: un margen
+   * puesto con una clase manda.
+   */
+  :where(p) + :where(p, ul, ol, dl) {
+    margin-block-start: var(--sona-paragraph-spacing);
   }
 
   b,

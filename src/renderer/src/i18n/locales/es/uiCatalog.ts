@@ -21,6 +21,11 @@ export const uiCatalog = {
       bold: 'Negrita'
     },
     font: 'Fuente',
+    textSpacing: 'Espaciado del texto',
+    textSpacingOptions: {
+      normal: 'Normal',
+      wide: 'Amplio'
+    },
     controlSize: 'Tamaño de los controles',
     controlSizeOptions: {
       compact: 'Compacto',

@@ -234,6 +234,13 @@ export const settings = {
     },
     font: 'Fuente',
     fontDescription: 'Elige la que te resulte más cómoda de leer. La partitura no cambia.',
+    textSpacing: 'Espaciado del texto',
+    textSpacingDescription:
+      '«Amplio» deja más espacio entre líneas, letras, palabras y párrafos. La partitura no cambia.',
+    textSpacingOptions: {
+      normal: 'Normal',
+      wide: 'Amplio'
+    },
     controlSize: 'Tamaño de los controles',
     controlSizeDescription: 'Botones, campos, selectores, casillas y pestañas.',
     controlSizeOptions: {

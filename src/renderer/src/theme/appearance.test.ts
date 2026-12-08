@@ -24,7 +24,8 @@ describe('appearanceAttributes', () => {
       'data-text-weight': 'normal',
       'data-font': 'segoe',
       'data-control-size': 'normal',
-      'data-motion': 'normal'
+      'data-motion': 'normal',
+      'data-text-spacing': 'normal'
     })
   })
 
@@ -45,7 +46,8 @@ describe('appearanceAttributes', () => {
       textSize: '175',
       textWeight: 'bold',
       font: 'lexend',
-      controlSize: 'large'
+      controlSize: 'large',
+      textSpacing: 'wide'
     }
     expect(appearanceAttributes(appearance, { reducedMotion: true, moreContrast: true })).toEqual({
       'data-contrast': 'standard',
@@ -53,7 +55,8 @@ describe('appearanceAttributes', () => {
       'data-text-weight': 'bold',
       'data-font': 'lexend',
       'data-control-size': 'large',
-      'data-motion': 'normal'
+      'data-motion': 'normal',
+      'data-text-spacing': 'wide'
     })
   })
 })
@@ -64,6 +67,14 @@ describe('applyAppearance', () => {
     const dispose = applyAppearance(root, { ...DEFAULT_APPEARANCE, textSize: '150' }, null)
     expect(root.dataset['textSize']).toBe('150')
     expect(root.dataset['contrast']).toBe('standard')
+    expect(root.dataset['textSpacing']).toBe('normal')
+    dispose()
+  })
+
+  it('pone data-text-spacing="wide" con el espaciado amplio (WCAG 1.4.12)', () => {
+    const root = document.documentElement
+    const dispose = applyAppearance(root, { ...DEFAULT_APPEARANCE, textSpacing: 'wide' }, null)
+    expect(root.getAttribute('data-text-spacing')).toBe('wide')
     dispose()
   })
 

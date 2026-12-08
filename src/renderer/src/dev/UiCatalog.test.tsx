@@ -60,6 +60,8 @@ describe('UiCatalog (página de muestra, ADR 0014 D7)', () => {
     expect(root.dataset['textSize']).toBe('150')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Contraste' }), 'high')
     expect(root.dataset['contrast']).toBe('high')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Espaciado del texto' }), 'wide')
+    expect(root.dataset['textSpacing']).toBe('wide')
     expect(setSettings).not.toHaveBeenCalled()
     expect(appearance.getSnapshot().textSize).toBe('125')
 
@@ -71,6 +73,7 @@ describe('UiCatalog (página de muestra, ADR 0014 D7)', () => {
     unmount()
     expect(root.dataset['textSize']).toBe('175')
     expect(root.dataset['contrast']).toBe('standard')
+    expect(root.dataset['textSpacing']).toBe('normal')
   })
 
   it('cambia el idioma solo dentro de la página', async () => {

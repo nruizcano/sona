@@ -6,6 +6,7 @@ import {
   FONTS,
   MOTIONS,
   TEXT_SIZES,
+  TEXT_SPACINGS,
   TEXT_WEIGHTS,
   THEMES,
   type Appearance,
@@ -154,6 +155,18 @@ export function AppearanceSettings(): React.JSX.Element {
           {FONTS.map((value) => (
             <option key={value} value={value} style={{ fontFamily: `'${FONT_NAMES[value]}'` }}>
               {FONT_NAMES[value]}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label={t('appearance.textSpacing')}
+          description={t('appearance.textSpacingDescription')}
+          value={settings.textSpacing}
+          onChange={choose('textSpacing', TEXT_SPACINGS)}
+        >
+          {TEXT_SPACINGS.map((value) => (
+            <option key={value} value={value}>
+              {t(`appearance.textSpacingOptions.${value}`)}
             </option>
           ))}
         </Select>

@@ -7,6 +7,7 @@ import {
   FONTS,
   MOTIONS,
   TEXT_SIZES,
+  TEXT_SPACINGS,
   TEXT_WEIGHTS,
   type Appearance
 } from '@shared/ui/appearance'
@@ -88,6 +89,17 @@ function AppearanceControls({
         {FONTS.map((value) => (
           <option key={value} value={value}>
             {FONT_NAMES[value]}
+          </option>
+        ))}
+      </Select>
+      <Select
+        label={t('appearance.textSpacing')}
+        value={appearance.textSpacing}
+        onChange={choose('textSpacing', TEXT_SPACINGS)}
+      >
+        {TEXT_SPACINGS.map((value) => (
+          <option key={value} value={value}>
+            {t(`appearance.textSpacingOptions.${value}`)}
           </option>
         ))}
       </Select>
