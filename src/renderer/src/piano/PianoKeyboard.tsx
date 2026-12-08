@@ -136,8 +136,10 @@ export function PianoKeyboard({
         {layout.keys.map(renderKey)}
       </svg>
       {labels.length > 0 && (
-        // Rótulos decorativos: el nombre del teclado y su resumen ya lo dicen.
-        <div aria-hidden="true" className="relative min-h-6 text-sm">
+        // Rótulos decorativos: el nombre del teclado y su resumen ya lo dicen. Los
+        // rótulos van fuera del flujo: la fila mide una línea (`min-h-lh`) para que
+        // no pisen lo de debajo con el interlineado amplio (SONA-44).
+        <div aria-hidden="true" className="relative min-h-lh text-sm">
           {labels.map(({ note, text }) => {
             const key = layout.keys.find((k) => k.midi === note)
             if (!key) return null

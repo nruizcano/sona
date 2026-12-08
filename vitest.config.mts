@@ -32,9 +32,10 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['src/renderer/**/*.test.{ts,tsx}'],
           setupFiles: ['src/renderer/src/test/setup.ts'],
-          // El test de contraste (ADR 0014 D9) lee tokens.css con `?raw`: sin esto,
-          // Vitest sustituye los .css por un módulo vacío.
-          css: { include: [/styles[\\/]tokens\.css/] }
+          // El test de contraste (ADR 0014 D9) y el del espaciado del texto
+          // (SONA-44) leen tokens.css y theme.css con `?raw`: sin esto, Vitest
+          // sustituye los .css por un módulo vacío.
+          css: { include: [/styles[\\/](tokens|theme)\.css/] }
         }
       }
     ]

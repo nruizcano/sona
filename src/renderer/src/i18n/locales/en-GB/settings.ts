@@ -206,6 +206,13 @@ export const settings = {
     },
     font: 'Font',
     fontDescription: 'Choose the one you find most comfortable to read. The score does not change.',
+    textSpacing: 'Text spacing',
+    textSpacingDescription:
+      '‘Wide’ adds more space between lines, letters, words and paragraphs. The score does not change.',
+    textSpacingOptions: {
+      normal: 'Normal',
+      wide: 'Wide'
+    },
     controlSize: 'Control size',
     controlSizeDescription: 'Buttons, fields, drop-down lists, checkboxes and tabs.',
     controlSizeOptions: {

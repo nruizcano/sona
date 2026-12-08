@@ -23,7 +23,8 @@ export const APPEARANCE_ATTRIBUTES = [
   'data-text-weight',
   'data-font',
   'data-control-size',
-  'data-motion'
+  'data-motion',
+  'data-text-spacing'
 ] as const
 export type AppearanceAttribute = (typeof APPEARANCE_ATTRIBUTES)[number]
 
@@ -67,7 +68,8 @@ export function appearanceAttributes(
     'data-text-weight': appearance.textWeight,
     'data-font': appearance.font,
     'data-control-size': appearance.controlSize,
-    'data-motion': resolveMotion(appearance, system)
+    'data-motion': resolveMotion(appearance, system),
+    'data-text-spacing': appearance.textSpacing
   }
 }
 

@@ -20,6 +20,11 @@ export const uiCatalog = {
       bold: 'Bold'
     },
     font: 'Font',
+    textSpacing: 'Text spacing',
+    textSpacingOptions: {
+      normal: 'Normal',
+      wide: 'Wide'
+    },
     controlSize: 'Control size',
     controlSizeOptions: {
       compact: 'Compact',

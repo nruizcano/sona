@@ -176,7 +176,7 @@ describe('Ajustes › Apariencia y accesibilidad', () => {
     renderWithRouter('/settings/appearance', { locale })
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: textSize })).toHaveValue('100')
-    expect(screen.getAllByRole('combobox')).toHaveLength(7)
+    expect(screen.getAllByRole('combobox')).toHaveLength(8)
     await expectNoAxeViolations(document.body, { region: true })
   })
 })
