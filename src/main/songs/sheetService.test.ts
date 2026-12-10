@@ -583,3 +583,134 @@ describe('corregir la ficha (SONA-36, H-032)', () => {
     expect(events).toEqual([])
   })
 })
+
+describe('letra (SONA-37, H-034)', () => {
+  const MINE = 'Mi letra\ncon dos líneas'
+
+  /** LRCLIB no encuentra la letra la primera vez y la encuentra la segunda. */
+  function lyricsLaterFound() {
+    const getLyrics = vi
+      .fn<LrclibClient['getLyrics']>()
+      .mockRejectedValueOnce(new SourceError('NOT_FOUND', 'LRCLIB', 'Sin letra'))
+      .mockResolvedValue(LYRICS)
+    return {
+      getSongBpm: { findSong: () => Promise.resolve(BPM) },
+      lrclib: { getLyrics },
+      wikipedia: { getSongContext: () => Promise.resolve(CONTEXT) }
+    }
+  }
+
+  it('si LRCLIB no la encuentra, la pego; al volver a consultar y encontrarla, la mía sigue elegida (CA1, H-032 CA2)', async () => {
+    const { service, events } = setup(lyricsLaterFound())
+    const id = createCover()
+    const first = await service.fetchSheetFacts(id)
+    expect(first.fields.lyrics).toEqual([])
+    expect(first.sourceFetch).toMatchObject({
+      failures: [{ source: 'LRCLIB', code: 'NOT_FOUND' }]
+    })
+    events.length = 0
+
+    const pasted = service.editFieldValue({
+      songId: id,
+      field: 'lyrics',
+      value: { instrumental: false, text: MINE }
+    })
+    expect(pasted.fields.lyrics).toEqual([
+      expect.objectContaining({
+        value: { plain: MINE, synced: null, instrumental: false },
+        provenance: { kind: 'user' },
+        // Sin idioma aunque la interfaz esté en español (ADR 0012 D10).
+        locale: null,
+        isSelected: true,
+        verifiedAt: null,
+        obtainedAt: NOW.toISOString()
+      })
+    ])
+    expect(pasted.song.updatedAt).toBe(NOW.toISOString())
+    expect(events).toEqual([pasted])
+
+    // La misma letra otra vez: no cambia nada ni avisa.
+    service.editFieldValue({
+      songId: id,
+      field: 'lyrics',
+      value: { instrumental: false, text: MINE }
+    })
+    expect(events).toHaveLength(1)
+
+    // Volver a consultar: LRCLIB da su letra, que queda como alternativa.
+    const refetched = await service.fetchSheetFacts(id)
+    expect(
+      refetched.fields.lyrics.map((v) => [v.value.plain, v.provenance.kind, v.isSelected])
+    ).toEqual([
+      [MINE, 'user', true],
+      ['Is this the real life?', 'source', false]
+    ])
+    expect(refetched.fields.lyrics[1]?.locale).toBeNull()
+    expect(refetched.sourceFetch).toMatchObject({ status: 'done', failures: [] })
+  })
+
+  it('puedo marcarla como instrumental y quitar la edición devuelve la de LRCLIB', async () => {
+    const { service, events } = setup(lyricsLaterFound())
+    const id = createCover()
+    await service.fetchSheetFacts(id)
+    await service.fetchSheetFacts(id)
+    events.length = 0
+
+    const instrumental = service.editFieldValue({
+      songId: id,
+      field: 'lyrics',
+      value: { instrumental: true }
+    })
+    expect(
+      instrumental.fields.lyrics.map((v) => [v.value, v.provenance.kind, v.isSelected])
+    ).toEqual([
+      [{ plain: null, synced: null, instrumental: true }, 'user', true],
+      [LYRICS.value, 'source', false]
+    ])
+
+    // Pegar después la letra reescribe el mismo valor (uno solo de la autora).
+    const pasted = service.editFieldValue({
+      songId: id,
+      field: 'lyrics',
+      value: { instrumental: false, text: MINE }
+    })
+    expect(
+      pasted.fields.lyrics.filter((v) => v.provenance.kind === 'user').map((v) => [v.id, v.value])
+    ).toEqual([
+      [instrumental.fields.lyrics[0]?.id, { plain: MINE, synced: null, instrumental: false }]
+    ])
+
+    const removed = service.removeFieldEdit(id, 'lyrics')
+    expect(removed.fields.lyrics.map((v) => [v.value, v.provenance.kind, v.isSelected])).toEqual([
+      [LYRICS.value, 'source', true]
+    ])
+    expect(events).toHaveLength(3)
+  })
+
+  it('verifico la letra de LRCLIB sin cambiarla; mi edición no la toca', async () => {
+    const { service } = setup(lyricsLaterFound())
+    const id = createCover()
+    await service.fetchSheetFacts(id)
+    await service.fetchSheetFacts(id)
+    const [lrclib] = service.getSheet(id).fields.lyrics
+
+    const verified = service.setFieldValueVerified(id, lrclib?.id ?? '', true)
+    expect(verified.fields.lyrics).toEqual([{ ...lrclib, verifiedAt: NOW.toISOString() }])
+
+    const edited = service.editFieldValue({
+      songId: id,
+      field: 'lyrics',
+      value: { instrumental: false, text: MINE }
+    })
+    expect(
+      edited.fields.lyrics.map((v) => [v.provenance.kind, v.isSelected, v.verifiedAt])
+    ).toEqual([
+      ['user', true, null],
+      ['source', false, NOW.toISOString()]
+    ])
+    // Mi letra no se verifica (ya es lo que manda).
+    expect(() =>
+      service.setFieldValueVerified(id, edited.fields.lyrics[0]?.id ?? '', true)
+    ).toThrow(AppError)
+  })
+})

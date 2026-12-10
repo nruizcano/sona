@@ -362,7 +362,7 @@ describe('SonaApi', () => {
       (input: UpdateSongHeaderInput) => Sheet
     >()
     expectTypeOf<EditableSheetField>().toEqualTypeOf<
-      'key' | 'tempo' | 'timeSignature' | 'context.about'
+      'key' | 'tempo' | 'timeSignature' | 'lyrics' | 'context.about'
     >()
     // Unión discriminada: `field` fija la forma de `value`.
     expectTypeOf<EditFieldValueInput>().toEqualTypeOf<
@@ -372,6 +372,11 @@ describe('SonaApi', () => {
           songId: string
           field: 'timeSignature'
           value: { beats: number; beatType: 1 | 2 | 4 | 8 | 16 }
+        }
+      | {
+          songId: string
+          field: 'lyrics'
+          value: { instrumental: false; text: string } | { instrumental: true }
         }
       | { songId: string; field: 'context.about'; value: { text: string } }
     >()

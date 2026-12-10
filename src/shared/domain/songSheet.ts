@@ -286,16 +286,61 @@ export const ContextTextInputSchema = z.strictObject({
 })
 export type ContextTextInput = z.infer<typeof ContextTextInputSchema>
 
+// --- Letra pegada por la autora (SONA-37, H-034) -------------------------------------
+
+/**
+ * Longitud máxima de una letra pegada por la autora (tras normalizar los saltos
+ * de línea). Las letras más largas de canciones reales rondan los 10 000-20 000
+ * caracteres (rap, temas épicos o narrativos de más de 15 minutos); 50 000 deja
+ * margen de sobra para etiquetas de sección y estribillos repetidos y aun así
+ * evita guardar por error un texto que no es una letra (unos 100 KB como mucho).
+ */
+export const LYRICS_TEXT_MAX_LENGTH = 50_000
+
+/** Caracteres de control salvo el salto de línea (LF; los tabuladores ya se han cambiado por espacios). */
+const CONTROL_CHARACTERS_EXCEPT_LF = /[^\P{Cc}\n]/u
+
+/**
+ * Letra que pega la autora (H-034 CA1), discriminada por `instrumental`:
+ * - `{ instrumental: false, text }`: la letra en texto plano. Los saltos de
+ *   línea de Windows (CRLF) y los CR sueltos se normalizan a LF y cada
+ *   tabulador pasa a un espacio, antes de recortar y validar (pegar una letra
+ *   con tabuladores no la rechaza); no admite otros caracteres de control.
+ *   Se guarda como `{ plain: text, synced: null, instrumental: false }`.
+ * - `{ instrumental: true }`: la canción no tiene letra (p. ej. LRCLIB no la
+ *   encuentra o se equivoca). Se guarda como `{ plain: null, synced: null,
+ *   instrumental: true }`, igual que un instrumental de LRCLIB.
+ * La letra no lleva idioma (`locale: null`): no es un texto de la interfaz ni
+ * se traduce nunca (ADR 0012 D10), igual que la de LRCLIB.
+ */
+export const LyricsInputSchema = z.discriminatedUnion('instrumental', [
+  z.strictObject({
+    instrumental: z.literal(false),
+    text: z
+      .string()
+      .overwrite((text) => text.replace(/\r\n?/g, '\n').replace(/\t/g, ' '))
+      .trim()
+      .min(1)
+      .max(LYRICS_TEXT_MAX_LENGTH)
+      .refine((text) => !CONTROL_CHARACTERS_EXCEPT_LF.test(text), {
+        message: 'Caracteres de control'
+      })
+  }),
+  z.strictObject({ instrumental: z.literal(true) })
+])
+export type LyricsInput = z.infer<typeof LyricsInputSchema>
+
 /**
  * Datos de la ficha que la autora puede editar (H-032 CA1) y el esquema de lo
  * que introduce en cada uno: los mismos que al crear una composición (H-021).
- * La letra se edita con SONA-37; acordes, estructura y ámbito se añadirán aquí
- * con sus historias, sin cambiar la forma del canal.
+ * Acordes, estructura y ámbito se añadirán aquí con sus historias, sin cambiar
+ * la forma del canal.
  */
 export const EDITABLE_FIELD_INPUT_SCHEMAS = {
   key: KeySignatureInputSchema,
   tempo: TempoInputSchema,
   timeSignature: TimeSignatureInputSchema,
+  lyrics: LyricsInputSchema,
   'context.about': ContextTextInputSchema
 } as const satisfies Partial<Record<SheetFieldName, z.ZodType>>
 
@@ -331,6 +376,7 @@ export const EditFieldValueInputSchema = z.discriminatedUnion('field', [
   editFieldValueOption('key'),
   editFieldValueOption('tempo'),
   editFieldValueOption('timeSignature'),
+  editFieldValueOption('lyrics'),
   editFieldValueOption('context.about')
 ])
 export type EditFieldValueInput = z.infer<typeof EditFieldValueInputSchema>
