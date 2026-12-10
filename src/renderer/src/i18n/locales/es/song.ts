@@ -104,12 +104,15 @@ export const song = {
       key: 'Editar tonalidad',
       tempo: 'Editar tempo',
       timeSignature: 'Editar compás',
+      lyrics: 'Editar letra',
       about: 'Editar «De qué trata»'
     },
     addName: {
       key: 'Añadir tonalidad',
       tempo: 'Añadir tempo',
       timeSignature: 'Añadir compás',
+      // Visible tal cual (no «Añadir»): en P3 la letra que falta se pega.
+      lyrics: 'Pegar la letra',
       about: 'Añadir «De qué trata»'
     },
     save: 'Guardar',
@@ -124,10 +127,31 @@ export const song = {
         controlCharacters:
           'Quita los caracteres especiales invisibles del texto (por ejemplo, al pegarlo).'
       }
+    },
+    // Letra pegada por la autora (SONA-37, H-034 CA1). Es de uso personal: no se comparte.
+    lyrics: {
+      label: 'Letra',
+      description: 'Pega la letra tal como la tengas, con sus saltos de línea.',
+      // Solo desde el 90 % del máximo; no es una región viva (no interrumpe al escribir).
+      remaining_one: 'Queda {{count, number}} carácter de {{max, number}}.',
+      remaining_many: 'Quedan {{count, number}} de caracteres de {{max, number}}.',
+      remaining_other: 'Quedan {{count, number}} caracteres de {{max, number}}.',
+      over_one: 'Sobra {{count, number}} carácter: el máximo es {{max, number}}.',
+      over_many: 'Sobran {{count, number}} de caracteres: el máximo es {{max, number}}.',
+      over_other: 'Sobran {{count, number}} caracteres: el máximo es {{max, number}}.',
+      instrumental: 'Esta canción no tiene letra (instrumental)',
+      errors: {
+        required: 'Pega la letra, marca que es instrumental o cancela para dejarla como estaba.',
+        tooLong: 'La letra puede tener como mucho {{max, number}} caracteres. Acórtala.',
+        controlCharacters:
+          'Quita los caracteres especiales invisibles de la letra (por ejemplo, al pegarla).'
+      }
     }
   },
   lyrics: {
-    instrumental: 'Es una canción instrumental: no tiene letra.'
+    instrumental: 'Es una canción instrumental: no tiene letra.',
+    // LRCLIB no la tiene (P3): se ofrece pegarla.
+    notFound: 'No encontrada: pégala aquí.'
   },
   context: {
     sources: 'Fuentes',

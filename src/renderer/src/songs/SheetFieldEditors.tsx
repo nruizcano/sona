@@ -1,15 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { KeyValue, TempoValue, TimeSignatureValue } from '@shared/domain/songFacts'
+import type {
+  KeyValue,
+  LyricsValue,
+  TempoValue,
+  TimeSignatureValue
+} from '@shared/domain/songFacts'
 import {
   CONTEXT_TEXT_MAX_LENGTH,
   type EditableFieldInput,
-  type EditableSheetField
+  type EditableSheetField,
+  LYRICS_TEXT_MAX_LENGTH
 } from '@shared/domain/songSheet'
 import { selectSheetEntry, useSongSheets } from '../stores/songSheetStore'
+import { Checkbox } from '../ui/Checkbox'
 import { CONTROL_CLASSES, Field as FormField } from '../ui/Field'
 import { InlineEditForm } from './InlineEditForm'
-import { FIELD_TEXT_ID } from './sheetState'
+import { LYRICS_WARNING_LENGTH, lyricsLength, validateLyricsText } from './lyricsForm'
+import { FIELD_TEXT_ID, lyricsText } from './sheetState'
 import { KeySelect, TempoField, TimeSignatureFields } from './SongFactFields'
 import { decodeKeyChoice, encodeKeyChoice } from './songFacts'
 import {
@@ -202,6 +210,91 @@ export function AboutEditor({ songId, current, onClose }: FieldEditorProps<{ tex
           />
         )}
       </FormField>
+    </InlineEditForm>
+  )
+}
+
+/**
+ * Letra (SONA-37, H-034 CA1): se pega a mano si LRCLIB no la tiene o se
+ * equivoca, o se marca que la canción es instrumental. El texto se envía tal
+ * cual: `main` normaliza saltos de línea y tabuladores y recorta. Sin
+ * `maxLength`: cortar en silencio una letra pegada perdería su final; desde el
+ * 90 % del máximo se dice cuánto queda (o cuánto sobra) en la descripción del
+ * campo, sin región viva para no interrumpir al escribir.
+ */
+export function LyricsEditor({ songId, current, onClose }: FieldEditorProps<LyricsValue>) {
+  const { t } = useTranslation('song')
+  const { formProps, save } = useFieldSave(songId, 'lyrics', onClose)
+  const [text, setText] = useState(() => (current ? (lyricsText(current) ?? '') : ''))
+  const [instrumental, setInstrumental] = useState(current?.instrumental ?? false)
+  const [submitted, setSubmitted] = useState(false)
+  const textRef = useRef<HTMLTextAreaElement>(null)
+  const instrumentalRef = useRef<HTMLInputElement>(null)
+  /** Al abrir, el foco va a la letra o, si ya es instrumental, a la casilla. */
+  const initialFocus = useRef(instrumental ? instrumentalRef : textRef)
+  useEffect(() => {
+    initialFocus.current.current?.focus()
+  }, [])
+
+  const length = lyricsLength(text)
+  const error = submitted && !instrumental ? validateLyricsText(text) : null
+  const counter =
+    length < LYRICS_WARNING_LENGTH
+      ? null
+      : length <= LYRICS_TEXT_MAX_LENGTH
+        ? t('edit.lyrics.remaining', {
+            count: LYRICS_TEXT_MAX_LENGTH - length,
+            max: LYRICS_TEXT_MAX_LENGTH
+          })
+        : t('edit.lyrics.over', {
+            count: length - LYRICS_TEXT_MAX_LENGTH,
+            max: LYRICS_TEXT_MAX_LENGTH
+          })
+
+  return (
+    <InlineEditForm
+      {...formProps}
+      onSubmit={() => {
+        if (instrumental) {
+          void save({ instrumental: true })
+          return
+        }
+        setSubmitted(true)
+        if (validateLyricsText(text)) textRef.current?.focus()
+        else void save({ instrumental: false, text })
+      }}
+    >
+      {!instrumental && (
+        <FormField
+          label={t('edit.lyrics.label')}
+          description={
+            <>
+              <span className="block">{t('edit.lyrics.description')}</span>
+              {counter && <span className="block font-strong">{counter}</span>}
+            </>
+          }
+          error={error && t(`edit.lyrics.errors.${error}`, { max: LYRICS_TEXT_MAX_LENGTH })}
+        >
+          {(control) => (
+            <textarea
+              {...control}
+              ref={textRef}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              rows={16}
+              // La letra puede estar en cualquier idioma: sin subrayados del corrector.
+              spellCheck={false}
+              className={`${CONTROL_CLASSES} resize-y py-2`}
+            />
+          )}
+        </FormField>
+      )}
+      <Checkbox
+        ref={instrumentalRef}
+        label={t('edit.lyrics.instrumental')}
+        checked={instrumental}
+        onChange={(event) => setInstrumental(event.target.checked)}
+      />
     </InlineEditForm>
   )
 }

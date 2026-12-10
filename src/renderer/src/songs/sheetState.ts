@@ -132,5 +132,6 @@ export const FIELD_TEXT_ID = {
   key: 'key',
   tempo: 'tempo',
   timeSignature: 'timeSignature',
+  lyrics: 'lyrics',
   'context.about': 'about'
 } as const satisfies Record<EditableSheetField, string>

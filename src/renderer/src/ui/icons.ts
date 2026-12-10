@@ -5,6 +5,7 @@
  */
 export {
   BadgeCheck,
+  ClipboardPaste,
   Download,
   FilePlus,
   LibraryBig,

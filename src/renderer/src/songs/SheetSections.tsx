@@ -22,9 +22,15 @@ import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { ExternalLink } from '../ui/ExternalLink'
-import { Pencil, Plus } from '../ui/icons'
+import { ClipboardPaste, Pencil, Plus } from '../ui/icons'
 import { useSheetAnnouncer } from './sheetAnnouncer'
-import { AboutEditor, KeyEditor, TempoEditor, TimeSignatureEditor } from './SheetFieldEditors'
+import {
+  AboutEditor,
+  KeyEditor,
+  LyricsEditor,
+  TempoEditor,
+  TimeSignatureEditor
+} from './SheetFieldEditors'
 import { SheetFieldValues, type SheetValueLike } from './SheetFieldValues'
 import { FIELD_TEXT_ID, httpsUrl, lyricsText, sourceStatus, type SourceStatus } from './sheetState'
 import { beatUnitOf } from './songFacts'
@@ -110,6 +116,11 @@ interface FieldEdit {
   field: EditableSheetField
   /** "Quitar mi edición" en el valor de la autora (no en composiciones). */
   canRemoveEdit: boolean
+  /**
+   * El botón de un dato vacío dice su nombre completo ("Pegar la letra") en
+   * vez de "Añadir", con el icono de pegar (la letra, SONA-37).
+   */
+  pasteToAdd?: boolean
   /** Formulario de edición; `close(saved)` vuelve al modo lectura. */
   renderEditor: (close: (saved: boolean) => void) => ReactNode
 }
@@ -118,6 +129,12 @@ interface FieldProps<V> {
   songId: string
   /** Encabezado del dato (`<h3>`), o nada si la sección tiene un solo dato. */
   label?: string
+  /**
+   * Sección de un solo dato editable (la letra): `label` nombra el dato en
+   * los anuncios, pero no se pinta como `<h3>` (repetiría el `<h2>`). El botón
+   * va antes del valor o, si está vacío, después del texto de vacío.
+   */
+  headingHidden?: boolean
   values: readonly SheetValueLike<V>[]
   renderValue: (value: V) => ReactNode
   pending: boolean
@@ -155,7 +172,8 @@ function Field<V>({
   source,
   empty,
   showSourceLink,
-  edit
+  edit,
+  headingHidden = false
 }: FieldProps<V>): React.JSX.Element {
   const { t } = useTranslation('song')
   const announce = useSheetAnnouncer()
@@ -181,36 +199,47 @@ function Field<V>({
 
   const textId = edit ? FIELD_TEXT_ID[edit.field] : null
   const hasValues = values.length > 0
+  const heading = label && !headingHidden
+
+  const editButton = edit && textId && !editing && (
+    <Button
+      ref={editButtonRef}
+      variant="quiet"
+      icon={hasValues ? Pencil : edit.pasteToAdd ? ClipboardPaste : Plus}
+      onClick={() => {
+        clearError(songId, 'saveError')
+        setEditing(true)
+      }}
+    >
+      {!hasValues && edit.pasteToAdd ? (
+        t(`edit.addName.${textId}`)
+      ) : (
+        <>
+          {/* Se ve "Editar"; se oye "Editar tonalidad" (contiene lo visible, WCAG 2.5.3). */}
+          <span aria-hidden="true">{hasValues ? t('edit.edit') : t('edit.add')}</span>
+          <span className="sr-only">
+            {hasValues ? t(`edit.editName.${textId}`) : t(`edit.addName.${textId}`)}
+          </span>
+        </>
+      )}
+    </Button>
+  )
 
   return (
     <div
-      role={label ? 'group' : undefined}
-      aria-labelledby={label ? headingId : undefined}
+      role={heading ? 'group' : undefined}
+      aria-labelledby={heading ? headingId : undefined}
       className="flex flex-col gap-2"
     >
-      {label && (
+      {heading ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h3 id={headingId} className="font-strong">
             {label}
           </h3>
-          {edit && textId && !editing && (
-            <Button
-              ref={editButtonRef}
-              variant="quiet"
-              icon={hasValues ? Pencil : Plus}
-              onClick={() => {
-                clearError(songId, 'saveError')
-                setEditing(true)
-              }}
-            >
-              {/* Se ve "Editar"; se oye "Editar tonalidad" (contiene lo visible, WCAG 2.5.3). */}
-              <span aria-hidden="true">{hasValues ? t('edit.edit') : t('edit.add')}</span>
-              <span className="sr-only">
-                {hasValues ? t(`edit.editName.${textId}`) : t(`edit.addName.${textId}`)}
-              </span>
-            </Button>
-          )}
+          {editButton}
         </div>
+      ) : (
+        hasValues && editButton && <div>{editButton}</div>
       )}
       {edit && editing ? (
         <FieldEditorSlot render={edit.renderEditor} onClose={close} />
@@ -233,9 +262,12 @@ function Field<V>({
           }
         />
       ) : (
-        <EmptyValue pending={pending} source={source}>
-          {empty}
-        </EmptyValue>
+        <>
+          <EmptyValue pending={pending} source={source}>
+            {empty}
+          </EmptyValue>
+          {!heading && editButton && <div>{editButton}</div>}
+        </>
       )}
     </div>
   )
@@ -350,24 +382,45 @@ function LyricsText({ lyrics }: { lyrics: LyricsValue }): React.JSX.Element {
   const text = lyricsText(lyrics)
   if (text === null) return <p>{t('lyrics.instrumental')}</p>
   // Completa y con sus saltos de línea (H-034 CA1); sin compartir ni exportar (CA2).
+  // Sin `lang`: la letra no lleva idioma (`locale: null`, ADR 0012 D10).
   return <p className="whitespace-pre-line">{text}</p>
 }
 
-/** Letra (H-034), de LRCLIB o pegada por la autora (SONA-37). */
+/**
+ * Letra (H-034), de LRCLIB o pegada por la autora (SONA-37). Si LRCLIB no la
+ * tiene, "No encontrada: pégala aquí" y "Pegar la letra". Sin copiar,
+ * compartir ni exportar (CA2: uso personal).
+ */
 function LyricsSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
   const { t } = useTranslation('song')
   const source = 'LRCLIB'
   const status = sourceStatus(sheet.sourceFetch, source)
+  const values = sheet.fields.lyrics
+  // "No encontrada" solo si LRCLIB ha respondido sin letra; si ha fallado por
+  // otra razón (o es una composición), el texto de vacío de siempre.
+  const notFound =
+    status.failure?.code === 'NOT_FOUND' ||
+    (sheet.song.kind === 'cover' && sheet.sourceFetch.status === 'done' && !status.failure)
   return (
     <SheetSection title={t('sections.lyrics')} busy={status.pending}>
       <SourceFailureNotice status={status} source={source} />
       <Field
         songId={sheet.song.id}
-        values={sheet.fields.lyrics}
+        label={t('sections.lyrics')}
+        headingHidden
+        values={values}
         renderValue={(value: LyricsValue) => <LyricsText lyrics={value} />}
         pending={status.pending}
         source={source}
-        empty={t('empty.lyrics')}
+        empty={notFound ? t('lyrics.notFound') : t('empty.lyrics')}
+        edit={{
+          field: 'lyrics',
+          canRemoveEdit: sheet.song.kind === 'cover',
+          pasteToAdd: true,
+          renderEditor: (close) => (
+            <LyricsEditor songId={sheet.song.id} current={selectedValue(values)} onClose={close} />
+          )
+        }}
       />
     </SheetSection>
   )
