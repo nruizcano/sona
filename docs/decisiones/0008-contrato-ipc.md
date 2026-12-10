@@ -1,6 +1,6 @@
 # 0008 — Contrato IPC: esquemas con zod, sobre de resultado y errores tipados
 Estado: aceptada
-Fecha: 2026-12-04 (propuesta), 2026-12-05 (aceptación), 2026-12-10 (precisión: evento de hecho con el estado completo en D6, SONA-35)
+Fecha: 2026-12-04 (propuesta), 2026-12-05 (aceptación), 2026-12-10 (precisión: evento de hecho con el estado completo en D6, SONA-35), 2026-12-10 (corrección: el ejemplo de canal de D2 pasa de `songs:get`, que sale del contrato, a `songs:getSheet`, SONA-36), 2026-12-10 (precisión: uniones discriminadas de objetos estrictos en las entradas, D3, SONA-36)
 
 > Documento del agente `arquitecto`. Concreta el "contrato IPC tipado" de la ADR 0001 (D8) y la librería de esquemas que dejaron pendiente las ADRs 0002 (D5, `saveDocument`) y 0006 (D10, errores tipados y evento `ai.spendChanged`).
 > Versiones y descargas consultadas el 2026-12-04 con `npm view` y `api.npmjs.org` (última semana). Comportamiento de zod 4.6.7 comprobado con un script en una carpeta temporal (fuera del repo) ejecutado con el Node 24.23 de Electron 45.6.1.
@@ -106,7 +106,7 @@ Fecha: 2026-12-04 (propuesta), 2026-12-05 (aceptación), 2026-12-10 (precisión:
 No hay `index.ts` (*barrel*) para que el preload no arrastre `contract.ts` sin querer.
 
 **Convenciones** (se mantienen las del andamiaje):
-- Canal de petición: `<dominio>:<acción>` (`songs:get`, `arrangements:saveDocument`) → `window.sona.<dominio>.<acción>(input?)`.
+- Canal de petición: `<dominio>:<acción>` (`songs:getSheet`, `arrangements:saveDocument`) → `window.sona.<dominio>.<acción>(input?)`.
 - Evento: `<dominio>:<hecho>` en pasado o `…Progress` (`ai:spendChanged`, `songs:fillProgress`) → `window.sona.<dominio>.on<Hecho>(listener)`, que devuelve la función para darse de baja. Las ADRs 0002–0007 escriben `ai.spendChanged` o `ai.getSpend()`: son estos mismos canales con la notación de punto.
 - **Cada canal recibe 0 o 1 argumento**, y si lo recibe es un **objeto** (`z.strictObject`). Así los campos tienen nombre, se pueden añadir campos opcionales sin romper llamadas y la validación es una sola.
 
@@ -228,6 +228,9 @@ export type SonaApi = /* … tipo mapeado … */
 - **Fuente de verdad única:** todo lo que cruza el IPC o se guarda como JSON (el `ScoreDocument`, los valores de la ficha, los ajustes) se define como esquema de zod en `src/shared` y su tipo se obtiene con `z.infer`. No se escriben interfaces paralelas.
 - Los esquemas del dominio viven junto al dominio (`src/shared/domain/schema.ts` y similares), no en `ipc/`. `contract.ts` los importa.
 - Entradas: `z.strictObject` (rechaza claves desconocidas). Salidas: `z.object`.
+
+  > **Precisión (2026-12-10, SONA-36): uniones discriminadas en la entrada.** Una entrada también puede ser `z.discriminatedUnion('<campo>', [...])` si **todas** sus opciones son `z.strictObject` con el discriminante como literal. Se usa **solo** cuando el tipo de otros campos depende de un discriminante (p. ej. `songs:editFieldValue`: la forma de `value` depende de `field`), porque así el tipo TS queda correlacionado, el renderer no compila combinaciones imposibles y `main` no tiene que volver a validar. No se usa `z.union` sin discriminante más `superRefine` para eso. Sigue valiendo "0 o 1 argumento y siempre un objeto" (D2): cada opción es un objeto estricto. El test de forma del contrato (`src/shared/ipc/contract.test.ts`) acepta `z.strictObject` o una unión discriminada de `z.strictObject`, y nada más.
+
 - **Sin transformaciones** (`.transform`, `.pipe`, `z.coerce`) en esquemas que crucen el IPC: así el tipo de entrada y el de salida coinciden y `z.infer` basta. Sí se permiten `.refine`/`.superRefine`.
 - **Solo tipos que soporta el *structured clone* y `contextBridge`:** objetos planos, arrays, `string`, `number` finito, `boolean`, `null`, `Uint8Array`/`ArrayBuffer`. Sin `Date` (fechas en ISO 8601, como en la ADR 0002), sin `Map`/`Set`, sin clases y sin funciones. Para "no hay valor" en salidas se usa `null`.
 - **`ScoreDocument`:** zod valida la **forma**; `validateDocument` (ADR 0002) valida los **invariantes musicales** (duraciones de cada voz, ligaduras…). El handler de `saveDocument` ejecuta los dos, en ese orden. Si falla `validateDocument`, el error es `INVALID_INPUT` con los `issues` que genere esa función.
