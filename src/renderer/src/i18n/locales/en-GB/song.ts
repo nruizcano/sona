@@ -89,12 +89,14 @@ export const song = {
       key: 'Edit key',
       tempo: 'Edit tempo',
       timeSignature: 'Edit time signature',
+      lyrics: 'Edit lyrics',
       about: 'Edit “What it is about”'
     },
     addName: {
       key: 'Add key',
       tempo: 'Add tempo',
       timeSignature: 'Add time signature',
+      lyrics: 'Paste the lyrics',
       about: 'Add “What it is about”'
     },
     save: 'Save',
@@ -109,10 +111,27 @@ export const song = {
         controlCharacters:
           'Remove the invisible special characters from the text (for example, from pasting it).'
       }
+    },
+    lyrics: {
+      label: 'Lyrics',
+      description: 'Paste the lyrics as you have them, with their line breaks.',
+      remaining_one: '{{count, number}} character left out of {{max, number}}.',
+      remaining_other: '{{count, number}} characters left out of {{max, number}}.',
+      over_one: '{{count, number}} character too many: the maximum is {{max, number}}.',
+      over_other: '{{count, number}} characters too many: the maximum is {{max, number}}.',
+      instrumental: 'This song has no lyrics (instrumental)',
+      errors: {
+        required:
+          'Paste the lyrics, mark the song as instrumental or cancel to leave them as they were.',
+        tooLong: 'The lyrics can be at most {{max, number}} characters long. Shorten them.',
+        controlCharacters:
+          'Remove the invisible special characters from the lyrics (for example, from pasting them).'
+      }
     }
   },
   lyrics: {
-    instrumental: 'This is an instrumental song: it has no lyrics.'
+    instrumental: 'This is an instrumental song: it has no lyrics.',
+    notFound: 'Not found: paste them here.'
   },
   context: {
     sources: 'Sources',

@@ -743,6 +743,36 @@ describe('createSongSheetRepository (SONA-35)', () => {
         ])
         expect(songRow(id)).toMatchObject({ tempoBpm: 72, updatedAt: LATER.toISOString() })
       })
+
+      it('letra (SONA-37): la de la autora queda elegida, sin idioma, y LRCLIB no la sobrescribe ni la duplica', () => {
+        const id = createCover()
+        const mine = { plain: 'Mi letra\nsegunda línea', synced: null, instrumental: false }
+        expect(repository.editFieldValue(id, { field: 'lyrics', value: mine, locale: null })).toBe(
+          'saved'
+        )
+        // Volver a consultar: LRCLIB da su letra dos veces (idéntica la segunda).
+        repository.saveSourceValues(id, [LYRICS])
+        repository.saveSourceValues(id, [LYRICS])
+        expect(
+          sheet(id).fields.lyrics.map((v) => [v.value, v.provenance.kind, v.isSelected, v.locale])
+        ).toEqual([
+          [mine, 'user', true, null],
+          [LYRICS.value, 'source', false, null]
+        ])
+        // Una letra distinta de LRCLIB sustituye a la anterior de LRCLIB, no a la mía.
+        const other = { ...LYRICS, value: { plain: 'Otra', synced: null, instrumental: false } }
+        repository.saveSourceValues(id, [other])
+        expect(sheet(id).fields.lyrics.map((v) => [v.value.plain, v.isSelected])).toEqual([
+          [mine.plain, true],
+          ['Otra', false]
+        ])
+        // Marcar instrumental reescribe el mismo valor de la autora.
+        const instrumental = { plain: null, synced: null, instrumental: true }
+        repository.editFieldValue(id, { field: 'lyrics', value: instrumental, locale: null })
+        expect(userRows(id).map((row) => row.value)).toEqual([instrumental])
+        // La letra no toca las columnas copiadas en `songs`.
+        expect(songRow(id)).toMatchObject({ keyTonic: null, tempoBpm: null, timeBeats: null })
+      })
     })
 
     describe('removeFieldEdit', () => {

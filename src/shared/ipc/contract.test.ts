@@ -990,7 +990,28 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       { songId: SONG_ID, field: 'tempo', value: { bpm: 400 } },
       { songId: SONG_ID, field: 'timeSignature', value: { beats: 6, beatType: 8 } },
       { songId: SONG_ID, field: 'context.about', value: { text: 'Trata de…\n\nOtro párrafo.' } },
-      { songId: SONG_ID, field: 'context.about', value: { text: 'x'.repeat(20_000) } }
+      { songId: SONG_ID, field: 'context.about', value: { text: 'x'.repeat(20_000) } },
+      // Letra pegada (SONA-37): texto plano con saltos de línea (CRLF se normaliza) o instrumental.
+      { songId: SONG_ID, field: 'lyrics', value: { instrumental: false, text: 'La la la' } },
+      {
+        songId: SONG_ID,
+        field: 'lyrics',
+        value: { instrumental: false, text: 'Verso 1\r\nVerso 2\n\nEstribillo\r' }
+      },
+      {
+        songId: SONG_ID,
+        field: 'lyrics',
+        value: { instrumental: false, text: 'x'.repeat(50_000) }
+      },
+      {
+        songId: SONG_ID,
+        field: 'lyrics',
+        // Los CRLF cuentan como un carácter: 25 000 líneas de 1 letra = 49 999 tras normalizar.
+        value: { instrumental: false, text: Array(25_000).fill('x').join('\r\n') }
+      },
+      // Los tabuladores se cambian por espacios (no se rechazan).
+      { songId: SONG_ID, field: 'lyrics', value: { instrumental: false, text: 'a\tb\t' } },
+      { songId: SONG_ID, field: 'lyrics', value: { instrumental: true } }
     ],
     invalidInputs: [
       undefined,
@@ -998,10 +1019,33 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       { songId: SONG_ID, field: 'tempo' },
       { field: 'tempo', value: { bpm: 72 } },
       { songId: 'abc', field: 'tempo', value: { bpm: 72 } },
-      // Dato desconocido o que aún no se edita aquí (la letra es SONA-37).
+      // Dato desconocido o que aún no se edita aquí.
       { songId: SONG_ID, field: 'mood', value: { bpm: 72 } },
-      { songId: SONG_ID, field: 'lyrics', value: { text: 'La la la' } },
       { songId: SONG_ID, field: 'chords', value: { text: 'C G Am F' } },
+      // Letra: falta el discriminante, vacía, demasiado larga, control, claves de más.
+      { songId: SONG_ID, field: 'lyrics', value: { text: 'La la la' } },
+      { songId: SONG_ID, field: 'lyrics', value: { instrumental: 'false', text: 'La' } },
+      { songId: SONG_ID, field: 'lyrics', value: { instrumental: false } },
+      { songId: SONG_ID, field: 'lyrics', value: { instrumental: false, text: ' \r\n\n ' } },
+      { songId: SONG_ID, field: 'lyrics', value: { instrumental: false, text: '\t\t\n\t' } },
+      {
+        songId: SONG_ID,
+        field: 'lyrics',
+        value: { instrumental: false, text: 'x'.repeat(50_001) }
+      },
+      { songId: SONG_ID, field: 'lyrics', value: { instrumental: false, text: 'nulo\u0000' } },
+      { songId: SONG_ID, field: 'lyrics', value: { instrumental: false, text: 'esc\u001b[0m' } },
+      { songId: SONG_ID, field: 'lyrics', value: { instrumental: true, text: 'La la la' } },
+      {
+        songId: SONG_ID,
+        field: 'lyrics',
+        value: { instrumental: false, text: 'La', synced: '[00:01.00] La' }
+      },
+      {
+        songId: SONG_ID,
+        field: 'lyrics',
+        value: { plain: 'La', synced: null, instrumental: false }
+      },
       // Valor que no es del dato.
       { songId: SONG_ID, field: 'tempo', value: { tonic: 'C', mode: 'major' } },
       { songId: SONG_ID, field: 'key', value: { bpm: 72 } },
@@ -1033,13 +1077,14 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
   'songs:removeFieldEdit': {
     validInputs: [
       { songId: SONG_ID, field: 'key' },
+      { songId: SONG_ID, field: 'lyrics' },
       { songId: SONG_ID, field: 'context.about' }
     ],
     invalidInputs: [
       undefined,
       {},
       { songId: SONG_ID },
-      { songId: SONG_ID, field: 'lyrics' },
+      { songId: SONG_ID, field: 'chords' },
       { songId: SONG_ID, field: 'mood' },
       { songId: 'abc', field: 'key' },
       { songId: SONG_ID, field: 'key', valueId: VALUE_ID }

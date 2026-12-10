@@ -81,7 +81,7 @@ export interface SheetFieldValuesProps<V> {
   showSourceLink?: boolean
   /**
    * Dato editable (SONA-36): se ofrece "Marcar como verificado" en los valores
-   * que no son de la autora. Sin él (la letra), solo se muestran.
+   * que no son de la autora. Sin él, solo se muestran.
    */
   editable?: {
     field: EditableSheetField

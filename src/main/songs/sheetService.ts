@@ -96,7 +96,8 @@ function sortFailures(failures: readonly SourceFailure[]): SourceFailure[] {
 
 /**
  * Lo que introduce la autora (ya validado por `dispatch`) → valor guardado
- * (`song_field_values.value`). Los textos libres llevan el idioma de la interfaz.
+ * (`song_field_values.value`). El contexto lleva el idioma de la interfaz; la
+ * letra, no (`null`, como la de LRCLIB).
  */
 function toUserValue(input: EditFieldValueInput, locale: Locale): UserValueToSave {
   switch (input.field) {
@@ -109,6 +110,14 @@ function toUserValue(input: EditFieldValueInput, locale: Locale): UserValueToSav
     case 'timeSignature': {
       const { beats, beatType } = input.value
       return { field: input.field, value: { beats, beatType }, locale: null }
+    }
+    case 'lyrics': {
+      // Letra pegada (texto plano) o «no tiene letra». Sin idioma: la letra no
+      // es un texto de la interfaz y nunca se traduce (ADR 0012 D10).
+      const lyrics = input.value.instrumental
+        ? { plain: null, synced: null, instrumental: true }
+        : { plain: input.value.text, synced: null, instrumental: false }
+      return { field: input.field, value: lyrics, locale: null }
     }
     case 'context.about': {
       // Texto propio: sin artículo, descripción ni licencia de una fuente.

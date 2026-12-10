@@ -393,7 +393,19 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     expect(text.textContent).toBe('Yesterday\nAll my troubles seemed so far away')
     expect(text).toHaveClass('whitespace-pre-line')
     expect(within(lyrics).getByText('LRCLIB')).toBeInTheDocument()
-    expect(within(lyrics).queryByRole('button')).not.toBeInTheDocument()
+    // Solo corregirla (SONA-37): ni copiar, ni compartir, ni exportar (CA2).
+    expect(within(lyrics).getAllByRole('button')).toEqual([
+      within(lyrics).getByRole('button', { name: 'Editar letra' }),
+      within(lyrics).getByRole('button', { name: 'Marcar como verificado' })
+    ])
+    expect(
+      within(lyrics).queryAllByRole('button', {
+        name: /copiar|compartir|exportar|descargar|guardar como/i
+      })
+    ).toEqual([])
+    expect(
+      within(lyrics).queryAllByRole('link', { name: /compartir|exportar|descargar/i })
+    ).toEqual([])
   })
 
   it('letra instrumental', async () => {

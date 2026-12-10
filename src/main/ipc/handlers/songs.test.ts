@@ -731,7 +731,10 @@ describe('corregir la ficha (SONA-36, H-032)', () => {
     const { all, events, id } = await setup()
     for (const [input, path] of [
       [{ songId: id, field: 'mood', value: { bpm: 70 } }, 'field'],
-      [{ songId: id, field: 'lyrics', value: { text: 'secreta' } }, 'field'],
+      [{ songId: id, field: 'chords', value: { text: 'secreta' } }, 'field'],
+      [{ songId: id, field: 'lyrics', value: { text: 'secreta' } }, 'value'],
+      [{ songId: id, field: 'lyrics', value: { instrumental: false, text: '\n ' } }, 'value'],
+      [{ songId: id, field: 'lyrics', value: { instrumental: true, text: 'secreta' } }, 'value'],
       [{ songId: id, field: 'tempo', value: { tonic: 'C', mode: 'major' } }, 'value'],
       [{ songId: id, field: 'tempo', value: { bpm: 1000 } }, 'value'],
       [{ songId: id, field: 'key', value: { tonic: 'G#', mode: 'major' } }, 'value'],
@@ -753,9 +756,62 @@ describe('corregir la ficha (SONA-36, H-032)', () => {
     expect(sheet.ok && sheet.value.fields).toMatchObject({
       key: [],
       tempo: [],
+      lyrics: [],
       'context.about': []
     })
     expect(events).toEqual([])
+  })
+
+  it('songs:editFieldValue guarda la letra pegada (SONA-37): CRLF a LF, tabuladores a espacios, recortada y sin idioma', async () => {
+    const { all, events, id } = await setup()
+    const result = await dispatch(
+      'songs:editFieldValue',
+      [
+        {
+          songId: id,
+          field: 'lyrics',
+          value: {
+            instrumental: false,
+            text: '\r\n  Primera línea\r\nSegunda\tparte\rTercera\t\r\n\r\n'
+          }
+        }
+      ],
+      all,
+      strict
+    )
+    if (!result.ok) throw new Error('songs:editFieldValue ha fallado')
+    expect(result.value.fields.lyrics).toEqual([
+      expect.objectContaining({
+        value: {
+          plain: 'Primera línea\nSegunda parte\nTercera',
+          synced: null,
+          instrumental: false
+        },
+        provenance: { kind: 'user' },
+        locale: null,
+        isSelected: true
+      })
+    ])
+    expect(events).toEqual([result.value])
+
+    const instrumental = await dispatch(
+      'songs:editFieldValue',
+      [{ songId: id, field: 'lyrics', value: { instrumental: true } }],
+      all,
+      strict
+    )
+    expect(instrumental.ok && instrumental.value.fields.lyrics.map((v) => v.value)).toEqual([
+      { plain: null, synced: null, instrumental: true }
+    ])
+
+    const removed = await dispatch(
+      'songs:removeFieldEdit',
+      [{ songId: id, field: 'lyrics' }],
+      all,
+      strict
+    )
+    expect(removed.ok && removed.value.fields.lyrics).toEqual([])
+    expect(events).toHaveLength(3)
   })
 
   it('songs:editFieldValue y songs:removeFieldEdit devuelven NOT_FOUND si la canción no existe', async () => {

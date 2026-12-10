@@ -130,6 +130,21 @@ describe('createSonaApi: songs (SONA-24)', () => {
     ])
   })
 
+  it('editFieldValue y removeFieldEdit de la letra (SONA-37) envían la entrada tal cual (main normaliza)', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    const songId = '0b6f8a52-3c1d-4e2f-9a7b-5c4d3e2f1a0b'
+    const pasted = { instrumental: false, text: 'Verso 1\r\nVerso 2' } as const
+    await api.songs.editFieldValue({ songId, field: 'lyrics', value: pasted })
+    await api.songs.editFieldValue({ songId, field: 'lyrics', value: { instrumental: true } })
+    await api.songs.removeFieldEdit({ songId, field: 'lyrics' })
+    expect(transport.invoke.mock.calls).toEqual([
+      ['songs:editFieldValue', { songId, field: 'lyrics', value: pasted }],
+      ['songs:editFieldValue', { songId, field: 'lyrics', value: { instrumental: true } }],
+      ['songs:removeFieldEdit', { songId, field: 'lyrics' }]
+    ])
+  })
+
   it('onSheetChanged (SONA-35) se suscribe a songs:sheetChanged', () => {
     const transport = fakeTransport()
     const api = createSonaApi(transport)
