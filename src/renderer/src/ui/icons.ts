@@ -4,12 +4,14 @@
  * pintan con `Icon` o con la prop `icon` de los componentes.
  */
 export {
+  BadgeCheck,
   Download,
   FilePlus,
   LibraryBig,
   Palette,
   Piano,
   Plus,
+  RefreshCw,
   Settings,
   Trash2,
   Unplug

@@ -9,6 +9,7 @@ import type { SonaApi } from '@shared/ipc/api'
 import { expectNoAxeViolations } from '../test/axe'
 import { renderWithRouter } from '../test/router'
 import { createSonaMock, err, ok } from '../test/sonaMock'
+import { sheetChannels, sheetFromSummary } from '../test/songSheet'
 
 const SONG_ID = '0b6c7a9e-3f1d-4c2b-9a8e-1f2d3c4b5a69'
 const EXISTING_ID = '7d1e2f3a-4b5c-4d6e-8f70-819203a4b5c6'
@@ -67,14 +68,16 @@ function stubSongs({
       Promise.resolve(ok(summary(SONG_ID, input.title, input.artist)))
   )
 }: StubOptions = {}) {
-  const get = vi.fn(({ id }: { id: string }) =>
-    Promise.resolve(ok(summary(id, 'Bohemian Rhapsody', 'Queen')))
+  const getSheet = vi.fn(({ id }: { id: string }) =>
+    Promise.resolve(ok(sheetFromSummary(summary(id, 'Bohemian Rhapsody', 'Queen'))))
   )
   vi.stubGlobal(
     'sona',
-    createSonaMock({ songs: { searchRecordings, createCoverFromRecording, get } })
+    createSonaMock({
+      songs: { searchRecordings, createCoverFromRecording, ...sheetChannels(getSheet) }
+    })
   )
-  return { searchRecordings, createCoverFromRecording, get }
+  return { searchRecordings, createCoverFromRecording, getSheet }
 }
 
 /** Resultados de la búsqueda (el marco de la app tiene otras listas). */

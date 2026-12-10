@@ -4,6 +4,7 @@ import type { Library, LibrarySong } from '@shared/domain/library'
 import { expectNoAxeViolations } from '../test/axe'
 import { renderWithRouter } from '../test/router'
 import { createSonaMock, err, ok } from '../test/sonaMock'
+import { sheetChannels } from '../test/songSheet'
 
 const NOW = new Date('2026-12-07T12:00:00.000Z')
 
@@ -55,7 +56,9 @@ type SonaList = Window['sona']['songs']['list']
 
 function stubList(list: SonaList) {
   const spy = vi.fn(list)
-  vi.stubGlobal('sona', createSonaMock({ songs: { list: spy } }))
+  // La ficha (P3) se queda cargando: basta para comprobar la navegación.
+  const sheet = sheetChannels(() => new Promise(() => undefined))
+  vi.stubGlobal('sona', createSonaMock({ songs: { list: spy, ...sheet } }))
   return spy
 }
 
@@ -137,7 +140,7 @@ describe('P1 Mi librería (SONA-25, H-010)', () => {
     await user.click(await screen.findByRole('link', { name: 'Yesterday' }))
 
     expect(router.state.location.pathname).toBe(`/library/songs/${COVER_ID}`)
-    // La ficha empieza cargando (get no está simulado): su <h1> tiene el foco.
+    // La ficha empieza cargando: su <h1> tiene el foco.
     expect(await screen.findByRole('heading', { level: 1 })).toHaveFocus()
   })
 

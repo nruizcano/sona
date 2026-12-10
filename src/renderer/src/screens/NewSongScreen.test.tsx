@@ -4,6 +4,7 @@ import type { CreateCoverInput, CreateOriginalInput, SongSummary } from '@shared
 import { expectNoAxeViolations } from '../test/axe'
 import { renderWithRouter } from '../test/router'
 import { createSonaMock, err, ok } from '../test/sonaMock'
+import { sheetChannels, sheetFromSummary } from '../test/songSheet'
 
 const SONG_ID = '0b6c7a9e-3f1d-4c2b-9a8e-1f2d3c4b5a69'
 const NOW = '2026-12-07T10:00:00.000Z'
@@ -36,7 +37,7 @@ function originalSummary(input: CreateOriginalInput): SongSummary {
   }
 }
 
-/** `window.sona.songs` simulado: crea la canción y la devuelve con `get`. */
+/** `window.sona.songs` simulado: crea la canción y devuelve su ficha con `getSheet`. */
 function stubSongs() {
   let created: SongSummary | null = null
   const createCover = vi.fn((input: CreateCoverInput) => {
@@ -47,9 +48,14 @@ function stubSongs() {
     created = originalSummary(input)
     return Promise.resolve(ok(created))
   })
-  const get = vi.fn(() => Promise.resolve(created ? ok(created) : err('NOT_FOUND')))
-  vi.stubGlobal('sona', createSonaMock({ songs: { createCover, createOriginal, get } }))
-  return { createCover, createOriginal, get }
+  const getSheet = vi.fn(() =>
+    Promise.resolve(created ? ok(sheetFromSummary(created)) : err('NOT_FOUND'))
+  )
+  vi.stubGlobal(
+    'sona',
+    createSonaMock({ songs: { createCover, createOriginal, ...sheetChannels(getSheet) } })
+  )
+  return { createCover, createOriginal, getSheet }
 }
 
 afterEach(() => {
@@ -174,8 +180,11 @@ describe('P2 › Cover a mano (H-022)', () => {
       createSonaMock({
         songs: {
           createCover,
-          get: () =>
-            Promise.resolve(ok(coverSummary({ title: 'Yesterday', artist: 'The Beatles' })))
+          ...sheetChannels(() =>
+            Promise.resolve(
+              ok(sheetFromSummary(coverSummary({ title: 'Yesterday', artist: 'The Beatles' })))
+            )
+          )
         }
       })
     )
@@ -219,7 +228,12 @@ describe('P2 › Cover a mano (H-022)', () => {
     const createCover = vi.fn(() => promise)
     vi.stubGlobal(
       'sona',
-      createSonaMock({ songs: { createCover, get: () => Promise.resolve(ok(song)) } })
+      createSonaMock({
+        songs: {
+          createCover,
+          ...sheetChannels(() => Promise.resolve(ok(sheetFromSummary(song))))
+        }
+      })
     )
     const { user } = await openManualCover()
 
