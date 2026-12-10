@@ -196,7 +196,9 @@ if (!app.requestSingleInstanceLock()) {
       sources: songSources,
       onSheetChanged: (sheet) => {
         emit('songs:sheetChanged', sheet)
-      }
+      },
+      // Idioma de los textos que escribe la autora (contexto, SONA-36).
+      getLocale: () => i18n.service.getEffectiveLocale()
     })
 
     registerIpcHandlers(

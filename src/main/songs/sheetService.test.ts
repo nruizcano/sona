@@ -120,6 +120,7 @@ function setup(
       expect(SongSheetSchema.safeParse(sheet).success).toBe(true)
       events.push(sheet)
     },
+    getLocale: () => 'es',
     now: () => NOW
   })
   return { service, events }
@@ -340,6 +341,7 @@ describe('createSongSheetService (SONA-35)', () => {
       repository: createSongSheetRepository(connection.db, { now: () => NOW }),
       sources,
       onSheetChanged: () => undefined,
+      getLocale: () => 'es',
       now: () => NOW
     })
     const id = createCover()
@@ -369,6 +371,7 @@ describe('createSongSheetService (SONA-35)', () => {
         cache: createMemoryApiCache()
       }),
       onSheetChanged: () => undefined,
+      getLocale: () => 'es',
       now: () => NOW
     })
     const sheet = await service.fetchSheetFacts(createCover())
@@ -378,5 +381,205 @@ describe('createSongSheetService (SONA-35)', () => {
       retryAfterMs: null
     })
     expect(fake.requests.some((r) => r.url.hostname.includes('getsongbpm'))).toBe(false)
+  })
+})
+
+describe('corregir la ficha (SONA-36, H-032)', () => {
+  const sources = {
+    getSongBpm: { findSong: () => Promise.resolve(BPM) },
+    lrclib: { getLyrics: () => Promise.resolve(LYRICS) },
+    wikipedia: { getSongContext: () => Promise.resolve(CONTEXT) }
+  }
+
+  it('editFieldValue guarda el valor de la autora, lo elige, avisa y lo conserva al volver a consultar (CA1-CA2)', async () => {
+    const { service, events } = setup(sources)
+    const id = createCover()
+    await service.fetchSheetFacts(id)
+    events.length = 0
+
+    const sheet = service.editFieldValue({ songId: id, field: 'tempo', value: { bpm: 70 } })
+    expect(sheet.fields.tempo.map((v) => [v.value.bpm, v.provenance.kind, v.isSelected])).toEqual([
+      [70, 'user', true],
+      [72, 'source', false]
+    ])
+    expect(sheet.song.updatedAt).toBe(NOW.toISOString())
+    expect(events).toEqual([sheet])
+    expect(songs.getSummary(id)?.tempo).toEqual({ bpm: 70 })
+
+    // El mismo valor otra vez: no cambia nada ni avisa.
+    service.editFieldValue({ songId: id, field: 'tempo', value: { bpm: 70 } })
+    expect(events).toHaveLength(1)
+
+    // Volver a consultar las fuentes no lo sobrescribe.
+    const refetched = await service.fetchSheetFacts(id)
+    expect(refetched.fields.tempo[0]).toMatchObject({ value: { bpm: 70 }, isSelected: true })
+  })
+
+  it('editFieldValue en el contexto guarda el texto con el idioma de la interfaz', () => {
+    const { service } = setup(sources)
+    const id = createCover()
+    const sheet = service.editFieldValue({
+      songId: id,
+      field: 'context.about',
+      value: { text: 'Mi lectura.' }
+    })
+    expect(sheet.fields['context.about']).toEqual([
+      expect.objectContaining({
+        value: {
+          text: 'Mi lectura.',
+          articleTitle: null,
+          description: null,
+          license: null,
+          licenseUrl: null
+        },
+        provenance: { kind: 'user' },
+        locale: 'es',
+        isSelected: true
+      })
+    ])
+  })
+
+  it('editFieldValue en una composición sustituye su valor y lo copia a la librería', () => {
+    const { service, events } = setup(sources)
+    const { id } = songs.createOriginal({
+      title: 'Nana',
+      key: { tonic: 'Eb', mode: 'major' },
+      timeSignature: { beats: 6, beatType: 8 },
+      tempo: { bpm: 72 }
+    })
+    const sheet = service.editFieldValue({
+      songId: id,
+      field: 'timeSignature',
+      value: { beats: 3, beatType: 4 }
+    })
+    expect(sheet.fields.timeSignature).toHaveLength(1)
+    expect(sheet.fields.timeSignature[0]?.value).toEqual({ beats: 3, beatType: 4 })
+    expect(songs.getSummary(id)?.timeSignature).toEqual({ beats: 3, beatType: 4 })
+    expect(events).toHaveLength(1)
+  })
+
+  it('editar mientras se consultan las fuentes devuelve la ficha «consultando»', async () => {
+    const { bpm, lyrics, context, clients } = controlledClients()
+    const { service } = setup(clients)
+    const id = createCover()
+    const done = service.fetchSheetFacts(id)
+    await flush()
+    const sheet = service.editFieldValue({ songId: id, field: 'tempo', value: { bpm: 70 } })
+    expect(sheet.sourceFetch.status).toBe('fetching')
+    bpm.resolve(BPM)
+    lyrics.resolve(LYRICS)
+    context.resolve(CONTEXT)
+    const final = await done
+    expect(final.fields.tempo.map((v) => [v.value.bpm, v.isSelected])).toEqual([
+      [70, true],
+      [72, false]
+    ])
+  })
+
+  it('removeFieldEdit vuelve al valor de la fuente y avisa; sin edición no avisa', async () => {
+    const { service, events } = setup(sources)
+    const id = createCover()
+    await service.fetchSheetFacts(id)
+    service.editFieldValue({ songId: id, field: 'tempo', value: { bpm: 70 } })
+    events.length = 0
+
+    const sheet = service.removeFieldEdit(id, 'tempo')
+    expect(sheet.fields.tempo.map((v) => [v.value.bpm, v.isSelected])).toEqual([[72, true]])
+    expect(events).toEqual([sheet])
+    expect(songs.getSummary(id)?.tempo).toEqual({ bpm: 72 })
+
+    service.removeFieldEdit(id, 'tempo')
+    expect(events).toHaveLength(1)
+  })
+
+  it('setFieldValueVerified marca y desmarca sin cambiar el valor y avisa (CA3)', async () => {
+    const { service, events } = setup(sources)
+    const id = createCover()
+    await service.fetchSheetFacts(id)
+    const [tempo] = service.getSheet(id).fields.tempo
+    events.length = 0
+
+    const verified = service.setFieldValueVerified(id, tempo?.id ?? '', true)
+    expect(verified.fields.tempo[0]).toEqual({ ...tempo, verifiedAt: NOW.toISOString() })
+    expect(events).toEqual([verified])
+    // Repetirlo no avisa.
+    service.setFieldValueVerified(id, tempo?.id ?? '', true)
+    expect(events).toHaveLength(1)
+
+    const unverified = service.setFieldValueVerified(id, tempo?.id ?? '', false)
+    expect(unverified.fields.tempo[0]?.verifiedAt).toBeNull()
+    expect(events).toHaveLength(2)
+  })
+
+  it('setFieldValueVerified: un valor de la autora es INVALID_INPUT; uno inexistente, NOT_FOUND', () => {
+    const { service, events } = setup(sources)
+    const id = createCover()
+    const sheet = service.editFieldValue({ songId: id, field: 'tempo', value: { bpm: 70 } })
+    events.length = 0
+    const mine = sheet.fields.tempo[0]?.id ?? ''
+
+    const errorOf = (fn: () => unknown): AppError | undefined => {
+      try {
+        fn()
+      } catch (error) {
+        if (error instanceof AppError) return error
+        throw error
+      }
+      return undefined
+    }
+    expect(errorOf(() => service.setFieldValueVerified(id, mine, true))?.toIpcError()).toEqual({
+      code: 'INVALID_INPUT',
+      message: 'Un valor de la autora no se verifica',
+      details: { issues: [{ path: 'valueId', code: 'user_value' }] }
+    })
+    expect(errorOf(() => service.setFieldValueVerified(id, crypto.randomUUID(), true))?.code).toBe(
+      'NOT_FOUND'
+    )
+    expect(events).toEqual([])
+  })
+
+  it('updateHeader corrige la cabecera y avisa; el artista debe encajar con el tipo', () => {
+    const { service, events } = setup(sources)
+    const id = createCover()
+    const sheet = service.updateHeader({
+      id,
+      title: 'Bohemian Rhapsody',
+      artist: 'Queen',
+      album: 'A Night at the Opera',
+      year: 1975
+    })
+    expect(sheet.song).toMatchObject({ album: 'A Night at the Opera', year: 1975 })
+    expect(sheet.song.updatedAt).toBe(NOW.toISOString())
+    expect(events).toEqual([sheet])
+
+    expect(() =>
+      service.updateHeader({
+        id,
+        title: 'Bohemian Rhapsody',
+        artist: null,
+        album: null,
+        year: null
+      })
+    ).toThrow(AppError)
+    expect(() =>
+      service.updateHeader({
+        id: crypto.randomUUID(),
+        title: 'X',
+        artist: 'Y',
+        album: null,
+        year: null
+      })
+    ).toThrow(AppError)
+    expect(events).toHaveLength(1)
+  })
+
+  it('editFieldValue y removeFieldEdit: NOT_FOUND si la canción no existe', () => {
+    const { service, events } = setup(sources)
+    const missing = crypto.randomUUID()
+    expect(() =>
+      service.editFieldValue({ songId: missing, field: 'tempo', value: { bpm: 70 } })
+    ).toThrow(AppError)
+    expect(() => service.removeFieldEdit(missing, 'tempo')).toThrow(AppError)
+    expect(events).toEqual([])
   })
 })

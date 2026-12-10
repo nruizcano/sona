@@ -17,9 +17,15 @@ import type {
   CreateOriginalInput,
   RecordingSearchResults,
   SearchRecordingsInput,
-  SongSummary
+  SongSummary,
+  UpdateSongHeaderInput
 } from '../domain/song'
-import type { SongSheet, SourceFetchState } from '../domain/songSheet'
+import type {
+  EditableSheetField,
+  EditFieldValueInput,
+  SongSheet,
+  SourceFetchState
+} from '../domain/songSheet'
 import type { I18nSettings } from '../i18n/schema'
 import type { Appearance, AppearancePatch } from '../ui/appearance'
 import type { IpcError } from './errors'
@@ -88,13 +94,16 @@ describe('SonaApi', () => {
     expectTypeOf<keyof SonaApi['songs']>().toEqualTypeOf<
       | 'createCover'
       | 'createOriginal'
-      | 'get'
       | 'list'
       | 'searchRecordings'
       | 'createCoverFromRecording'
       | 'getSheet'
       | 'fetchSheetFacts'
       | 'selectFieldValue'
+      | 'editFieldValue'
+      | 'removeFieldEdit'
+      | 'setFieldValueVerified'
+      | 'updateHeader'
       | 'onSheetChanged'
     >()
     expectTypeOf<keyof SonaApi['backups']>().toEqualTypeOf<'list' | 'restore' | 'openFolder'>()
@@ -219,18 +228,13 @@ describe('SonaApi', () => {
     expectTypeOf<AiSpend['fx']['source']>().toEqualTypeOf<'ECB' | 'manual' | 'default'>()
   })
 
-  it('songs: crear un cover a mano o una composición y leer la ficha mínima (SONA-24)', () => {
+  it('songs: crear un cover a mano o una composición, que devuelven la ficha mínima (SONA-24)', () => {
     type Created = Promise<IpcResult<SongSummary, 'INVALID_INPUT' | 'INTERNAL'>>
     expectTypeOf<SonaApi['songs']['createCover']>().toEqualTypeOf<
       (input: CreateCoverInput) => Created
     >()
     expectTypeOf<SonaApi['songs']['createOriginal']>().toEqualTypeOf<
       (input: CreateOriginalInput) => Created
-    >()
-    expectTypeOf<SonaApi['songs']['get']>().toEqualTypeOf<
-      (input: {
-        id: string
-      }) => Promise<IpcResult<SongSummary, 'NOT_FOUND' | 'INVALID_INPUT' | 'INTERNAL'>>
     >()
     expectTypeOf<CreateCoverInput>().toEqualTypeOf<{ title: string; artist: string }>()
     expectTypeOf<CreateOriginalInput>().toEqualTypeOf<{
@@ -341,6 +345,44 @@ describe('SonaApi', () => {
     expectTypeOf<SourceFetchState['status']>().toEqualTypeOf<
       'notApplicable' | 'never' | 'fetching' | 'done'
     >()
+  })
+
+  it('songs: corregir la ficha (SONA-36)', () => {
+    type Sheet = Promise<IpcResult<SongSheet, 'NOT_FOUND' | 'INVALID_INPUT' | 'INTERNAL'>>
+    expectTypeOf<SonaApi['songs']['editFieldValue']>().toEqualTypeOf<
+      (input: EditFieldValueInput) => Sheet
+    >()
+    expectTypeOf<SonaApi['songs']['removeFieldEdit']>().toEqualTypeOf<
+      (input: { songId: string; field: EditableSheetField }) => Sheet
+    >()
+    expectTypeOf<SonaApi['songs']['setFieldValueVerified']>().toEqualTypeOf<
+      (input: { songId: string; valueId: string; verified: boolean }) => Sheet
+    >()
+    expectTypeOf<SonaApi['songs']['updateHeader']>().toEqualTypeOf<
+      (input: UpdateSongHeaderInput) => Sheet
+    >()
+    expectTypeOf<EditableSheetField>().toEqualTypeOf<
+      'key' | 'tempo' | 'timeSignature' | 'context.about'
+    >()
+    // Unión discriminada: `field` fija la forma de `value`.
+    expectTypeOf<EditFieldValueInput>().toEqualTypeOf<
+      | { songId: string; field: 'key'; value: { tonic: string; mode: 'major' | 'minor' } }
+      | { songId: string; field: 'tempo'; value: { bpm: number } }
+      | {
+          songId: string
+          field: 'timeSignature'
+          value: { beats: number; beatType: 1 | 2 | 4 | 8 | 16 }
+        }
+      | { songId: string; field: 'context.about'; value: { text: string } }
+    >()
+    expectTypeOf<EditFieldValueInput['field']>().toEqualTypeOf<EditableSheetField>()
+    expectTypeOf<UpdateSongHeaderInput>().toEqualTypeOf<{
+      id: string
+      title: string
+      artist: string | null
+      album: string | null
+      year: number | null
+    }>()
   })
 
   it('songs.list() no recibe argumentos y devuelve la librería (SONA-25)', () => {

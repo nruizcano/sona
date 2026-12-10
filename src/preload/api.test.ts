@@ -57,7 +57,7 @@ describe('createSonaApi', () => {
 })
 
 describe('createSonaApi: songs (SONA-24)', () => {
-  it('createCover, createOriginal y get envían la entrada como único argumento', async () => {
+  it('createCover y createOriginal envían la entrada como único argumento', async () => {
     const transport = fakeTransport()
     const api = createSonaApi(transport)
     const original = {
@@ -68,12 +68,12 @@ describe('createSonaApi: songs (SONA-24)', () => {
     } as const
     await api.songs.createCover({ title: 'Song', artist: 'Band' })
     await api.songs.createOriginal(original)
-    await api.songs.get({ id: '0b6f8a52-3c1d-4e2f-9a7b-5c4d3e2f1a0b' })
     expect(transport.invoke.mock.calls).toEqual([
       ['songs:createCover', { title: 'Song', artist: 'Band' }],
-      ['songs:createOriginal', original],
-      ['songs:get', { id: '0b6f8a52-3c1d-4e2f-9a7b-5c4d3e2f1a0b' }]
+      ['songs:createOriginal', original]
     ])
+    // `songs:get` se quitó en SONA-36: la ficha se lee con `getSheet`.
+    expect(api.songs).not.toHaveProperty('get')
   })
 
   it('searchRecordings y createCoverFromRecording (SONA-28) envían la entrada tal cual', async () => {
@@ -109,6 +109,24 @@ describe('createSonaApi: songs (SONA-24)', () => {
       ['songs:getSheet', { id }],
       ['songs:fetchSheetFacts', { id }],
       ['songs:selectFieldValue', { songId: id, valueId }]
+    ])
+  })
+
+  it('editFieldValue, removeFieldEdit, setFieldValueVerified y updateHeader (SONA-36) envían la entrada tal cual', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    const songId = '0b6f8a52-3c1d-4e2f-9a7b-5c4d3e2f1a0b'
+    const valueId = '5f0c2d1e-8a7b-4c3d-9e1f-2a3b4c5d6e7f'
+    const header = { id: songId, title: 'Song', artist: 'Band', album: null, year: 1975 }
+    await api.songs.editFieldValue({ songId, field: 'tempo', value: { bpm: 72 } })
+    await api.songs.removeFieldEdit({ songId, field: 'tempo' })
+    await api.songs.setFieldValueVerified({ songId, valueId, verified: true })
+    await api.songs.updateHeader(header)
+    expect(transport.invoke.mock.calls).toEqual([
+      ['songs:editFieldValue', { songId, field: 'tempo', value: { bpm: 72 } }],
+      ['songs:removeFieldEdit', { songId, field: 'tempo' }],
+      ['songs:setFieldValueVerified', { songId, valueId, verified: true }],
+      ['songs:updateHeader', header]
     ])
   })
 

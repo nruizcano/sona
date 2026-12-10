@@ -1,6 +1,6 @@
 /**
- * Ficha de canción (SONA-35: H-030, H-031): leerla, rellenarla con las fuentes
- * externas y elegir otro valor de un dato.
+ * Ficha de canción (SONA-35: H-030, H-031; SONA-36: H-032): leerla, rellenarla
+ * con las fuentes externas, elegir otro valor de un dato y corregirla.
  *
  * - **Leer** (`getSheet`) solo lee la BD: funciona sin conexión (H-030 CA3).
  * - **Consultar las fuentes** (`fetchSheetFacts`): GetSongBPM, LRCLIB y
@@ -15,13 +15,28 @@
  * Cuándo se consulta lo decide la interfaz: al abrir la ficha de un cover con
  * `sourceFetch.status === 'never'`, o cuando la autora pide volver a consultar
  * (H-035 CA3). `main` nunca consulta por su cuenta.
+ *
+ * **Corregir la ficha** (H-032, reglas en el repositorio): editar un dato,
+ * quitar la edición, verificar un valor y corregir la cabecera. Cada acción que
+ * cambia algo avisa con `songs:sheetChanged`; si no cambia nada, no avisa.
+ * Se puede corregir mientras hay una consulta en marcha: la ficha que se
+ * devuelve sigue «consultando».
  */
-import type { SongSheet, SourceFailure } from '@shared/domain/songSheet'
-import { SHEET_SOURCE_NAMES, type SheetSourceName } from '@shared/domain/songSheet'
+import type { UpdateSongHeaderInput } from '@shared/domain/song'
+import {
+  SHEET_SOURCE_NAMES,
+  type EditableSheetField,
+  type EditFieldValueInput,
+  type SheetSourceName,
+  type SongSheet,
+  type SourceFailure
+} from '@shared/domain/songSheet'
+import type { Locale } from '@shared/i18n/locales'
 import type {
   SongSheetRepository,
   SourceValueToSave,
-  StoredSongSheet
+  StoredSongSheet,
+  UserValueToSave
 } from '../db/repositories/songSheet'
 import { AppError } from '../ipc/errors'
 import type { SongSourcesService, SourceFailure as ServiceFailure } from '../sources/service'
@@ -33,6 +48,14 @@ export interface SongSheetService {
   fetchSheetFacts(songId: string): Promise<SongSheet>
   /** @throws AppError NOT_FOUND (canción o valor que no existe o no es de esa canción) */
   selectFieldValue(songId: string, valueId: string): SongSheet
+  /** @throws AppError NOT_FOUND */
+  editFieldValue(input: EditFieldValueInput): SongSheet
+  /** @throws AppError NOT_FOUND */
+  removeFieldEdit(songId: string, field: EditableSheetField): SongSheet
+  /** @throws AppError NOT_FOUND; INVALID_INPUT si el valor es de la autora */
+  setFieldValueVerified(songId: string, valueId: string, verified: boolean): SongSheet
+  /** @throws AppError NOT_FOUND; INVALID_INPUT si el artista no encaja con el tipo de canción */
+  updateHeader(input: UpdateSongHeaderInput): SongSheet
 }
 
 export interface SongSheetServiceDeps {
@@ -40,6 +63,8 @@ export interface SongSheetServiceDeps {
   sources: Pick<SongSourcesService, 'fetchSongFacts'>
   /** Avisa al renderer de que la ficha ha cambiado (`songs:sheetChanged`). */
   onSheetChanged: (sheet: SongSheet) => void
+  /** Idioma efectivo de la interfaz: el de los textos que escribe la autora (ADR 0012 D9-D10). */
+  getLocale: () => Locale
   now?: () => Date
   /** Registro de errores inesperados (por defecto, `console`). */
   logger?: Pick<Console, 'error'>
@@ -67,6 +92,36 @@ function sortFailures(failures: readonly SourceFailure[]): SourceFailure[] {
     return index === -1 ? SHEET_SOURCE_NAMES.length : index
   }
   return [...failures].sort((a, b) => order(a.source) - order(b.source))
+}
+
+/**
+ * Lo que introduce la autora (ya validado por `dispatch`) → valor guardado
+ * (`song_field_values.value`). Los textos libres llevan el idioma de la interfaz.
+ */
+function toUserValue(input: EditFieldValueInput, locale: Locale): UserValueToSave {
+  switch (input.field) {
+    case 'key': {
+      const { tonic, mode } = input.value
+      return { field: input.field, value: { tonic, mode }, locale: null }
+    }
+    case 'tempo':
+      return { field: input.field, value: { bpm: input.value.bpm }, locale: null }
+    case 'timeSignature': {
+      const { beats, beatType } = input.value
+      return { field: input.field, value: { beats, beatType }, locale: null }
+    }
+    case 'context.about': {
+      // Texto propio: sin artículo, descripción ni licencia de una fuente.
+      const context = {
+        text: input.value.text,
+        articleTitle: null,
+        description: null,
+        license: null,
+        licenseUrl: null
+      }
+      return { field: input.field, value: context, locale }
+    }
+  }
 }
 
 export function createSongSheetService(deps: SongSheetServiceDeps): SongSheetService {
@@ -100,6 +155,13 @@ export function createSongSheetService(deps: SongSheetServiceDeps): SongSheetSer
   function notify(songId: string): void {
     const stored = deps.repository.getSheet(songId)
     if (stored) deps.onSheetChanged(withFetchState(songId, stored))
+  }
+
+  /** Ficha tras una acción de la autora; si ha cambiado algo, avisa. */
+  function sheetAfter(songId: string, changed: boolean): SongSheet {
+    const sheet = getSheet(songId)
+    if (changed) deps.onSheetChanged(sheet)
+    return sheet
   }
 
   async function run(
@@ -187,6 +249,45 @@ export function createSongSheetService(deps: SongSheetServiceDeps): SongSheetSer
       const sheet = getSheet(songId)
       if (result === 'selected') deps.onSheetChanged(sheet)
       return sheet
+    },
+
+    editFieldValue(input) {
+      const result = deps.repository.editFieldValue(
+        input.songId,
+        toUserValue(input, deps.getLocale())
+      )
+      if (result === 'notFound') throw new AppError('NOT_FOUND', 'Canción no encontrada')
+      return sheetAfter(input.songId, result === 'saved')
+    },
+
+    removeFieldEdit(songId, field) {
+      const result = deps.repository.removeFieldEdit(songId, field)
+      if (result === 'notFound') throw new AppError('NOT_FOUND', 'Canción no encontrada')
+      return sheetAfter(songId, result === 'removed')
+    },
+
+    setFieldValueVerified(songId, valueId, verified) {
+      const result = deps.repository.setValueVerified(songId, valueId, verified)
+      if (result === 'notFound') throw new AppError('NOT_FOUND', 'Valor no encontrado')
+      if (result === 'userValue') {
+        // Es un bug de la interfaz: no debe ofrecer verificar lo que escribió la autora.
+        throw new AppError('INVALID_INPUT', 'Un valor de la autora no se verifica', {
+          issues: [{ path: 'valueId', code: 'user_value' }]
+        })
+      }
+      return sheetAfter(songId, result === 'changed')
+    },
+
+    updateHeader({ id, title, artist, album, year }) {
+      const result = deps.repository.updateHeader(id, { title, artist, album, year })
+      if (result === 'notFound') throw new AppError('NOT_FOUND', 'Canción no encontrada')
+      if (result === 'artistMismatch') {
+        // Sin los datos recibidos en el mensaje: llega al renderer.
+        throw new AppError('INVALID_INPUT', 'El artista no encaja con el tipo de canción', {
+          issues: [{ path: 'artist', code: 'artist_kind_mismatch' }]
+        })
+      }
+      return sheetAfter(id, result === 'updated')
     }
   }
 }
