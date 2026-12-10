@@ -1,6 +1,6 @@
 # 0002 — Modelo de dominio, persistencia y deshacer/rehacer
 Estado: aceptada
-Fecha: 2026-12-04 (propuesta y aceptación), 2026-12-08 (corrección: ruta de los stores en D6, SONA-49)
+Fecha: 2026-12-04 (propuesta y aceptación), 2026-12-08 (corrección: ruta de los stores en D6, SONA-49), 2026-12-10 (precisión: ficha de canción en D1, SONA-35)
 
 > Documento del agente `arquitecto`. Concreta y amplía la ADR 0001 (D3 modelo de partitura y D7 persistencia) con lo que han cerrado `producto` y la autora en `docs/producto/` (canción con varios arreglos, tomas en crudo, borradores, procedencia de cada dato).
 > Las ADRs 0003 (editor y render), 0004 (grabación y Ajustar pulso) y 0005 (importar/exportar) se apoyan en este modelo.
@@ -161,6 +161,22 @@ Notas:
 - `arrangements` **no** guarda tonalidad/tempo/compás "propios" aparte del documento: la fuente de verdad es el primer compás del documento (y los cambios posteriores). Las columnas son una copia para listar. Al crear un arreglo, `back` construye un documento vacío con los valores elegidos de la ficha (H-025 CA3).
 - Borrar una canción borra en cascada sus arreglos, tomas y (F2) tomas de audio. Los ficheros de audio los borra `back` explícitamente (ADR 0007).
 - Migraciones del esquema SQL con `drizzle-kit` (generadas en desarrollo, aplicadas al arrancar). Migraciones del **documento** JSON con funciones puras en `src/shared/domain/migrations.ts` (`migrateDocument(doc): ScoreDocument`), aplicadas al cargar.
+
+> **Precisión (2026-12-10, SONA-35): ficha de canción, consulta a las fuentes y valor elegido.** No cambia el modelo; añade columnas y fija las reglas de `song_field_values` que la opción 5 dejaba en "se reemplazan solo las filas de esa fuente". Código: `src/main/db/repositories/songSheet.ts` y `src/main/songs/sheetService.ts`.
+>
+> - **Columnas nuevas** (migración `0001_song_sources_fetch`):
+>   - `songs.sources_fetched_at text null`: cuándo terminó la última consulta completa a las fuentes. `null` = nunca se completó una (la ficha la pide al abrirse; si Sona se cierra a mitad, sigue en `null` y se vuelve a pedir).
+>   - `songs.sources_failures json null`: `SourceFailure[]` (`src/shared/domain/songSheet.ts`) de esa consulta.
+>   - `song_field_values.user_selected_at text null`: cuándo **eligió la autora** ese valor (H-031 CA2). `null` si la elección es automática o el valor no está elegido. Al elegir, se pone en el valor elegido y se quita de los demás del dato. Se añade en la misma `0001` mientras no esté fusionada en `develop` (ADR 0013 D2); si ya lo está, en otra migración.
+> - **`songs.updated_at`** = última edición de la ficha **por la autora** (elegir, editar, verificar). Consultar las fuentes o recalcular la elección automática **no** la cambia (se escribe el valor anterior a mano: Drizzle la pondría a ahora).
+> - **Guardar lo que da una fuente** (una transacción por fuente, en cuanto responde):
+>   1. Valor **idéntico** (JSON con las claves ordenadas) de la misma fuente y el mismo dato: no se duplica; se actualizan `source_url`, `citations`, `locale` y `fetched_at`, y se conservan su `id`, su elección y su verificación.
+>   2. Valor **distinto** de la misma fuente y dato: se inserta y **sustituye** (borra) a los anteriores de esa fuente y dato, **salvo** los verificados (`verified_at`) y los elegidos por la autora (`user_selected_at`). Un valor elegido **automáticamente** sí se sustituye.
+>   3. Nunca se tocan valores de otras fuentes, de la IA (`ai`) ni de la autora (`user`).
+>   4. Una fuente que falla o que esta vez no da un dato **no borra** lo que dio antes (la ficha funciona sin conexión, H-030 CA3).
+> - **Elección automática.** Tras cualquier cambio en los valores de un dato, si el dato no tiene un valor elegido por la autora, se elige el mejor por prioridad: 1) `user`, 2) verificado, 3) fuente externa, en el orden GetSongBPM, LRCLIB, Wikipedia, MusicBrainz, 4) IA; a igualdad, el de `fetched_at` más antiguo y luego el `id` (estable: un valor nuevo de igual rango no desplaza al actual). Si la autora ya eligió, nada cambia su elección salvo ella misma. Sigue habiendo **exactamente un** elegido por `(song_id, field)` con valores.
+> - **Columnas copiadas en `songs`** (`key_*`, `tempo_bpm`, `time_*`): se reescriben cada vez que cambia el valor elegido de tonalidad, tempo o compás, sea la elección automática o de la autora.
+> - **Cuándo se consulta:** `main` nunca por su cuenta. El renderer llama a `songs:fetchSheetFacts` al abrir la ficha de un cover con `sourceFetch.status === 'never'`, o cuando la autora pide volver a consultar (H-035 CA3). Las composiciones propias no se consultan.
 
 ### D2. El documento de partitura (`src/shared/domain/score.ts`, propiedad compartida, revisión del `musicologo`)
 
