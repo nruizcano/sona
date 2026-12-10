@@ -9,6 +9,7 @@ import type {
   RecordingSearchResult,
   SongSummary
 } from '../domain/song'
+import type { SongSheet } from '../domain/songSheet'
 import { MIDI_PORT_FIELD_MAX_LENGTH, type PreferredMidiInput } from '../midi/preferredInput'
 import type { Appearance } from '../ui/appearance'
 import type { IpcEventPayload, IpcInput, IpcOutput } from './api'
@@ -146,6 +147,209 @@ const RECORDING_IN_LIBRARY: RecordingSearchResult = {
   disambiguation: 'live, 1986-07-12: Wembley Stadium',
   existingSongId: SONG_ID
 }
+
+/** Ficha de un cover con valores de fuentes que no coinciden (SONA-35). */
+const VALUE_ID = '5f0c2d1e-8a7b-4c3d-9e1f-2a3b4c5d6e7f'
+const OTHER_VALUE_ID = '6a1d3e2f-9b8c-4d4e-8f20-3b4c5d6e7f80'
+const SHEET_KEY_VALUE: SongSheet['fields']['key'][number] = {
+  id: VALUE_ID,
+  value: { tonic: 'Bb', mode: 'major' },
+  provenance: {
+    kind: 'source',
+    sourceName: 'GetSongBPM',
+    sourceUrl: 'https://getsongbpm.com/song/bohemian-rhapsody/o2r0L'
+  },
+  citations: null,
+  confidence: null,
+  locale: null,
+  isSelected: true,
+  verifiedAt: null,
+  obtainedAt: '2026-12-07T10:00:00.000Z'
+}
+const SHEET: SongSheet = {
+  song: {
+    id: SONG_ID,
+    kind: 'cover',
+    title: 'Bohemian Rhapsody',
+    artist: 'Queen',
+    album: 'A Night at the Opera',
+    year: 1975,
+    durationMs: 354_000,
+    mbid: MBID,
+    musicBrainzUrl: `https://musicbrainz.org/recording/${MBID}`,
+    createdAt: '2026-12-07T10:00:00.000Z',
+    updatedAt: '2026-12-07T10:00:00.000Z'
+  },
+  fields: {
+    key: [
+      SHEET_KEY_VALUE,
+      {
+        ...SHEET_KEY_VALUE,
+        id: OTHER_VALUE_ID,
+        value: { tonic: 'Eb', mode: 'major' },
+        provenance: { kind: 'ai', model: 'claude-sonnet-5-5' },
+        confidence: 0.4,
+        isSelected: false,
+        verifiedAt: '2026-12-08T10:00:00.000Z'
+      }
+    ],
+    tempo: [{ ...SHEET_KEY_VALUE, value: { bpm: 72 }, provenance: { kind: 'user' } }],
+    timeSignature: [],
+    lyrics: [
+      {
+        ...SHEET_KEY_VALUE,
+        value: { plain: 'Is this the real life?', synced: null, instrumental: false },
+        provenance: { kind: 'source', sourceName: 'LRCLIB', sourceUrl: null }
+      }
+    ],
+    'context.about': [
+      {
+        ...SHEET_KEY_VALUE,
+        value: {
+          text: 'Canción de Queen.',
+          articleTitle: 'Bohemian Rhapsody',
+          description: null,
+          license: 'CC BY-SA 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/'
+        },
+        provenance: {
+          kind: 'source',
+          sourceName: 'Wikipedia',
+          sourceUrl: 'https://es.wikipedia.org/wiki/Bohemian_Rhapsody'
+        },
+        citations: [
+          { url: 'https://es.wikipedia.org/wiki/Bohemian_Rhapsody', title: 'Bohemian Rhapsody' }
+        ],
+        locale: 'es'
+      }
+    ]
+  },
+  arrangements: [],
+  sourceFetch: {
+    status: 'done',
+    completedAt: '2026-12-07T10:00:05.000Z',
+    failures: [{ source: 'GetSongBPM', code: 'NO_API_KEY', retryAfterMs: null }]
+  }
+}
+
+const SHEET_ORIGINAL: SongSheet = {
+  song: {
+    ...SHEET.song,
+    kind: 'original',
+    artist: null,
+    album: null,
+    year: null,
+    durationMs: null,
+    mbid: null,
+    musicBrainzUrl: null
+  },
+  fields: { key: [], tempo: [], timeSignature: [], lyrics: [], 'context.about': [] },
+  arrangements: [
+    {
+      id: ARRANGEMENT_ID,
+      name: 'Sencillo',
+      origin: 'created',
+      key: { tonic: 'Db', mode: 'major' },
+      updatedAt: '2026-12-08T09:30:00.000Z'
+    }
+  ],
+  sourceFetch: { status: 'notApplicable' }
+}
+
+const SHEET_FETCHING: SongSheet = {
+  ...SHEET,
+  sourceFetch: {
+    status: 'fetching',
+    startedAt: '2026-12-07T10:00:00.000Z',
+    pendingSources: ['LRCLIB'],
+    failures: [{ source: 'Wikipedia', code: 'RATE_LIMITED', retryAfterMs: 2000 }]
+  }
+}
+
+/** Fichas que main nunca debe devolver. */
+const SHEET_INVALID: unknown[] = [
+  undefined,
+  null,
+  {},
+  { ...SHEET, sourceFetch: { status: 'pending' } },
+  { ...SHEET, sourceFetch: { status: 'done', completedAt: '7/12/2026', failures: [] } },
+  {
+    ...SHEET,
+    sourceFetch: {
+      status: 'done',
+      completedAt: '2026-12-07T10:00:05.000Z',
+      failures: [{ source: 'Spotify', code: 'NOT_FOUND', retryAfterMs: null }]
+    }
+  },
+  {
+    ...SHEET,
+    sourceFetch: {
+      status: 'fetching',
+      startedAt: '2026-12-07T10:00:00.000Z',
+      pendingSources: ['MusicBrainz'],
+      failures: []
+    }
+  },
+  // Dos valores elegidos en el mismo dato.
+  {
+    ...SHEET,
+    fields: { ...SHEET.fields, key: [SHEET_KEY_VALUE, { ...SHEET_KEY_VALUE, id: OTHER_VALUE_ID }] }
+  },
+  // Valor que no cumple el esquema de su dato.
+  {
+    ...SHEET,
+    fields: {
+      ...SHEET.fields,
+      key: [{ ...SHEET_KEY_VALUE, value: { tonic: 'Mib', mode: 'major' } }]
+    }
+  },
+  { ...SHEET, fields: { ...SHEET.fields, tempo: [{ ...SHEET_KEY_VALUE, value: { bpm: 0 } }] } },
+  // Letra vacía (ni texto ni instrumental).
+  {
+    ...SHEET,
+    fields: {
+      ...SHEET.fields,
+      lyrics: [{ ...SHEET_KEY_VALUE, value: { plain: null, synced: null, instrumental: false } }]
+    }
+  },
+  // Procedencia incoherente o enlaces que no son https.
+  {
+    ...SHEET,
+    fields: { ...SHEET.fields, key: [{ ...SHEET_KEY_VALUE, provenance: { kind: 'source' } }] }
+  },
+  {
+    ...SHEET,
+    fields: {
+      ...SHEET.fields,
+      key: [{ ...SHEET_KEY_VALUE, provenance: { kind: 'ai', model: '' } }]
+    }
+  },
+  {
+    ...SHEET,
+    fields: {
+      ...SHEET.fields,
+      key: [
+        {
+          ...SHEET_KEY_VALUE,
+          provenance: { kind: 'source', sourceName: 'GetSongBPM', sourceUrl: 'javascript:alert(1)' }
+        }
+      ]
+    }
+  },
+  {
+    ...SHEET,
+    fields: {
+      ...SHEET.fields,
+      key: [{ ...SHEET_KEY_VALUE, citations: [{ url: 'http://example.com', title: 'x' }] }]
+    }
+  },
+  { ...SHEET, fields: { ...SHEET.fields, key: [{ ...SHEET_KEY_VALUE, locale: 'en-US' }] } },
+  { ...SHEET, fields: { ...SHEET.fields, key: [{ ...SHEET_KEY_VALUE, confidence: 2 }] } },
+  // Falta un dato.
+  { ...SHEET, fields: { key: [], tempo: [], timeSignature: [], lyrics: [] } },
+  { ...SHEET, song: { ...SHEET.song, musicBrainzUrl: 'ftp://musicbrainz.org/x' } },
+  { ...SHEET, arrangements: undefined }
+]
 
 const TEST_API_KEY = 'sk-ant-api03-test-0123456789abcdef'
 
@@ -751,6 +955,38 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       }
     ]
   },
+  'songs:getSheet': {
+    validInputs: [{ id: SONG_ID }],
+    invalidInputs: [undefined, {}, { id: 'abc' }, SONG_ID, { id: SONG_ID, refresh: true }],
+    validOutputs: [SHEET, SHEET_ORIGINAL, SHEET_FETCHING],
+    invalidOutputs: SHEET_INVALID
+  },
+  'songs:fetchSheetFacts': {
+    validInputs: [{ id: SONG_ID }],
+    invalidInputs: [
+      undefined,
+      {},
+      { id: 'abc' },
+      { id: SONG_ID, refresh: true },
+      { songId: SONG_ID }
+    ],
+    validOutputs: [SHEET, SHEET_ORIGINAL],
+    invalidOutputs: SHEET_INVALID
+  },
+  'songs:selectFieldValue': {
+    validInputs: [{ songId: SONG_ID, valueId: VALUE_ID }],
+    invalidInputs: [
+      undefined,
+      {},
+      { songId: SONG_ID },
+      { valueId: VALUE_ID },
+      { songId: 'abc', valueId: VALUE_ID },
+      { songId: SONG_ID, valueId: 'abc' },
+      { songId: SONG_ID, valueId: VALUE_ID, field: 'key' }
+    ],
+    validOutputs: [SHEET],
+    invalidOutputs: SHEET_INVALID
+  },
   'backups:list': {
     validInputs: [undefined],
     invalidInputs: [null, {}, { kind: 'periodic' }, 'all'],
@@ -845,6 +1081,10 @@ const eventFixtures: { [E in IpcEvent]: { valid: IpcEventPayload<E>[]; invalid: 
   'ai:spendChanged': {
     valid: [SPEND_BASIC, SPEND_LIMIT_REACHED],
     invalid: SPEND_INVALID
+  },
+  'songs:sheetChanged': {
+    valid: [SHEET, SHEET_ORIGINAL, SHEET_FETCHING],
+    invalid: SHEET_INVALID
   }
 }
 

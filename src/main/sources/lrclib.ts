@@ -17,6 +17,7 @@
  *   peticiones secuenciales con 200–500 ms entre ellas: cola de 300 ms.
  */
 import * as z from 'zod'
+import type { LyricsValue } from '@shared/domain/songFacts'
 import { buildCacheKey, normalizeCacheText, readThrough, type ApiCache } from './cache'
 import { SourceError } from './errors'
 import { createHttpJsonClient, type FetchLike } from './http'
@@ -26,15 +27,8 @@ import { createRateLimiter, type RateLimiter } from './rateLimiter'
 export const LRCLIB_API_URL = 'https://lrclib.net/api/'
 export const LRCLIB_MIN_INTERVAL_MS = 300
 
-/** Letra de una canción. Al menos uno de los dos textos, salvo en instrumentales. */
-export interface LyricsValue {
-  /** Letra sin marcas de tiempo, o `null`. */
-  plain: string | null
-  /** Letra sincronizada en formato LRC (`[mm:ss.xx] línea`), o `null`. */
-  synced: string | null
-  /** La canción es instrumental (no tiene letra). */
-  instrumental: boolean
-}
+/** Letra de una canción (esquema compartido con la ficha, `src/shared/domain/songFacts.ts`). */
+export type { LyricsValue }
 
 export interface LyricsLookup {
   title: string

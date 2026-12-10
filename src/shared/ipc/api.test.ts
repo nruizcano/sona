@@ -19,6 +19,7 @@ import type {
   SearchRecordingsInput,
   SongSummary
 } from '../domain/song'
+import type { SongSheet, SourceFetchState } from '../domain/songSheet'
 import type { I18nSettings } from '../i18n/schema'
 import type { Appearance, AppearancePatch } from '../ui/appearance'
 import type { IpcError } from './errors'
@@ -91,6 +92,10 @@ describe('SonaApi', () => {
       | 'list'
       | 'searchRecordings'
       | 'createCoverFromRecording'
+      | 'getSheet'
+      | 'fetchSheetFacts'
+      | 'selectFieldValue'
+      | 'onSheetChanged'
     >()
     expectTypeOf<keyof SonaApi['backups']>().toEqualTypeOf<'list' | 'restore' | 'openFolder'>()
     expectTypeOf<keyof SonaApi['midi']>().toEqualTypeOf<'getPreferredInput' | 'setPreferredInput'>()
@@ -303,6 +308,39 @@ describe('SonaApi', () => {
     expectTypeOf<IpcError<'SONG_ALREADY_EXISTS'>['details']>().toEqualTypeOf<{
       songId: string
     }>()
+  })
+
+  it('songs: ficha con procedencia, consulta a las fuentes y elección de valores (SONA-35)', () => {
+    type Sheet = Promise<IpcResult<SongSheet, 'NOT_FOUND' | 'INVALID_INPUT' | 'INTERNAL'>>
+    expectTypeOf<SonaApi['songs']['getSheet']>().toEqualTypeOf<(input: { id: string }) => Sheet>()
+    expectTypeOf<SonaApi['songs']['fetchSheetFacts']>().toEqualTypeOf<
+      (input: { id: string }) => Sheet
+    >()
+    expectTypeOf<SonaApi['songs']['selectFieldValue']>().toEqualTypeOf<
+      (input: { songId: string; valueId: string }) => Sheet
+    >()
+    expectTypeOf<SonaApi['songs']['onSheetChanged']>().toEqualTypeOf<
+      (listener: (payload: SongSheet) => void) => Unsubscribe
+    >()
+    expectTypeOf<keyof SongSheet>().toEqualTypeOf<
+      'song' | 'fields' | 'arrangements' | 'sourceFetch'
+    >()
+    expectTypeOf<keyof SongSheet['fields']>().toEqualTypeOf<
+      'key' | 'tempo' | 'timeSignature' | 'lyrics' | 'context.about'
+    >()
+    expectTypeOf<SongSheet['fields']['tempo'][number]['value']>().toEqualTypeOf<{ bpm: number }>()
+    expectTypeOf<SongSheet['fields']['key'][number]['provenance']>().toEqualTypeOf<
+      | {
+          kind: 'source'
+          sourceName: 'MusicBrainz' | 'GetSongBPM' | 'LRCLIB' | 'Wikipedia'
+          sourceUrl: string | null
+        }
+      | { kind: 'ai'; model: string }
+      | { kind: 'user' }
+    >()
+    expectTypeOf<SourceFetchState['status']>().toEqualTypeOf<
+      'notApplicable' | 'never' | 'fetching' | 'done'
+    >()
   })
 
   it('songs.list() no recibe argumentos y devuelve la librería (SONA-25)', () => {

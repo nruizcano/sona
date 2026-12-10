@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DatabaseConnection } from '../../db/client'
+import type { SongSheet } from '@shared/domain/songSheet'
+import { createSongSheetRepository } from '../../db/repositories/songSheet'
 import { createSongsRepository } from '../../db/repositories/songs'
 import { arrangements, songs } from '../../db/schema'
 import { openTestDatabase } from '../../db/testDatabase'
@@ -18,6 +20,7 @@ import {
 } from '../../sources/testing'
 import { dispatch } from '../dispatch'
 import { failingHandlers } from '../testHandlers'
+import { createSongSheetService } from '../../songs/sheetService'
 import { createSongsHandlers } from './songs'
 
 const NOW = new Date('2026-12-07T10:00:00.000Z')
@@ -39,9 +42,24 @@ const noSources: Sources = {
   searchRecordings: () => Promise.reject(new Error('búsqueda no prevista en el test'))
 }
 
-function handlers(sources: Sources = noSources) {
+/** Fuentes de la ficha que fallan si se usan: los tests de la ficha pasan las suyas. */
+const noFacts: Pick<SongSourcesService, 'fetchSongFacts'> = {
+  fetchSongFacts: () => Promise.reject(new Error('consulta no prevista en el test'))
+}
+
+function handlers(
+  sources: Sources = noSources,
+  facts: Pick<SongSourcesService, 'fetchSongFacts'> = noFacts,
+  onSheetChanged: (sheet: SongSheet) => void = () => undefined
+) {
   const repository = createSongsRepository(connection.db, { now: () => NOW })
-  return failingHandlers(createSongsHandlers({ repository, sources }))
+  const sheet = createSongSheetService({
+    repository: createSongSheetRepository(connection.db, { now: () => NOW }),
+    sources: facts,
+    onSheetChanged,
+    now: () => NOW
+  })
+  return failingHandlers(createSongsHandlers({ repository, sources, sheet }))
 }
 
 const MBID = 'b1a9c0e9-d987-4042-ae91-78d6a3267d69'
@@ -482,5 +500,176 @@ describe('handlers de songs (SONA-24 y SONA-25)', () => {
       expect(JSON.stringify(result)).not.toContain('secreta')
       expect(connection.db.select().from(songs).all()).toEqual([])
     })
+  })
+})
+
+describe('ficha de canción (SONA-35)', () => {
+  const FETCHED_AT = '2026-12-07T09:59:00.000Z'
+  const BPM_URL = 'https://getsongbpm.com/song/bohemian-rhapsody/o2r0L'
+
+  /** Fuentes simuladas: GetSongBPM da una tonalidad; LRCLIB y Wikipedia fallan. */
+  function fakeFacts(tonic = 'Bb') {
+    return {
+      fetchSongFacts: vi.fn<SongSourcesService['fetchSongFacts']>((_query, options) => {
+        const values = [
+          {
+            field: 'key' as const,
+            value: { tonic, mode: 'major' as const },
+            provenance: {
+              sourceName: 'GetSongBPM' as const,
+              sourceUrl: BPM_URL,
+              fetchedAt: FETCHED_AT
+            },
+            locale: null,
+            citations: null
+          }
+        ]
+        const failures = [
+          { source: 'LRCLIB' as const, code: 'NOT_FOUND' as const },
+          { source: 'Wikipedia' as const, code: 'NETWORK_ERROR' as const }
+        ]
+        options?.onSourceSettled?.({ source: 'GetSongBPM', values, failure: null })
+        for (const failure of failures) {
+          options?.onSourceSettled?.({ source: failure.source, values: [], failure })
+        }
+        return Promise.resolve({ values, failures })
+      })
+    }
+  }
+
+  async function createCover(all: ReturnType<typeof handlers>): Promise<string> {
+    const created = await dispatch('songs:createCoverFromRecording', [RECORDING_INPUT], all, strict)
+    if (!created.ok) throw new Error('no se ha creado')
+    return created.value.id
+  }
+
+  it('songs:getSheet devuelve la ficha guardada, nunca consultada, sin red', async () => {
+    const all = handlers()
+    const id = await createCover(all)
+    const result = await dispatch('songs:getSheet', [{ id }], all, strict)
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        song: { id, album: 'A Night at the Opera', year: 1975, durationMs: 354_000, mbid: MBID },
+        fields: { key: [], lyrics: [] },
+        arrangements: [],
+        sourceFetch: { status: 'never' }
+      }
+    })
+  })
+
+  it('songs:getSheet y songs:fetchSheetFacts devuelven NOT_FOUND si la canción no existe', async () => {
+    const all = handlers()
+    for (const channel of ['songs:getSheet', 'songs:fetchSheetFacts'] as const) {
+      expect(await dispatch(channel, [{ id: MISSING_ID }], all, strict)).toEqual({
+        ok: false,
+        error: { code: 'NOT_FOUND', message: 'Canción no encontrada' }
+      })
+    }
+  })
+
+  it('songs:fetchSheetFacts guarda los valores con su procedencia, los fallos por fuente y avisa', async () => {
+    const events: SongSheet[] = []
+    const facts = fakeFacts()
+    const all = handlers(noSources, facts, (sheet) => events.push(sheet))
+    const id = await createCover(all)
+
+    const result = await dispatch('songs:fetchSheetFacts', [{ id }], all, strict)
+    if (!result.ok) throw new Error('songs:fetchSheetFacts ha fallado')
+    expect(facts.fetchSongFacts).toHaveBeenCalledWith(
+      {
+        title: 'Bohemian Rhapsody',
+        artist: 'Queen',
+        album: 'A Night at the Opera',
+        durationMs: 354_000
+      },
+      expect.anything()
+    )
+    expect(result.value.fields.key).toEqual([
+      expect.objectContaining({
+        value: { tonic: 'Bb', mode: 'major' },
+        provenance: { kind: 'source', sourceName: 'GetSongBPM', sourceUrl: BPM_URL },
+        isSelected: true,
+        obtainedAt: FETCHED_AT
+      })
+    ])
+    expect(result.value.sourceFetch).toEqual({
+      status: 'done',
+      completedAt: NOW.toISOString(),
+      failures: [
+        { source: 'LRCLIB', code: 'NOT_FOUND', retryAfterMs: null },
+        { source: 'Wikipedia', code: 'NETWORK_ERROR', retryAfterMs: null }
+      ]
+    })
+    expect(events.at(-1)).toEqual(result.value)
+    // La librería ve la tonalidad elegida.
+    const library = await dispatch('songs:list', [], all, strict)
+    expect(library.ok && library.value.songs[0]?.key).toEqual({ tonic: 'Bb', mode: 'major' })
+  })
+
+  it('songs:selectFieldValue elige otra tonalidad cuando las fuentes no coinciden (H-031 CA2)', async () => {
+    const all = handlers(noSources, fakeFacts('Bb'))
+    const id = await createCover(all)
+    await dispatch('songs:fetchSheetFacts', [{ id }], all, strict)
+    // Otra fuente da otra tonalidad: ambas guardadas, una elegida.
+    const other = handlers(noSources, {
+      fetchSongFacts: (_query, options) => {
+        const values = [
+          {
+            field: 'key' as const,
+            value: { tonic: 'Eb', mode: 'major' as const },
+            provenance: {
+              sourceName: 'MusicBrainz' as const,
+              sourceUrl: `https://musicbrainz.org/recording/${MBID}`,
+              fetchedAt: FETCHED_AT
+            },
+            locale: null,
+            citations: null
+          }
+        ]
+        options?.onSourceSettled?.({ source: 'MusicBrainz', values, failure: null })
+        return Promise.resolve({ values, failures: [] })
+      }
+    })
+    const fetched = await dispatch('songs:fetchSheetFacts', [{ id }], other, strict)
+    if (!fetched.ok) throw new Error('songs:fetchSheetFacts ha fallado')
+    const keys = fetched.value.fields.key
+    expect(keys.map((v) => [v.value.tonic, v.isSelected])).toEqual([
+      ['Bb', true],
+      ['Eb', false]
+    ])
+
+    const valueId = keys[1]?.id ?? ''
+    const selected = await dispatch(
+      'songs:selectFieldValue',
+      [{ songId: id, valueId }],
+      all,
+      strict
+    )
+    expect(
+      selected.ok && selected.value.fields.key.map((v) => [v.value.tonic, v.isSelected])
+    ).toEqual([
+      ['Eb', true],
+      ['Bb', false]
+    ])
+    expect(connection.db.select().from(songs).get()).toMatchObject({ keyTonic: 'Eb' })
+
+    expect(
+      await dispatch('songs:selectFieldValue', [{ songId: id, valueId: MISSING_ID }], all, strict)
+    ).toEqual({ ok: false, error: { code: 'NOT_FOUND', message: 'Valor no encontrado' } })
+  })
+
+  it('rechaza entradas no válidas sin llamar a las fuentes', async () => {
+    const facts = fakeFacts()
+    const all = handlers(noSources, facts)
+    for (const [channel, input] of [
+      ['songs:getSheet', { id: 'abc' }],
+      ['songs:fetchSheetFacts', { id: MISSING_ID, refresh: true }],
+      ['songs:selectFieldValue', { songId: MISSING_ID }]
+    ] as const) {
+      const result = await dispatch(channel, [input], all, strict)
+      expect(result.ok === false && result.error.code).toBe('INVALID_INPUT')
+    }
+    expect(facts.fetchSongFacts).not.toHaveBeenCalled()
   })
 })

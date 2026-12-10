@@ -7,10 +7,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { AI_FEATURES } from '@shared/ai/spend'
 import { ARRANGEMENT_ORIGINS } from '@shared/domain/arrangement'
 import { SONG_KINDS } from '@shared/domain/song'
+import { EXTERNAL_SOURCE_NAMES, PROVENANCE_KINDS, SONG_FIELDS } from '@shared/domain/songSheet'
 import { SUPPORTED_LOCALES } from '@shared/i18n/locales'
 import type { DatabaseConnection } from './client'
 import * as schema from './schema'
-import { openMigratedDatabase, openTestDatabase } from './testDatabase'
+import { openMigratedDatabase, openTestDatabase, REAL_MIGRATION_COUNT } from './testDatabase'
 
 /** Todas las tablas exportadas por el esquema. */
 const tables: SQLiteTable[] = Object.values(schema as Record<string, unknown>).flatMap((value) =>
@@ -77,7 +78,7 @@ describe('migraciones', () => {
 
       connection = openMigratedDatabase(filePath)
       const { db } = connection
-      expect(db.all(sql`select hash from __drizzle_migrations`)).toHaveLength(1)
+      expect(db.all(sql`select hash from __drizzle_migrations`)).toHaveLength(REAL_MIGRATION_COUNT)
       expect(db.get<{ journal_mode: string }>(sql`pragma journal_mode`)?.journal_mode).toBe('wal')
       expect(db.get<{ foreign_keys: number }>(sql`pragma foreign_keys`)?.foreign_keys).toBe(1)
       expect(db.select().from(schema.settings).all()).toHaveLength(1)
@@ -104,6 +105,12 @@ describe('esquema', () => {
 
   it('SONG_KINDS coincide con el del dominio compartido', () => {
     expect([...schema.SONG_KINDS]).toEqual([...SONG_KINDS])
+  })
+
+  it('SONG_FIELDS, PROVENANCE_KINDS y SOURCE_NAMES coinciden con los de la ficha (SONA-35)', () => {
+    expect([...schema.SONG_FIELDS]).toEqual([...SONG_FIELDS])
+    expect([...schema.PROVENANCE_KINDS]).toEqual([...PROVENANCE_KINDS])
+    expect([...schema.SOURCE_NAMES]).toEqual([...EXTERNAL_SOURCE_NAMES, 'Claude'])
   })
 
   it('ARRANGEMENT_ORIGINS coincide con el del dominio compartido', () => {

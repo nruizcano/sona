@@ -5,7 +5,12 @@ import { createSongsRepository } from '../db/repositories/songs'
 import { apiCache, songFieldValues } from '../db/schema'
 import { openTestDatabase } from '../db/testDatabase'
 import { createMemoryApiCache } from './cache'
-import { SourceError } from './errors'
+import {
+  EXTERNAL_SOURCE_NAMES as SHARED_SOURCE_NAMES,
+  SOURCE_FAILURE_CODES
+} from '@shared/domain/songSheet'
+import { SOURCE_ERROR_CODES, SourceError } from './errors'
+import { EXTERNAL_SOURCE_NAMES } from './provenance'
 import type { GetSongBpmClient } from './getSongBpm'
 import type { LrclibClient } from './lrclib'
 import type { MusicBrainzClient } from './musicbrainz'
@@ -138,6 +143,52 @@ describe('createSongSourcesService.fetchSongFacts', () => {
   it('pide Wikipedia en el idioma efectivo de main', async () => {
     const result = await service({ getLocale: () => 'en-GB' }).fetchSongFacts(query)
     expect(result.values.find((value) => value.field === 'context.about')?.locale).toBe('en-GB')
+  })
+})
+
+describe('fetchSongFacts: carga progresiva (SONA-35)', () => {
+  it('avisa de cada fuente en cuanto responde, sin esperar a las demás', async () => {
+    let releaseBpm: (value: Awaited<ReturnType<GetSongBpmClient['findSong']>>) => void = () =>
+      undefined
+    const slowBpm = new Promise<Awaited<ReturnType<GetSongBpmClient['findSong']>>>((resolve) => {
+      releaseBpm = resolve
+    })
+    const settled: string[] = []
+    const pending = service({
+      getSongBpm: { findSong: () => slowBpm },
+      wikipedia: {
+        getSongContext: () =>
+          Promise.reject(new SourceError('NETWORK_ERROR', 'Wikipedia', 'Sin conexión'))
+      }
+    }).fetchSongFacts(query, {
+      onSourceSettled: ({ source, values, failure }) => {
+        settled.push(`${source}:${values.length}:${failure?.code ?? 'ok'}`)
+      }
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // GetSongBPM sigue sin responder, pero LRCLIB y Wikipedia ya han avisado.
+    expect(settled.sort()).toEqual(['LRCLIB:1:ok', 'Wikipedia:0:NETWORK_ERROR'])
+    releaseBpm(await getSongBpm.findSong({ title: 'x', artist: 'y' }))
+    const result = await pending
+    expect(settled).toContain('GetSongBPM:2:ok')
+    // El resultado conserva el orden fijo de las fuentes.
+    expect(result.values.map((value) => value.field)).toEqual(['key', 'tempo', 'lyrics'])
+    expect(result.failures).toEqual([{ source: 'Wikipedia', code: 'NETWORK_ERROR' }])
+  })
+
+  it('si el aviso lanza (p. ej. la BD), fetchSongFacts termina con ese error', async () => {
+    await expect(
+      service().fetchSongFacts(query, {
+        onSourceSettled: () => {
+          throw new Error('SQLITE_FULL')
+        }
+      })
+    ).rejects.toThrow('SQLITE_FULL')
+  })
+
+  it('las fuentes y los códigos de fallo coinciden con los de la ficha compartida', () => {
+    expect([...EXTERNAL_SOURCE_NAMES]).toEqual([...SHARED_SOURCE_NAMES])
+    expect([...SOURCE_ERROR_CODES]).toEqual([...SOURCE_FAILURE_CODES])
   })
 })
 

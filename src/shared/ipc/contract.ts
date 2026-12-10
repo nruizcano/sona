@@ -22,6 +22,7 @@ import {
   SongIdInputSchema,
   SongSummarySchema
 } from '../domain/song'
+import { SelectFieldValueInputSchema, SongSheetSchema } from '../domain/songSheet'
 import { PreferredMidiInputResultSchema, SetPreferredMidiInputSchema } from '../midi/preferredInput'
 import { I18nSettingsPatchSchema, I18nSettingsSchema } from '../i18n/schema'
 import { AppearanceSettingsPatchSchema, AppearanceSettingsSchema } from '../ui/appearance'
@@ -130,6 +131,27 @@ export const ipcContract = {
     output: SongSummarySchema,
     errors: ['SONG_ALREADY_EXISTS']
   },
+  // Ficha de canción (SONA-35, H-030 y H-031). Solo lee la BD: funciona sin
+  // conexión. Cada dato trae todos sus valores con su procedencia; si hay una
+  // consulta en marcha, `sourceFetch.status` es `fetching`.
+  'songs:getSheet': { input: SongIdInputSchema, output: SongSheetSchema, errors: ['NOT_FOUND'] },
+  // Consulta las fuentes de un cover (GetSongBPM, LRCLIB, Wikipedia) y guarda
+  // cada valor en cuanto llega, avisando con `songs:sheetChanged`. Una fuente
+  // que falla (sin red, sin clave…) va en `sourceFetch.failures`, no es un
+  // error del canal. Una sola consulta por canción a la vez. En una
+  // composición no consulta nada y devuelve la ficha. Devuelve la ficha final.
+  'songs:fetchSheetFacts': {
+    input: SongIdInputSchema,
+    output: SongSheetSchema,
+    errors: ['NOT_FOUND']
+  },
+  // Elegir otro valor de un dato (H-031 CA2). Devuelve la ficha y, si ha
+  // cambiado, emite `songs:sheetChanged`. NOT_FOUND si el valor no es de esa canción.
+  'songs:selectFieldValue': {
+    input: SelectFieldValueInputSchema,
+    output: SongSheetSchema,
+    errors: ['NOT_FOUND']
+  },
   // Copias de seguridad (SONA-41, ADR 0017 D5). Los tres tipos juntos, más reciente primero.
   'backups:list': { input: z.void(), output: BackupListSchema, errors: ['FILE_ACCESS_DENIED'] },
   // Valida la copia, deja el marcador y reinicia Sona justo después de responder;
@@ -162,5 +184,7 @@ export const ipcEvents = {
   // Se emite tras cada cambio guardado, con los ajustes completos.
   'appearance:settingsChanged': { payload: AppearanceSettingsSchema },
   // Gasto completo tras cada llamada a Claude o cambio de los ajustes del gasto.
-  'ai:spendChanged': { payload: AiSpendSchema }
+  'ai:spendChanged': { payload: AiSpendSchema },
+  // Ficha completa tras cada cambio (SONA-35).
+  'songs:sheetChanged': { payload: SongSheetSchema }
 } as const satisfies Record<IpcEvent, EventSpec>

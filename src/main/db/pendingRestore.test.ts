@@ -29,7 +29,11 @@ import {
   writeRestoreMarker,
   type ApplyPendingRestoreOptions
 } from './pendingRestore'
-import { openMigratedDatabase, SOURCE_MIGRATIONS_FOLDER } from './testDatabase'
+import {
+  LATEST_MIGRATION_TAG,
+  openMigratedDatabase,
+  SOURCE_MIGRATIONS_FOLDER
+} from './testDatabase'
 
 let dir: string
 const logger = { info: vi.fn(), warn: vi.fn() }
@@ -166,7 +170,9 @@ describe('applyPendingRestore (ADR 0017 D3, al arrancar)', () => {
     expect(locale(databasePath(dir))).toBe('copia')
 
     const previous = listPreviousBackups(dir)
-    expect(previous.map((b) => b.fileName)).toEqual([backupFileName(NOW, '1.2.3', '0000_init')])
+    expect(previous.map((b) => b.fileName)).toEqual([
+      backupFileName(NOW, '1.2.3', LATEST_MIGRATION_TAG)
+    ])
     expect(locale(previous[0]?.path ?? '')).toBe('actual')
     // La copia elegida sigue en su sitio.
     expect(locale(join(periodic(), backupFileName(BACKUP_DATE, '0.1.0', '0000_init')))).toBe(

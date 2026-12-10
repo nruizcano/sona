@@ -75,3 +75,16 @@ export function openMigratedDatabase(
 export function openTestDatabase(): DatabaseConnection {
   return openMigratedDatabase(IN_MEMORY)
 }
+
+/** Tags de las migraciones reales, en orden (del *journal* de `SOURCE_MIGRATIONS_FOLDER`). */
+export const REAL_MIGRATION_TAGS: readonly string[] = (
+  JSON.parse(
+    readFileSync(join(SOURCE_MIGRATIONS_FOLDER, 'meta', '_journal.json'), 'utf8')
+  ) as Journal
+).entries.map((entry) => entry.tag)
+
+/** Número de migraciones reales: las que tiene una BD recién creada. */
+export const REAL_MIGRATION_COUNT = REAL_MIGRATION_TAGS.length
+
+/** Tag de la última migración real (el que llevan las copias de una BD al día). */
+export const LATEST_MIGRATION_TAG = REAL_MIGRATION_TAGS.at(-1) ?? ''

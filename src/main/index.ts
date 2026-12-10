@@ -16,8 +16,10 @@ import { readStartupAppearance } from './appearance/preferences'
 import { createAppearanceService } from './appearance/service'
 import { runStorageRecovery } from './db/failureDialog'
 import { showRestoreResult } from './db/restoreDialog'
+import { createSongSheetRepository } from './db/repositories/songSheet'
 import { createSongsRepository } from './db/repositories/songs'
 import { createSongSources } from './sources/service'
+import { createSongSheetService } from './songs/sheetService'
 import { startStorage, type StorageRuntime } from './db/startup'
 import { createIpcHandlers, registerIpcHandlers } from './ipc'
 import { createEmitter } from './ipc/emit'
@@ -179,6 +181,24 @@ if (!app.requestSingleInstanceLock()) {
       emit('ai:spendChanged', spend)
     })
 
+    // Fuentes de datos de canciones (SONA-34): una cola por fuente (MusicBrainz
+    // a 1 petición/s), caché en `api_cache` y `User-Agent` genérico de Sona,
+    // sin datos de la usuaria.
+    const songSources = createSongSources({
+      db: storage.database.db,
+      appVersion: app.getVersion(),
+      secrets,
+      getLocale: () => i18n.service.getEffectiveLocale()
+    })
+    // Ficha de canción (SONA-35): cada cambio se avisa con `songs:sheetChanged`.
+    const songSheet = createSongSheetService({
+      repository: createSongSheetRepository(storage.database.db),
+      sources: songSources,
+      onSheetChanged: (sheet) => {
+        emit('songs:sheetChanged', sheet)
+      }
+    })
+
     registerIpcHandlers(
       ipcMain,
       createIpcHandlers({
@@ -187,16 +207,11 @@ if (!app.requestSingleInstanceLock()) {
         appearance: { service: appearance },
         ai: { secrets, testKey: createAnthropicKeyTester() },
         aiSpend: { spend: ai.spend },
-        // Búsqueda en MusicBrainz (SONA-28): 1 petición/s, caché en `api_cache`
-        // y `User-Agent` genérico de Sona, sin datos de la usuaria.
+        // Búsqueda en MusicBrainz (SONA-28) y ficha (SONA-35).
         songs: {
           repository: createSongsRepository(storage.database.db),
-          sources: createSongSources({
-            db: storage.database.db,
-            appVersion: app.getVersion(),
-            secrets,
-            getLocale: () => i18n.service.getEffectiveLocale()
-          })
+          sources: songSources,
+          sheet: songSheet
         },
         // Copias de seguridad en Ajustes (ADR 0017). Restaurar reinicia Sona:
         // `quit` (no `exit`) para que `will-quit` cierre la BD limpiamente.
