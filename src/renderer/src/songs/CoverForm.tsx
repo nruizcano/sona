@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SONG_TEXT_MAX_LENGTH } from '@shared/domain/song'
 import { useErrorMessage } from '../lib/errorMessages'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
-import { TextField } from '../ui/Field'
+import { SongTextField } from './SongFactFields'
 import { validateSongText, type CoverFields } from './songForm'
 import { useCreateSong } from './useCreateSong'
 
@@ -66,23 +65,19 @@ export function CoverForm({
   return (
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
       <p className="text-muted">{t('cover.intro')}</p>
-      <TextField
+      <SongTextField
         ref={titleRef}
-        label={t('fields.title.label')}
+        field="title"
         value={title}
-        onChange={(event) => onFieldsChange({ ...fields, title: event.target.value })}
-        error={titleError && t(`fields.title.errors.${titleError}`, { max: SONG_TEXT_MAX_LENGTH })}
-        autoComplete="off"
+        onChange={(value) => onFieldsChange({ ...fields, title: value })}
+        error={titleError}
       />
-      <TextField
+      <SongTextField
         ref={artistRef}
-        label={t('fields.artist.label')}
+        field="artist"
         value={artist}
-        onChange={(event) => onFieldsChange({ ...fields, artist: event.target.value })}
-        error={
-          artistError && t(`fields.artist.errors.${artistError}`, { max: SONG_TEXT_MAX_LENGTH })
-        }
-        autoComplete="off"
+        onChange={(value) => onFieldsChange({ ...fields, artist: value })}
+        error={artistError}
       />
       {error !== undefined && <Alert tone="danger">{errorMessage(error).text}</Alert>}
       <div className="flex flex-wrap gap-control-gap">

@@ -4,9 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { Icon } from './Icon'
 
 export type ProvenanceTagProps =
-  | { kind: 'ai' | 'user'; source?: never; className?: string }
+  | { kind: 'user'; source?: never; verified?: never; className?: string }
+  /**
+   * `verified`: la autora lo ha marcado como verificado. Cambia el texto a
+   * "IA, verificado" (una sola etiqueta en lugar de "IA, por verificar").
+   */
+  | { kind: 'ai'; source?: never; verified?: boolean; className?: string }
   /** `source`: nombre de la fuente (dato, no se traduce: MusicBrainz, LRCLIB…). */
-  | { kind: 'source'; source: string; className?: string }
+  | { kind: 'source'; source: string; verified?: never; className?: string }
 
 const KIND = {
   ai: { icon: Sparkles, classes: 'border-provenance-ai text-provenance-ai' },
@@ -19,7 +24,12 @@ const KIND = {
  * texto en el color del token y sin fondo (propuesta-colores.md §5). El texto
  * lo dice todo; el color solo refuerza.
  */
-export function ProvenanceTag({ kind, source, className }: ProvenanceTagProps): React.JSX.Element {
+export function ProvenanceTag({
+  kind,
+  source,
+  verified = false,
+  className
+}: ProvenanceTagProps): React.JSX.Element {
   const { t } = useTranslation('ui')
   const { icon, classes } = KIND[kind]
   return (
@@ -36,6 +46,8 @@ export function ProvenanceTag({ kind, source, className }: ProvenanceTagProps): 
           <span className="sr-only">{t('provenance.source')} </span>
           {source}
         </>
+      ) : kind === 'ai' && verified ? (
+        t('provenance.aiVerified')
       ) : (
         t(`provenance.${kind}`)
       )}

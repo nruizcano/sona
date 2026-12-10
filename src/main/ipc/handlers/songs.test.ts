@@ -57,6 +57,7 @@ function handlers(
     repository: createSongSheetRepository(connection.db, { now: () => NOW }),
     sources: facts,
     onSheetChanged,
+    getLocale: () => 'es',
     now: () => NOW
   })
   return failingHandlers(createSongsHandlers({ repository, sources, sheet }))
@@ -118,7 +119,7 @@ describe('handlers de songs (SONA-24 y SONA-25)', () => {
     })
   })
 
-  it('songs:createOriginal guarda la composición y songs:get la devuelve', async () => {
+  it('songs:createOriginal guarda la composición y songs:getSheet la devuelve', async () => {
     const all = handlers()
     const created = await dispatch(
       'songs:createOriginal',
@@ -141,15 +142,17 @@ describe('handlers de songs (SONA-24 y SONA-25)', () => {
       timeSignature: { beats: 3, beatType: 4 },
       tempo: { bpm: 90 }
     })
-    const read = await dispatch('songs:get', [{ id: created.value.id }], all, strict)
-    expect(read).toEqual({ ok: true, value: created.value })
-  })
-
-  it('songs:get devuelve NOT_FOUND si la canción no existe', async () => {
-    const result = await dispatch('songs:get', [{ id: MISSING_ID }], handlers(), strict)
-    expect(result).toEqual({
-      ok: false,
-      error: { code: 'NOT_FOUND', message: 'Canción no encontrada' }
+    const read = await dispatch('songs:getSheet', [{ id: created.value.id }], all, strict)
+    expect(read).toMatchObject({
+      ok: true,
+      value: {
+        song: { id: created.value.id, kind: 'original', title: 'Vals', artist: null },
+        fields: {
+          key: [{ value: { tonic: 'F#', mode: 'minor' }, provenance: { kind: 'user' } }],
+          tempo: [{ value: { bpm: 90 }, isSelected: true }]
+        },
+        sourceFetch: { status: 'notApplicable' }
+      }
     })
   })
 
@@ -181,8 +184,13 @@ describe('handlers de songs (SONA-24 y SONA-25)', () => {
     expect(connection.db.select().from(songs).all()).toEqual([])
   })
 
-  it('songs:get rechaza un id que no es un UUID', async () => {
-    const result = await dispatch('songs:get', [{ id: '1; drop table songs' }], handlers(), strict)
+  it('songs:getSheet rechaza un id que no es un UUID', async () => {
+    const result = await dispatch(
+      'songs:getSheet',
+      [{ id: '1; drop table songs' }],
+      handlers(),
+      strict
+    )
     expect(result).toMatchObject({
       ok: false,
       error: { code: 'INVALID_INPUT', details: { issues: [{ path: 'id' }] } }
@@ -465,7 +473,8 @@ describe('handlers de songs (SONA-24 y SONA-25)', () => {
         durationMs: 354_000
       })
       if (!result.ok) return
-      expect(await dispatch('songs:get', [{ id: result.value.id }], all, strict)).toEqual(result)
+      const read = await dispatch('songs:getSheet', [{ id: result.value.id }], all, strict)
+      expect(read.ok && read.value.song).toMatchObject({ id: result.value.id, mbid: MBID })
     })
 
     it('si el MBID ya está en la librería devuelve SONG_ALREADY_EXISTS con su id (CA3)', async () => {
@@ -671,5 +680,258 @@ describe('ficha de canción (SONA-35)', () => {
       expect(result.ok === false && result.error.code).toBe('INVALID_INPUT')
     }
     expect(facts.fetchSongFacts).not.toHaveBeenCalled()
+  })
+})
+
+describe('corregir la ficha (SONA-36, H-032)', () => {
+  async function setup() {
+    const events: SongSheet[] = []
+    const all = handlers(noSources, noFacts, (sheet) => events.push(sheet))
+    const created = await dispatch('songs:createCoverFromRecording', [RECORDING_INPUT], all, strict)
+    if (!created.ok) throw new Error('no se ha creado')
+    return { all, events, id: created.value.id }
+  }
+
+  it('songs:editFieldValue guarda «Editado por mí», lo elige, actualiza la librería y avisa', async () => {
+    const { all, events, id } = await setup()
+    const result = await dispatch(
+      'songs:editFieldValue',
+      [{ songId: id, field: 'key', value: { tonic: 'Bb', mode: 'major' } }],
+      all,
+      strict
+    )
+    if (!result.ok) throw new Error('songs:editFieldValue ha fallado')
+    expect(result.value.fields.key).toEqual([
+      expect.objectContaining({
+        value: { tonic: 'Bb', mode: 'major' },
+        provenance: { kind: 'user' },
+        isSelected: true,
+        verifiedAt: null
+      })
+    ])
+    expect(result.value.song.updatedAt).toBe(NOW.toISOString())
+    expect(events).toEqual([result.value])
+    const library = await dispatch('songs:list', [], all, strict)
+    expect(library.ok && library.value.songs[0]?.key).toEqual({ tonic: 'Bb', mode: 'major' })
+
+    // Editar otra vez: sigue habiendo un solo valor de la autora.
+    const again = await dispatch(
+      'songs:editFieldValue',
+      [{ songId: id, field: 'key', value: { tonic: 'C', mode: 'minor' } }],
+      all,
+      strict
+    )
+    expect(again.ok && again.value.fields.key.map((v) => v.value)).toEqual([
+      { tonic: 'C', mode: 'minor' }
+    ])
+    expect(events).toHaveLength(2)
+  })
+
+  it('songs:editFieldValue rechaza datos desconocidos y valores que no son del dato, sin guardar', async () => {
+    const { all, events, id } = await setup()
+    for (const [input, path] of [
+      [{ songId: id, field: 'mood', value: { bpm: 70 } }, 'field'],
+      [{ songId: id, field: 'lyrics', value: { text: 'secreta' } }, 'field'],
+      [{ songId: id, field: 'tempo', value: { tonic: 'C', mode: 'major' } }, 'value'],
+      [{ songId: id, field: 'tempo', value: { bpm: 1000 } }, 'value'],
+      [{ songId: id, field: 'key', value: { tonic: 'G#', mode: 'major' } }, 'value'],
+      [{ songId: id, field: 'context.about', value: { text: '  ' } }, 'value']
+    ] as const) {
+      const result = await dispatch('songs:editFieldValue', [input], all, strict)
+      expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } })
+      expect(
+        result.ok === false &&
+          result.error.code === 'INVALID_INPUT' &&
+          // El problema va en `field` o dentro de `value` (p. ej. `value.bpm`).
+          result.error.details.issues.some(
+            (issue) => issue.path === path || issue.path.startsWith(`${path}.`)
+          )
+      ).toBe(true)
+      expect(JSON.stringify(result)).not.toContain('secreta')
+    }
+    const sheet = await dispatch('songs:getSheet', [{ id }], all, strict)
+    expect(sheet.ok && sheet.value.fields).toMatchObject({
+      key: [],
+      tempo: [],
+      'context.about': []
+    })
+    expect(events).toEqual([])
+  })
+
+  it('songs:editFieldValue y songs:removeFieldEdit devuelven NOT_FOUND si la canción no existe', async () => {
+    const { all } = await setup()
+    expect(
+      await dispatch(
+        'songs:editFieldValue',
+        [{ songId: MISSING_ID, field: 'tempo', value: { bpm: 70 } }],
+        all,
+        strict
+      )
+    ).toEqual({ ok: false, error: { code: 'NOT_FOUND', message: 'Canción no encontrada' } })
+    expect(
+      await dispatch('songs:removeFieldEdit', [{ songId: MISSING_ID, field: 'tempo' }], all, strict)
+    ).toEqual({ ok: false, error: { code: 'NOT_FOUND', message: 'Canción no encontrada' } })
+  })
+
+  it('songs:removeFieldEdit quita la edición y el dato queda vacío si no hay más valores', async () => {
+    const { all, events, id } = await setup()
+    await dispatch(
+      'songs:editFieldValue',
+      [{ songId: id, field: 'tempo', value: { bpm: 70 } }],
+      all,
+      strict
+    )
+    const result = await dispatch(
+      'songs:removeFieldEdit',
+      [{ songId: id, field: 'tempo' }],
+      all,
+      strict
+    )
+    expect(result.ok && result.value.fields.tempo).toEqual([])
+    expect(events).toHaveLength(2)
+    expect(connection.db.select().from(songs).get()?.tempoBpm).toBeNull()
+  })
+
+  it('songs:setFieldValueVerified verifica sin cambiar; rechaza los valores de la autora', async () => {
+    const events: SongSheet[] = []
+    const all = handlers(noSources, noFacts, (sheet) => events.push(sheet))
+    const created = await dispatch(
+      'songs:createOriginal',
+      [
+        {
+          title: 'Nana',
+          key: { tonic: 'Eb', mode: 'major' },
+          timeSignature: { beats: 6, beatType: 8 },
+          tempo: { bpm: 72 }
+        }
+      ],
+      all,
+      strict
+    )
+    if (!created.ok) throw new Error('no se ha creado')
+    const id = created.value.id
+    const sheet = await dispatch('songs:getSheet', [{ id }], all, strict)
+    const valueId = (sheet.ok && sheet.value.fields.tempo[0]?.id) || ''
+    expect(
+      await dispatch(
+        'songs:setFieldValueVerified',
+        [{ songId: id, valueId, verified: true }],
+        all,
+        strict
+      )
+    ).toEqual({
+      ok: false,
+      error: {
+        code: 'INVALID_INPUT',
+        message: 'Un valor de la autora no se verifica',
+        details: { issues: [{ path: 'valueId', code: 'user_value' }] }
+      }
+    })
+    expect(
+      await dispatch(
+        'songs:setFieldValueVerified',
+        [{ songId: id, valueId: MISSING_ID, verified: true }],
+        all,
+        strict
+      )
+    ).toEqual({ ok: false, error: { code: 'NOT_FOUND', message: 'Valor no encontrado' } })
+    expect(events).toEqual([])
+  })
+
+  it('songs:setFieldValueVerified marca un valor de una fuente como verificado y avisa (CA3)', async () => {
+    const events: SongSheet[] = []
+    const facts = {
+      fetchSongFacts: vi.fn<SongSourcesService['fetchSongFacts']>((_query, options) => {
+        const values = [
+          {
+            field: 'tempo' as const,
+            value: { bpm: 144 },
+            provenance: {
+              sourceName: 'GetSongBPM' as const,
+              sourceUrl: 'https://getsongbpm.com/song/bohemian-rhapsody/o2r0L',
+              fetchedAt: '2026-12-07T09:59:00.000Z'
+            },
+            locale: null,
+            citations: null
+          }
+        ]
+        options?.onSourceSettled?.({ source: 'GetSongBPM', values, failure: null })
+        return Promise.resolve({ values, failures: [] })
+      })
+    }
+    const all = handlers(noSources, facts, (sheet) => events.push(sheet))
+    const created = await dispatch('songs:createCoverFromRecording', [RECORDING_INPUT], all, strict)
+    if (!created.ok) throw new Error('no se ha creado')
+    const id = created.value.id
+    const fetched = await dispatch('songs:fetchSheetFacts', [{ id }], all, strict)
+    const tempo = fetched.ok ? fetched.value.fields.tempo[0] : undefined
+    events.length = 0
+
+    const result = await dispatch(
+      'songs:setFieldValueVerified',
+      [{ songId: id, valueId: tempo?.id ?? '', verified: true }],
+      all,
+      strict
+    )
+    expect(result.ok && result.value.fields.tempo).toEqual([
+      { ...tempo, verifiedAt: NOW.toISOString() }
+    ])
+    expect(events).toHaveLength(1)
+
+    // Volver a consultar (mismo valor) conserva la verificación.
+    const refetched = await dispatch('songs:fetchSheetFacts', [{ id }], all, strict)
+    expect(refetched.ok && refetched.value.fields.tempo[0]?.verifiedAt).toBe(NOW.toISOString())
+  })
+
+  it('songs:updateHeader corrige la cabecera; artista que no encaja → INVALID_INPUT en artist', async () => {
+    const { all, events, id } = await setup()
+    const result = await dispatch(
+      'songs:updateHeader',
+      [{ id, title: '  Bohemian Rhapsody ', artist: 'Queen ', album: null, year: 1976 }],
+      all,
+      strict
+    )
+    expect(result.ok && result.value.song).toMatchObject({
+      title: 'Bohemian Rhapsody',
+      artist: 'Queen',
+      album: null,
+      year: 1976,
+      mbid: MBID,
+      durationMs: 354_000
+    })
+    expect(events).toHaveLength(1)
+
+    const mismatch = await dispatch(
+      'songs:updateHeader',
+      [{ id, title: 'Mi canción secreta', artist: null, album: null, year: null }],
+      all,
+      strict
+    )
+    expect(mismatch).toEqual({
+      ok: false,
+      error: {
+        code: 'INVALID_INPUT',
+        message: 'El artista no encaja con el tipo de canción',
+        details: { issues: [{ path: 'artist', code: 'artist_kind_mismatch' }] }
+      }
+    })
+    const invalid = await dispatch(
+      'songs:updateHeader',
+      [{ id, title: 'Mi canción secreta', artist: 'Queen', album: '', year: null }],
+      all,
+      strict
+    )
+    expect(invalid).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } })
+    expect(JSON.stringify([mismatch, invalid])).not.toContain('secreta')
+    expect(
+      await dispatch(
+        'songs:updateHeader',
+        [{ id: MISSING_ID, title: 'X', artist: 'Y', album: null, year: null }],
+        all,
+        strict
+      )
+    ).toEqual({ ok: false, error: { code: 'NOT_FOUND', message: 'Canción no encontrada' } })
+    expect(connection.db.select().from(songs).get()?.title).toBe('Bohemian Rhapsody')
+    expect(events).toHaveLength(1)
   })
 })

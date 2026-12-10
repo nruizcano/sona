@@ -1,6 +1,12 @@
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import type { SongSheet } from '@shared/domain/songSheet'
+import type { UpdateSongHeaderInput } from '@shared/domain/song'
+import type {
+  EditableFieldInput,
+  EditableSheetField,
+  EditFieldValueInput,
+  SongSheet
+} from '@shared/domain/songSheet'
 import type { IpcError } from '@shared/ipc/errors'
 import type { SonaApi } from '@shared/ipc/api'
 import { songsStore } from './songsStore'
@@ -32,7 +38,34 @@ export interface SheetEntry {
    * por sesión; después, solo si la pide la autora).
    */
   readonly autoFetched: boolean
+  /** Dato cuyo valor de la autora se está guardando (`editFieldValue`), o `null`. */
+  readonly savingField: EditableSheetField | null
+  /** Error al guardar un dato, con el dato. */
+  readonly saveError:
+    { readonly field: EditableSheetField; readonly error: IpcError | null } | undefined
+  /** Dato cuya edición se está quitando (`removeFieldEdit`), o `null`. */
+  readonly removingField: EditableSheetField | null
+  /** Error al quitar la edición de un dato, con el dato. */
+  readonly removeError:
+    { readonly field: EditableSheetField; readonly error: IpcError | null } | undefined
+  /** Valor que se está marcando o desmarcando como verificado, o `null`. */
+  readonly verifyingValueId: string | null
+  /** Error al marcar o desmarcar un valor, con el valor. */
+  readonly verifyError: { readonly valueId: string; readonly error: IpcError | null } | undefined
+  /** Se está guardando la cabecera (`updateHeader`). */
+  readonly savingHeader: boolean
+  /** Error al guardar la cabecera. `undefined` si no hay. */
+  readonly headerError: IpcError | null | undefined
+  /**
+   * La autora ha cambiado el título o el artista de un cover y aún no ha
+   * vuelto a consultar las fuentes: se le ofrece hacerlo (ADR 0002 D1,
+   * precisión SONA-36). Lo ya consultado no se borra.
+   */
+  readonly suggestRefetch: boolean
 }
+
+/** Errores de las acciones de la autora que la interfaz puede descartar (al cancelar o reabrir). */
+export type SheetActionError = 'saveError' | 'removeError' | 'verifyError' | 'headerError'
 
 /** Entrada de una canción que aún no se ha abierto. */
 export const EMPTY_SHEET_ENTRY: SheetEntry = {
@@ -41,7 +74,16 @@ export const EMPTY_SHEET_ENTRY: SheetEntry = {
   factsError: undefined,
   selectingValueId: null,
   selectError: undefined,
-  autoFetched: false
+  autoFetched: false,
+  savingField: null,
+  saveError: undefined,
+  removingField: null,
+  removeError: undefined,
+  verifyingValueId: null,
+  verifyError: undefined,
+  savingHeader: false,
+  headerError: undefined,
+  suggestRefetch: false
 }
 
 /**
@@ -76,6 +118,23 @@ export interface SongSheetState {
   readonly fetchFacts: (songId: string) => Promise<void>
   /** Elige otro valor de un dato (H-031 CA2). `true` si `main` lo ha guardado. */
   readonly selectValue: (songId: string, valueId: string) => Promise<boolean>
+  /**
+   * Guarda el valor de la autora de un dato (H-032 CA1-CA2): pasa a "Editado
+   * por mí" y queda elegido. `true` si `main` lo ha guardado. Un envío a la vez.
+   */
+  readonly editField: <F extends EditableSheetField>(
+    songId: string,
+    field: F,
+    value: EditableFieldInput<F>
+  ) => Promise<boolean>
+  /** Quita el valor de la autora de un dato (vuelve la elección automática). */
+  readonly removeEdit: (songId: string, field: EditableSheetField) => Promise<boolean>
+  /** Marca o desmarca un valor como verificado sin cambiarlo (H-032 CA3). */
+  readonly setVerified: (songId: string, valueId: string, verified: boolean) => Promise<boolean>
+  /** Corrige la cabecera (título, artista, álbum y año; H-032 CA1). */
+  readonly updateHeader: (input: UpdateSongHeaderInput) => Promise<boolean>
+  /** Descarta el error de una acción (al cancelar un formulario o volver a abrirlo). */
+  readonly clearError: (songId: string, error: SheetActionError) => void
 }
 
 export type SongSheetStore = StoreApi<SongSheetState>
@@ -172,6 +231,39 @@ export function createSongSheetStore(deps: Partial<SongSheetStoreDeps> = {}): So
       }
     }
 
+    /**
+     * Ejecuta una acción de la autora sobre la ficha: marca el envío, guarda
+     * la ficha que devuelve `main` (el evento llega también, y gana la última)
+     * o el error. Con NOT_FOUND vuelve a leer la ficha (la canción o el valor
+     * ya no existen).
+     */
+    async function runAction(
+      songId: string,
+      channel: string,
+      start: Partial<SheetEntry>,
+      settle: Partial<SheetEntry>,
+      fail: (error: IpcError | null) => Partial<SheetEntry>,
+      call: () => Promise<{ ok: true; value: SongSheet } | { ok: false; error: IpcError }>
+    ): Promise<boolean> {
+      patch(songId, start)
+      try {
+        const result = await call()
+        if (result.ok) {
+          applySheet(result.value)
+          patch(songId, settle)
+          return true
+        }
+        patch(songId, { ...settle, ...fail(result.error) })
+        if (result.error.code === 'NOT_FOUND') void get().load(songId)
+        return false
+      } catch (error: unknown) {
+        // El preload no lanza por errores de la operación (ADR 0008 D5).
+        console.error(`[ipc] ${channel} rechazada`, error)
+        patch(songId, { ...settle, ...fail(null) })
+        return false
+      }
+    }
+
     return {
       entries: {},
 
@@ -215,7 +307,7 @@ export function createSongSheetStore(deps: Partial<SongSheetStoreDeps> = {}): So
 
       fetchFacts: async (songId) => {
         if (entry(songId).requestingFacts) return
-        patch(songId, { requestingFacts: true, factsError: undefined })
+        patch(songId, { requestingFacts: true, factsError: undefined, suggestRefetch: false })
         try {
           const result = await sona().songs.fetchSheetFacts({ id: songId })
           if (result.ok) {
@@ -251,6 +343,74 @@ export function createSongSheetStore(deps: Partial<SongSheetStoreDeps> = {}): So
           patch(songId, { selectingValueId: null, selectError: { valueId, error: null } })
           return false
         }
+      },
+
+      editField: async (songId, field, value) => {
+        if (entry(songId).savingField !== null) return false
+        return runAction(
+          songId,
+          'songs:editFieldValue',
+          { savingField: field, saveError: undefined },
+          { savingField: null },
+          (error) => ({ saveError: { field, error } }),
+          // El genérico `F` ya ata `field` con su `value`; TypeScript no lo
+          // relaciona con la unión discriminada por `field` de la entrada.
+          () => sona().songs.editFieldValue({ songId, field, value } as EditFieldValueInput)
+        )
+      },
+
+      removeEdit: async (songId, field) => {
+        if (entry(songId).removingField !== null) return false
+        return runAction(
+          songId,
+          'songs:removeFieldEdit',
+          { removingField: field, removeError: undefined },
+          { removingField: null },
+          (error) => ({ removeError: { field, error } }),
+          () => sona().songs.removeFieldEdit({ songId, field })
+        )
+      },
+
+      setVerified: async (songId, valueId, verified) => {
+        if (entry(songId).verifyingValueId !== null) return false
+        return runAction(
+          songId,
+          'songs:setFieldValueVerified',
+          { verifyingValueId: valueId, verifyError: undefined },
+          { verifyingValueId: null },
+          (error) => ({ verifyError: { valueId, error } }),
+          () => sona().songs.setFieldValueVerified({ songId, valueId, verified })
+        )
+      },
+
+      updateHeader: async (input) => {
+        const songId = input.id
+        if (entry(songId).savingHeader) return false
+        const before = entry(songId).view
+        const saved = await runAction(
+          songId,
+          'songs:updateHeader',
+          { savingHeader: true, headerError: undefined },
+          { savingHeader: false },
+          (error) => ({ headerError: error }),
+          () => sona().songs.updateHeader(input)
+        )
+        const after = entry(songId).view
+        if (
+          saved &&
+          before.status === 'ready' &&
+          after.status === 'ready' &&
+          after.sheet.song.kind === 'cover' &&
+          (before.sheet.song.title !== after.sheet.song.title ||
+            before.sheet.song.artist !== after.sheet.song.artist)
+        ) {
+          patch(songId, { suggestRefetch: true })
+        }
+        return saved
+      },
+
+      clearError: (songId, error) => {
+        if (entry(songId)[error] !== undefined) patch(songId, { [error]: undefined })
       }
     }
   })

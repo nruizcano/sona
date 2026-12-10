@@ -42,6 +42,11 @@ function createCover(): string {
   return result.song.id
 }
 
+/** Un segundo cover a mano (sin MBID). */
+function createCover2(): string {
+  return songsRepository.createCover({ title: 'Somebody to Love', artist: 'Queen' }).id
+}
+
 function bpm(field: 'key' | 'tempo' | 'timeSignature', value: unknown): SourceValueToSave {
   return {
     field,
@@ -528,6 +533,465 @@ describe('createSongSheetRepository (SONA-35)', () => {
       expect(repository.selectFieldValue(id, lyrics?.id ?? '')).toBe('notFound')
       expect(repository.selectFieldValue(id, crypto.randomUUID())).toBe('notFound')
       expect(sheet(other).fields.lyrics[0]?.isSelected).toBe(true)
+    })
+  })
+
+  describe('corregir la ficha (SONA-36, H-032)', () => {
+    const EVEN_LATER = new Date('2026-12-10T08:00:00.000Z')
+
+    function tempo(bpmValue: number): SourceValueToSave {
+      return bpm('tempo', { bpm: bpmValue })
+    }
+
+    function userRows(songId: string) {
+      return connection.db
+        .select()
+        .from(songFieldValues)
+        .where(eq(songFieldValues.songId, songId))
+        .all()
+        .filter((row) => row.provenanceKind === 'user')
+    }
+
+    function createOriginal(): string {
+      return songsRepository.createOriginal({
+        title: 'Nana',
+        key: { tonic: 'Eb', mode: 'major' },
+        timeSignature: { beats: 6, beatType: 8 },
+        tempo: { bpm: 72 }
+      }).id
+    }
+
+    describe('editFieldValue (CA1-CA2)', () => {
+      it('en un dato vacío crea el valor de la autora, elegido, y sincroniza las columnas', () => {
+        const id = createCover()
+        expect(
+          repository.editFieldValue(id, { field: 'tempo', value: { bpm: 70 }, locale: null })
+        ).toBe('saved')
+        expect(sheet(id).fields.tempo).toEqual([
+          {
+            id: expect.any(String) as string,
+            value: { bpm: 70 },
+            provenance: { kind: 'user' },
+            citations: null,
+            confidence: null,
+            locale: null,
+            isSelected: true,
+            verifiedAt: null,
+            obtainedAt: LATER.toISOString()
+          }
+        ])
+        expect(userRows(id)[0]?.userSelectedAt).toBe(LATER.toISOString())
+        expect(songRow(id)).toMatchObject({ tempoBpm: 70, updatedAt: LATER.toISOString() })
+        expect(songsRepository.listLibrary().songs[0]?.lastEditedAt).toBe(LATER.toISOString())
+      })
+
+      it('los valores de las fuentes se conservan como alternativas', () => {
+        const id = createCover()
+        repository.saveSourceValues(id, [tempo(144), bpm('key', { tonic: 'Bb', mode: 'major' })])
+        repository.editFieldValue(id, { field: 'tempo', value: { bpm: 72 }, locale: null })
+        expect(
+          sheet(id).fields.tempo.map((v) => [v.value.bpm, v.provenance.kind, v.isSelected])
+        ).toEqual([
+          [72, 'user', true],
+          [144, 'source', false]
+        ])
+        // Los demás datos no cambian.
+        expect(sheet(id).fields.key[0]).toMatchObject({ isSelected: true })
+        expect(songRow(id)).toMatchObject({ tempoBpm: 72, keyTonic: 'Bb' })
+      })
+
+      it('editar dos veces deja un solo valor de la autora (mismo id, valor nuevo)', () => {
+        const id = createCover()
+        repository.editFieldValue(id, { field: 'tempo', value: { bpm: 70 }, locale: null })
+        const [first] = userRows(id)
+        const later = createSongSheetRepository(connection.db, { now: () => EVEN_LATER })
+        expect(later.editFieldValue(id, { field: 'tempo', value: { bpm: 71 }, locale: null })).toBe(
+          'saved'
+        )
+        const rows = userRows(id)
+        expect(rows).toHaveLength(1)
+        expect(rows[0]).toMatchObject({
+          id: first?.id,
+          value: { bpm: 71 },
+          fetchedAt: EVEN_LATER.toISOString(),
+          isSelected: true
+        })
+        expect(songRow(id)).toMatchObject({ tempoBpm: 71, updatedAt: EVEN_LATER.toISOString() })
+      })
+
+      it('el mismo valor ya elegido no cambia nada (ni la última edición)', () => {
+        const id = createCover()
+        repository.editFieldValue(id, { field: 'tempo', value: { bpm: 70 }, locale: null })
+        const later = createSongSheetRepository(connection.db, { now: () => EVEN_LATER })
+        expect(later.editFieldValue(id, { field: 'tempo', value: { bpm: 70 }, locale: null })).toBe(
+          'unchanged'
+        )
+        expect(songRow(id)?.updatedAt).toBe(LATER.toISOString())
+      })
+
+      it('si la autora había elegido otro valor, editar elige el suyo', () => {
+        const id = createCover()
+        repository.saveSourceValues(id, [tempo(144)])
+        repository.editFieldValue(id, { field: 'tempo', value: { bpm: 72 }, locale: null })
+        const source = sheet(id).fields.tempo.find((v) => v.provenance.kind === 'source')
+        repository.selectFieldValue(id, source?.id ?? '')
+        expect(songRow(id)?.tempoBpm).toBe(144)
+        // Mismo valor que ya tenía, pero no estaba elegido: se elige.
+        expect(
+          repository.editFieldValue(id, { field: 'tempo', value: { bpm: 72 }, locale: null })
+        ).toBe('saved')
+        expect(sheet(id).fields.tempo.map((v) => [v.value.bpm, v.isSelected])).toEqual([
+          [72, true],
+          [144, false]
+        ])
+        const marks = connection.db.select().from(songFieldValues).all()
+        expect(marks.filter((m) => m.userSelectedAt !== null)).toHaveLength(1)
+        expect(songRow(id)?.tempoBpm).toBe(72)
+      })
+
+      it('un texto de contexto se guarda con su idioma y sin datos de fuente', () => {
+        const id = createCover()
+        repository.saveSourceValues(id, [CONTEXT])
+        const context = {
+          text: 'Mi lectura de la canción.',
+          articleTitle: null,
+          description: null,
+          license: null,
+          licenseUrl: null
+        }
+        repository.editFieldValue(id, { field: 'context.about', value: context, locale: 'en-GB' })
+        const [mine, wikipedia] = sheet(id).fields['context.about']
+        expect(mine).toMatchObject({
+          value: context,
+          provenance: { kind: 'user' },
+          locale: 'en-GB',
+          citations: null,
+          isSelected: true
+        })
+        expect(wikipedia).toMatchObject({ provenance: { kind: 'source' }, isSelected: false })
+        // El contexto no tiene columna copiada, pero editar es una edición de la ficha.
+        expect(songRow(id)?.updatedAt).toBe(LATER.toISOString())
+      })
+
+      it('en una composición sustituye el valor introducido al crearla', () => {
+        const id = createOriginal()
+        expect(
+          repository.editFieldValue(id, {
+            field: 'key',
+            value: { tonic: 'D', mode: 'minor' },
+            locale: null
+          })
+        ).toBe('saved')
+        const { key, tempo: tempos } = sheet(id).fields
+        expect(key).toHaveLength(1)
+        expect(key[0]).toMatchObject({
+          value: { tonic: 'D', mode: 'minor' },
+          provenance: { kind: 'user' },
+          isSelected: true
+        })
+        expect(tempos[0]?.value).toEqual({ bpm: 72 })
+        expect(songRow(id)).toMatchObject({
+          keyTonic: 'D',
+          keyMode: 'minor',
+          tempoBpm: 72,
+          updatedAt: LATER.toISOString()
+        })
+      })
+
+      it('el mismo valor de creación de una composición, no elegido por la autora, se fija como suyo', () => {
+        const id = createOriginal()
+        expect(userRows(id).every((row) => row.userSelectedAt === null)).toBe(true)
+        expect(
+          repository.editFieldValue(id, { field: 'tempo', value: { bpm: 72 }, locale: null })
+        ).toBe('saved')
+        const tempoRows = userRows(id).filter((row) => row.field === 'tempo')
+        expect(tempoRows).toHaveLength(1)
+        expect(tempoRows[0]).toMatchObject({
+          value: { bpm: 72 },
+          isSelected: true,
+          userSelectedAt: LATER.toISOString()
+        })
+        expect(songRow(id)).toMatchObject({ tempoBpm: 72, updatedAt: LATER.toISOString() })
+        // Ahora sí: repetirlo no cambia nada.
+        expect(
+          repository.editFieldValue(id, { field: 'tempo', value: { bpm: 72 }, locale: null })
+        ).toBe('unchanged')
+      })
+
+      it('una canción que no existe es notFound y no guarda nada', () => {
+        expect(
+          repository.editFieldValue(crypto.randomUUID(), {
+            field: 'tempo',
+            value: { bpm: 70 },
+            locale: null
+          })
+        ).toBe('notFound')
+        expect(connection.db.select().from(songFieldValues).all()).toEqual([])
+      })
+
+      it('volver a consultar con otro tempo no cambia el de la autora: la fuente queda como alternativa (CA2)', () => {
+        const id = createCover()
+        repository.saveSourceValues(id, [tempo(144)])
+        repository.editFieldValue(id, { field: 'tempo', value: { bpm: 72 }, locale: null })
+        // Nueva consulta: GetSongBPM da otro tempo (sustituye a su valor anterior).
+        repository.saveSourceValues(id, [{ ...tempo(140), fetchedAt: EVEN_LATER.toISOString() }])
+        expect(
+          sheet(id).fields.tempo.map((v) => [v.value.bpm, v.provenance.kind, v.isSelected])
+        ).toEqual([
+          [72, 'user', true],
+          [140, 'source', false]
+        ])
+        expect(songRow(id)).toMatchObject({ tempoBpm: 72, updatedAt: LATER.toISOString() })
+      })
+    })
+
+    describe('removeFieldEdit', () => {
+      it('borra el valor de la autora y vuelve a elegir automáticamente', () => {
+        const id = createCover()
+        repository.saveSourceValues(id, [tempo(144)])
+        repository.editFieldValue(id, { field: 'tempo', value: { bpm: 72 }, locale: null })
+        const later = createSongSheetRepository(connection.db, { now: () => EVEN_LATER })
+        expect(later.removeFieldEdit(id, 'tempo')).toBe('removed')
+        expect(sheet(id).fields.tempo.map((v) => [v.value.bpm, v.isSelected])).toEqual([
+          [144, true]
+        ])
+        expect(userRows(id)).toEqual([])
+        expect(songRow(id)).toMatchObject({ tempoBpm: 144, updatedAt: EVEN_LATER.toISOString() })
+      })
+
+      it('sin otros valores, el dato queda vacío', () => {
+        const id = createCover()
+        repository.editFieldValue(id, { field: 'tempo', value: { bpm: 72 }, locale: null })
+        expect(repository.removeFieldEdit(id, 'tempo')).toBe('removed')
+        expect(sheet(id).fields.tempo).toEqual([])
+        expect(songRow(id)?.tempoBpm).toBeNull()
+      })
+
+      it('si la autora había elegido otro valor, se respeta', () => {
+        const id = createCover()
+        repository.saveSourceValues(id, [tempo(144)])
+        insertValue(id, {
+          field: 'tempo',
+          value: { bpm: 140 },
+          provenanceKind: 'ai',
+          model: 'claude-sonnet-5-5'
+        })
+        repository.editFieldValue(id, { field: 'tempo', value: { bpm: 72 }, locale: null })
+        const ai = sheet(id).fields.tempo.find((v) => v.provenance.kind === 'ai')
+        repository.selectFieldValue(id, ai?.id ?? '')
+        repository.removeFieldEdit(id, 'tempo')
+        expect(sheet(id).fields.tempo.map((v) => [v.value.bpm, v.isSelected])).toEqual([
+          [140, true],
+          [144, false]
+        ])
+      })
+
+      it('sin edición de la autora no cambia nada; canción inexistente es notFound', () => {
+        const id = createCover()
+        repository.saveSourceValues(id, [tempo(144)])
+        expect(repository.removeFieldEdit(id, 'tempo')).toBe('unchanged')
+        expect(songRow(id)?.updatedAt).toBe(CREATED.toISOString())
+        expect(repository.removeFieldEdit(crypto.randomUUID(), 'tempo')).toBe('notFound')
+      })
+    })
+
+    describe('setValueVerified (CA3)', () => {
+      it('marca un valor como verificado sin cambiarlo y lo desmarca', () => {
+        const id = createCover()
+        repository.saveSourceValues(id, [tempo(144)])
+        const [before] = sheet(id).fields.tempo
+        expect(repository.setValueVerified(id, before?.id ?? '', true)).toBe('changed')
+        const [verified] = sheet(id).fields.tempo
+        expect(verified).toEqual({ ...before, verifiedAt: LATER.toISOString() })
+        expect(songRow(id)?.updatedAt).toBe(LATER.toISOString())
+
+        const later = createSongSheetRepository(connection.db, { now: () => EVEN_LATER })
+        expect(later.setValueVerified(id, before?.id ?? '', true)).toBe('unchanged')
+        expect(sheet(id).fields.tempo[0]?.verifiedAt).toBe(LATER.toISOString())
+        expect(later.setValueVerified(id, before?.id ?? '', false)).toBe('changed')
+        expect(sheet(id).fields.tempo[0]).toEqual(before)
+        expect(songRow(id)?.updatedAt).toBe(EVEN_LATER.toISOString())
+        expect(later.setValueVerified(id, before?.id ?? '', false)).toBe('unchanged')
+      })
+
+      it('lo verificado gana a las fuentes en la elección automática; al desverificar, vuelve la fuente', () => {
+        const id = createCover()
+        repository.saveSourceValues(id, [tempo(144)])
+        const aiId = insertValue(id, {
+          field: 'tempo',
+          value: { bpm: 72 },
+          provenanceKind: 'ai',
+          model: 'claude-sonnet-5-5'
+        })
+        expect(songRow(id)?.tempoBpm).toBe(144)
+        repository.setValueVerified(id, aiId, true)
+        expect(sheet(id).fields.tempo.map((v) => [v.value.bpm, v.isSelected])).toEqual([
+          [72, true],
+          [144, false]
+        ])
+        expect(songRow(id)?.tempoBpm).toBe(72)
+        repository.setValueVerified(id, aiId, false)
+        expect(sheet(id).fields.tempo.map((v) => [v.value.bpm, v.isSelected])).toEqual([
+          [144, true],
+          [72, false]
+        ])
+        expect(songRow(id)?.tempoBpm).toBe(144)
+      })
+
+      it('no cambia la elección de la autora ni pasa por delante de su valor', () => {
+        const id = createCover()
+        repository.saveSourceValues(id, [tempo(144)])
+        const aiId = insertValue(id, {
+          field: 'tempo',
+          value: { bpm: 72 },
+          provenanceKind: 'ai',
+          model: 'claude-sonnet-5-5'
+        })
+        const source = sheet(id).fields.tempo.find((v) => v.provenance.kind === 'source')
+        repository.selectFieldValue(id, source?.id ?? '')
+        repository.setValueVerified(id, aiId, true)
+        expect(songRow(id)?.tempoBpm).toBe(144)
+
+        const other = createCover2()
+        repository.saveSourceValues(other, [tempo(144)])
+        repository.editFieldValue(other, { field: 'tempo', value: { bpm: 70 }, locale: null })
+        const otherSource = sheet(other).fields.tempo.find((v) => v.provenance.kind === 'source')
+        repository.setValueVerified(other, otherSource?.id ?? '', true)
+        expect(sheet(other).fields.tempo.map((v) => [v.value.bpm, v.isSelected])).toEqual([
+          [70, true],
+          [144, false]
+        ])
+      })
+
+      it('un valor de la autora no se verifica; uno de otra canción es notFound', () => {
+        const id = createOriginal()
+        const [mine] = sheet(id).fields.tempo
+        expect(repository.setValueVerified(id, mine?.id ?? '', true)).toBe('userValue')
+        expect(sheet(id).fields.tempo[0]?.verifiedAt).toBeNull()
+        expect(songRow(id)?.updatedAt).toBe(CREATED.toISOString())
+
+        const cover = createCover()
+        repository.saveSourceValues(cover, [tempo(144)])
+        const [theirs] = sheet(cover).fields.tempo
+        expect(repository.setValueVerified(id, theirs?.id ?? '', true)).toBe('notFound')
+        expect(repository.setValueVerified(id, crypto.randomUUID(), true)).toBe('notFound')
+        expect(sheet(cover).fields.tempo[0]?.verifiedAt).toBeNull()
+      })
+
+      it('lo verificado se conserva al volver a consultar, con el mismo valor o con otro (CA2)', () => {
+        const id = createCover()
+        repository.saveSourceValues(id, [tempo(144), bpm('key', { tonic: 'Bb', mode: 'major' })])
+        const [tempoValue] = sheet(id).fields.tempo
+        const [keyValue] = sheet(id).fields.key
+        repository.setValueVerified(id, tempoValue?.id ?? '', true)
+        repository.setValueVerified(id, keyValue?.id ?? '', true)
+        // Nueva consulta: mismo tempo, otra tonalidad.
+        repository.saveSourceValues(id, [
+          { ...tempo(144), fetchedAt: EVEN_LATER.toISOString() },
+          {
+            ...bpm('key', { tonic: 'F', mode: 'major' }),
+            fetchedAt: EVEN_LATER.toISOString()
+          }
+        ])
+        const after = sheet(id).fields
+        expect(after.tempo).toEqual([
+          expect.objectContaining({
+            id: tempoValue?.id,
+            verifiedAt: LATER.toISOString(),
+            isSelected: true,
+            obtainedAt: EVEN_LATER.toISOString()
+          })
+        ])
+        expect(after.key.map((v) => [v.value.tonic, v.verifiedAt !== null, v.isSelected])).toEqual([
+          ['Bb', true, true],
+          ['F', false, false]
+        ])
+      })
+    })
+
+    describe('updateHeader (CA1)', () => {
+      it('corrige título, artista, álbum y año de un cover sin tocar el MBID ni la duración', () => {
+        const id = createCover()
+        expect(
+          repository.updateHeader(id, {
+            title: 'Bohemian Rhapsody (Remastered)',
+            artist: 'Queen',
+            album: null,
+            year: 2011
+          })
+        ).toBe('updated')
+        expect(sheet(id).song).toMatchObject({
+          title: 'Bohemian Rhapsody (Remastered)',
+          artist: 'Queen',
+          album: null,
+          year: 2011,
+          durationMs: 354_000,
+          mbid: MBID,
+          updatedAt: LATER.toISOString()
+        })
+        expect(songRow(id)).toMatchObject({
+          titleNorm: 'bohemian rhapsody (remastered)',
+          artistNorm: 'queen'
+        })
+        // La búsqueda de la librería usa los nuevos datos normalizados.
+        expect(repository.getFactsTarget(id)).toMatchObject({
+          title: 'Bohemian Rhapsody (Remastered)',
+          album: null
+        })
+      })
+
+      it('una composición: sin artista; con álbum y año', () => {
+        const id = createOriginal()
+        expect(
+          repository.updateHeader(id, {
+            title: 'Canción de cuna',
+            artist: null,
+            album: 'Maquetas',
+            year: 2026
+          })
+        ).toBe('updated')
+        expect(sheet(id).song).toMatchObject({
+          kind: 'original',
+          title: 'Canción de cuna',
+          artist: null,
+          album: 'Maquetas',
+          year: 2026
+        })
+        expect(songRow(id)).toMatchObject({ titleNorm: 'cancion de cuna', artistNorm: null })
+      })
+
+      it('rechaza un cover sin artista y una composición con artista', () => {
+        const cover = createCover()
+        const original = createOriginal()
+        const header = { title: 'Otra', album: null, year: null }
+        expect(repository.updateHeader(cover, { ...header, artist: null })).toBe('artistMismatch')
+        expect(repository.updateHeader(original, { ...header, artist: 'Yo' })).toBe(
+          'artistMismatch'
+        )
+        expect(sheet(cover).song.title).toBe('Bohemian Rhapsody')
+        expect(sheet(original).song.title).toBe('Nana')
+      })
+
+      it('los mismos datos no cambian nada; canción inexistente es notFound', () => {
+        const id = createCover()
+        expect(
+          repository.updateHeader(id, {
+            title: 'Bohemian Rhapsody',
+            artist: 'Queen',
+            album: 'A Night at the Opera',
+            year: 1975
+          })
+        ).toBe('unchanged')
+        expect(songRow(id)?.updatedAt).toBe(CREATED.toISOString())
+        expect(
+          repository.updateHeader(crypto.randomUUID(), {
+            title: 'X',
+            artist: 'Y',
+            album: null,
+            year: null
+          })
+        ).toBe('notFound')
+      })
     })
   })
 })

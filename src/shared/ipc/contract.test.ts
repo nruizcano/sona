@@ -847,12 +847,6 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       { ...ORIGINAL_SUMMARY, artist: '' }
     ]
   },
-  'songs:get': {
-    validInputs: [{ id: SONG_ID }],
-    invalidInputs: [undefined, {}, { id: 'abc' }, { id: 1 }, SONG_ID, { id: SONG_ID, extra: 1 }],
-    validOutputs: [COVER_SUMMARY, ORIGINAL_SUMMARY],
-    invalidOutputs: [undefined, null, { id: SONG_ID }]
-  },
   'songs:searchRecordings': {
     validInputs: [
       { title: 'Bohemian Rhapsody' },
@@ -987,6 +981,116 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
     validOutputs: [SHEET],
     invalidOutputs: SHEET_INVALID
   },
+  'songs:editFieldValue': {
+    validInputs: [
+      { songId: SONG_ID, field: 'key', value: { tonic: 'Eb', mode: 'major' } },
+      { songId: SONG_ID, field: 'key', value: { tonic: 'C#', mode: 'minor' } },
+      { songId: SONG_ID, field: 'tempo', value: { bpm: 72 } },
+      { songId: SONG_ID, field: 'tempo', value: { bpm: 20 } },
+      { songId: SONG_ID, field: 'tempo', value: { bpm: 400 } },
+      { songId: SONG_ID, field: 'timeSignature', value: { beats: 6, beatType: 8 } },
+      { songId: SONG_ID, field: 'context.about', value: { text: 'Trata de…\n\nOtro párrafo.' } },
+      { songId: SONG_ID, field: 'context.about', value: { text: 'x'.repeat(20_000) } }
+    ],
+    invalidInputs: [
+      undefined,
+      {},
+      { songId: SONG_ID, field: 'tempo' },
+      { field: 'tempo', value: { bpm: 72 } },
+      { songId: 'abc', field: 'tempo', value: { bpm: 72 } },
+      // Dato desconocido o que aún no se edita aquí (la letra es SONA-37).
+      { songId: SONG_ID, field: 'mood', value: { bpm: 72 } },
+      { songId: SONG_ID, field: 'lyrics', value: { text: 'La la la' } },
+      { songId: SONG_ID, field: 'chords', value: { text: 'C G Am F' } },
+      // Valor que no es del dato.
+      { songId: SONG_ID, field: 'tempo', value: { tonic: 'C', mode: 'major' } },
+      { songId: SONG_ID, field: 'key', value: { bpm: 72 } },
+      { songId: SONG_ID, field: 'context.about', value: { beats: 4, beatType: 4 } },
+      // Valores fuera de límites (como al crear).
+      { songId: SONG_ID, field: 'tempo', value: { bpm: 19 } },
+      { songId: SONG_ID, field: 'tempo', value: { bpm: 401 } },
+      { songId: SONG_ID, field: 'tempo', value: { bpm: '72' } },
+      { songId: SONG_ID, field: 'key', value: { tonic: 'G#', mode: 'major' } },
+      { songId: SONG_ID, field: 'key', value: { tonic: 'D', mode: 'dorian' } },
+      { songId: SONG_ID, field: 'key', value: { tonic: 'Mib', mode: 'major' } },
+      { songId: SONG_ID, field: 'timeSignature', value: { beats: 4, beatType: 3 } },
+      { songId: SONG_ID, field: 'timeSignature', value: { beats: 0, beatType: 4 } },
+      { songId: SONG_ID, field: 'context.about', value: { text: '   ' } },
+      { songId: SONG_ID, field: 'context.about', value: { text: 'x'.repeat(20_001) } },
+      { songId: SONG_ID, field: 'context.about', value: { text: 'nulo\u0000' } },
+      // Sin claves de más: ni en la entrada ni en el valor (la procedencia la pone main).
+      { songId: SONG_ID, field: 'tempo', value: { bpm: 72 }, provenance: 'source' },
+      { songId: SONG_ID, field: 'tempo', value: { bpm: 72, verified: true } },
+      {
+        songId: SONG_ID,
+        field: 'context.about',
+        value: { text: 'Texto', license: 'CC BY-SA 4.0' }
+      }
+    ],
+    validOutputs: [SHEET, SHEET_ORIGINAL, SHEET_FETCHING],
+    invalidOutputs: SHEET_INVALID
+  },
+  'songs:removeFieldEdit': {
+    validInputs: [
+      { songId: SONG_ID, field: 'key' },
+      { songId: SONG_ID, field: 'context.about' }
+    ],
+    invalidInputs: [
+      undefined,
+      {},
+      { songId: SONG_ID },
+      { songId: SONG_ID, field: 'lyrics' },
+      { songId: SONG_ID, field: 'mood' },
+      { songId: 'abc', field: 'key' },
+      { songId: SONG_ID, field: 'key', valueId: VALUE_ID }
+    ],
+    validOutputs: [SHEET],
+    invalidOutputs: SHEET_INVALID
+  },
+  'songs:setFieldValueVerified': {
+    validInputs: [
+      { songId: SONG_ID, valueId: VALUE_ID, verified: true },
+      { songId: SONG_ID, valueId: VALUE_ID, verified: false }
+    ],
+    invalidInputs: [
+      undefined,
+      {},
+      { songId: SONG_ID, valueId: VALUE_ID },
+      { songId: SONG_ID, valueId: VALUE_ID, verified: 'true' },
+      { songId: SONG_ID, valueId: VALUE_ID, verified: 1 },
+      { songId: SONG_ID, valueId: 'abc', verified: true },
+      { songId: 'abc', valueId: VALUE_ID, verified: true },
+      { songId: SONG_ID, valueId: VALUE_ID, verified: true, verifiedAt: '2026-12-10T10:00:00Z' }
+    ],
+    validOutputs: [SHEET],
+    invalidOutputs: SHEET_INVALID
+  },
+  'songs:updateHeader': {
+    validInputs: [
+      { id: SONG_ID, title: 'Bohemian Rhapsody', artist: 'Queen', album: null, year: 1975 },
+      { id: SONG_ID, title: '  Nana ', artist: null, album: 'Mis canciones', year: null },
+      { id: SONG_ID, title: 'x'.repeat(200), artist: 'y'.repeat(200), album: null, year: 9999 }
+    ],
+    invalidInputs: [
+      undefined,
+      {},
+      { id: SONG_ID, title: 'Song' },
+      { id: SONG_ID, title: 'Song', artist: null, album: null },
+      { id: 'abc', title: 'Song', artist: null, album: null, year: null },
+      { id: SONG_ID, title: '   ', artist: null, album: null, year: null },
+      { id: SONG_ID, title: 'x'.repeat(201), artist: null, album: null, year: null },
+      { id: SONG_ID, title: 'Dos\nlíneas', artist: null, album: null, year: null },
+      { id: SONG_ID, title: 'Song', artist: '', album: null, year: null },
+      { id: SONG_ID, title: 'Song', artist: null, album: '', year: null },
+      { id: SONG_ID, title: 'Song', artist: null, album: null, year: 75 },
+      { id: SONG_ID, title: 'Song', artist: null, album: null, year: 1975.5 },
+      // La duración y el MBID no se editan.
+      { id: SONG_ID, title: 'Song', artist: null, album: null, year: null, durationMs: 1000 },
+      { id: SONG_ID, title: 'Song', artist: null, album: null, year: null, mbid: MBID }
+    ],
+    validOutputs: [SHEET, SHEET_ORIGINAL],
+    invalidOutputs: SHEET_INVALID
+  },
   'backups:list': {
     validInputs: [undefined],
     invalidInputs: [null, {}, { kind: 'periodic' }, 'all'],
@@ -1109,13 +1213,20 @@ describe('contrato IPC', () => {
     }
   })
 
-  it.each(channels)('%s recibe nada o un objeto estricto', (channel) => {
-    const input: z.ZodType = ipcContract[channel].input
-    const isVoid = input instanceof z.ZodVoid
-    const isStrictObject =
-      input instanceof z.ZodObject && input._zod.def.catchall instanceof z.ZodNever
-    expect(isVoid || isStrictObject).toBe(true)
-  })
+  it.each(channels)(
+    '%s recibe nada, un objeto estricto o una unión discriminada de objetos estrictos',
+    (channel) => {
+      const input: z.ZodType = ipcContract[channel].input
+      const isStrictObject = (schema: unknown) =>
+        schema instanceof z.ZodObject && schema._zod.def.catchall instanceof z.ZodNever
+      const isVoid = input instanceof z.ZodVoid
+      // Unión discriminada (SONA-36, `songs:editFieldValue`): cada opción es un objeto estricto.
+      const isStrictUnion =
+        input instanceof z.ZodDiscriminatedUnion &&
+        (input._zod.def.options as unknown[]).every(isStrictObject)
+      expect(isVoid || isStrictObject(input) || isStrictUnion).toBe(true)
+    }
+  )
 
   describe.each(channels)('%s', (channel) => {
     const spec = ipcContract[channel]

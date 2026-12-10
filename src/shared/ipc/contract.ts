@@ -20,9 +20,16 @@ import {
   RecordingSearchResultsSchema,
   SearchRecordingsInputSchema,
   SongIdInputSchema,
-  SongSummarySchema
+  SongSummarySchema,
+  UpdateSongHeaderInputSchema
 } from '../domain/song'
-import { SelectFieldValueInputSchema, SongSheetSchema } from '../domain/songSheet'
+import {
+  EditFieldValueInputSchema,
+  RemoveFieldEditInputSchema,
+  SelectFieldValueInputSchema,
+  SetFieldValueVerifiedInputSchema,
+  SongSheetSchema
+} from '../domain/songSheet'
 import { PreferredMidiInputResultSchema, SetPreferredMidiInputSchema } from '../midi/preferredInput'
 import { I18nSettingsPatchSchema, I18nSettingsSchema } from '../i18n/schema'
 import { AppearanceSettingsPatchSchema, AppearanceSettingsSchema } from '../ui/appearance'
@@ -113,7 +120,6 @@ export const ipcContract = {
     output: SongSummarySchema,
     errors: []
   },
-  'songs:get': { input: SongIdInputSchema, output: SongSummarySchema, errors: ['NOT_FOUND'] },
   // Librería (SONA-25, H-010): todas las canciones con sus arreglos, ya ordenadas (CA4).
   'songs:list': { input: z.void(), output: LibrarySchema, errors: [] },
   // Buscar la canción en MusicBrainz (SONA-28, H-020 CA1). Respeta 1 petición/s
@@ -152,6 +158,41 @@ export const ipcContract = {
     output: SongSheetSchema,
     errors: ['NOT_FOUND']
   },
+  // Corregir la ficha (SONA-36, H-032). Todos devuelven la ficha completa y, si
+  // ha cambiado algo, emiten `songs:sheetChanged` y cambian `song.updatedAt`.
+  // Si no cambia nada (mismo valor, ya verificado…), no emiten.
+  //
+  // Editar un dato (CA1-CA2): guarda el valor de la autora («Editado por mí»,
+  // uno por dato: si ya hay uno, se sustituye) y lo elige. Los de las fuentes y
+  // la IA quedan como alternativas y volver a consultar no lo cambia.
+  'songs:editFieldValue': {
+    input: EditFieldValueInputSchema,
+    output: SongSheetSchema,
+    errors: ['NOT_FOUND']
+  },
+  // Quitar la edición de la autora de un dato: borra su valor y la elección
+  // automática vuelve a elegir entre los que quedan (o el dato queda vacío).
+  'songs:removeFieldEdit': {
+    input: RemoveFieldEditInputSchema,
+    output: SongSheetSchema,
+    errors: ['NOT_FOUND']
+  },
+  // Marcar o desmarcar un valor como verificado sin cambiarlo (CA3). No lo
+  // elige: recalcula la elección automática (lo verificado va antes que las
+  // fuentes) salvo que la autora haya elegido otro. Un valor de la autora no se
+  // verifica: INVALID_INPUT en `valueId`. NOT_FOUND si el valor no es de esa canción.
+  'songs:setFieldValueVerified': {
+    input: SetFieldValueVerifiedInputSchema,
+    output: SongSheetSchema,
+    errors: ['NOT_FOUND']
+  },
+  // Corregir la cabecera (CA1): título, artista, álbum y año. Sin artista en un
+  // cover, o con artista en una composición: INVALID_INPUT en `artist`.
+  'songs:updateHeader': {
+    input: UpdateSongHeaderInputSchema,
+    output: SongSheetSchema,
+    errors: ['NOT_FOUND']
+  },
   // Copias de seguridad (SONA-41, ADR 0017 D5). Los tres tipos juntos, más reciente primero.
   'backups:list': { input: z.void(), output: BackupListSchema, errors: ['FILE_ACCESS_DENIED'] },
   // Valida la copia, deja el marcador y reinicia Sona justo después de responder;
@@ -185,6 +226,6 @@ export const ipcEvents = {
   'appearance:settingsChanged': { payload: AppearanceSettingsSchema },
   // Gasto completo tras cada llamada a Claude o cambio de los ajustes del gasto.
   'ai:spendChanged': { payload: AiSpendSchema },
-  // Ficha completa tras cada cambio (SONA-35).
+  // Ficha completa tras cada cambio (SONA-35), también los de la autora (SONA-36).
   'songs:sheetChanged': { payload: SongSheetSchema }
 } as const satisfies Record<IpcEvent, EventSpec>

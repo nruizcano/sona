@@ -50,17 +50,21 @@ export const IPC_CHANNELS = {
   // Canciones (ADR 0002 D1; SONA-24: H-021 y H-022; SONA-25: H-010).
   // Buscar en MusicBrainz y crear desde la grabación elegida (SONA-28, H-020).
   // Ficha de canción (SONA-35, H-030 y H-031): leerla, consultar las fuentes
-  // y elegir otro valor de un dato.
+  // y elegir otro valor de un dato. Corregir la ficha (SONA-36, H-032): editar
+  // un dato, quitar la edición, verificar un valor y corregir la cabecera.
   songs: {
     createCover: 'songs:createCover',
     createOriginal: 'songs:createOriginal',
-    get: 'songs:get',
     list: 'songs:list',
     searchRecordings: 'songs:searchRecordings',
     createCoverFromRecording: 'songs:createCoverFromRecording',
     getSheet: 'songs:getSheet',
     fetchSheetFacts: 'songs:fetchSheetFacts',
-    selectFieldValue: 'songs:selectFieldValue'
+    selectFieldValue: 'songs:selectFieldValue',
+    editFieldValue: 'songs:editFieldValue',
+    removeFieldEdit: 'songs:removeFieldEdit',
+    setFieldValueVerified: 'songs:setFieldValueVerified',
+    updateHeader: 'songs:updateHeader'
   },
   // Copias de seguridad en Ajustes (SONA-41, ADR 0017 D5). Sin rutas: cada
   // copia tiene un id opaco. `restore` reinicia Sona tras responder.
@@ -89,8 +93,8 @@ export const IPC_EVENTS = {
     spendChanged: 'ai:spendChanged'
   },
   // La ficha de una canción ha cambiado (SONA-35): llega un valor de una
-  // fuente, empieza o termina una consulta, o se elige otro valor. Lleva la
-  // ficha completa.
+  // fuente, empieza o termina una consulta, o la autora elige, edita o
+  // verifica un valor o corrige la cabecera (SONA-36). Lleva la ficha completa.
   songs: {
     sheetChanged: 'songs:sheetChanged'
   }

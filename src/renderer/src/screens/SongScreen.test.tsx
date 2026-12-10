@@ -105,7 +105,7 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     expect(screen.getByText('The Beatles')).toBeInTheDocument()
     expect(screen.getByText(/^Help! · 1965 ·/)).toBeInTheDocument()
     expect(screen.getByText('2:05')).toHaveAttribute('aria-hidden', 'true')
-    expect(screen.getByRole('link', { name: /Ver en MusicBrainz/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Grabación en MusicBrainz/ })).toHaveAttribute(
       'href',
       COVER_SHEET.song.musicBrainzUrl
     )
@@ -573,15 +573,20 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     h1.focus()
 
     await user.tab()
-    expect(screen.getByRole('link', { name: /Ver en MusicBrainz/ })).toHaveFocus()
-    await user.tab()
-    expect(screen.getByRole('button', { name: 'Volver a consultar las fuentes' })).toHaveFocus()
+    expect(screen.getByRole('link', { name: /Grabación en MusicBrainz/ })).toHaveFocus()
     await user.tab()
     expect(
-      within(screen.getByRole('group', { name: 'Tonalidad' })).getByRole('link', {
-        name: /Ver en GetSongBPM/
-      })
+      screen.getByRole('button', { name: 'Editar título, artista, álbum y año' })
     ).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Volver a consultar las fuentes' })).toHaveFocus()
+    const key = screen.getByRole('group', { name: 'Tonalidad' })
+    await user.tab()
+    expect(within(key).getByRole('button', { name: 'Editar tonalidad' })).toHaveFocus()
+    await user.tab()
+    expect(within(key).getByRole('link', { name: /Ver en GetSongBPM/ })).toHaveFocus()
+    await user.tab()
+    expect(within(key).getByRole('button', { name: 'Marcar como verificado' })).toHaveFocus()
   })
 
   describe('estados de la pantalla', () => {

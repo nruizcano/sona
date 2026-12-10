@@ -126,6 +126,22 @@ export const CreateCoverFromRecordingInputSchema = z.strictObject({
 })
 export type CreateCoverFromRecordingInput = z.infer<typeof CreateCoverFromRecordingInputSchema>
 
+/**
+ * Corregir la cabecera de la ficha (SONA-36, H-032 CA1): título, artista, álbum
+ * y año, todos a la vez (lo que no se quiera cambiar se envía como está). Mismos
+ * límites que al crear. `artist` es obligatorio en un cover y `null` en una
+ * composición: si no, `main` responde `INVALID_INPUT` con la ruta `artist`. La
+ * duración y el MBID no se editan.
+ */
+export const UpdateSongHeaderInputSchema = z.strictObject({
+  id: z.uuid(),
+  title: SongTextInputSchema,
+  artist: SongTextInputSchema.nullable(),
+  album: SongTextInputSchema.nullable(),
+  year: SongYearSchema.nullable()
+})
+export type UpdateSongHeaderInput = z.infer<typeof UpdateSongHeaderInputSchema>
+
 /** Entrada de los canales que reciben solo el id de una canción. */
 export const SongIdInputSchema = z.strictObject({ id: z.uuid() })
 export type SongIdInput = z.infer<typeof SongIdInputSchema>

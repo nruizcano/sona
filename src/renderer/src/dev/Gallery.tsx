@@ -192,6 +192,7 @@ export function Gallery(): React.JSX.Element {
       <Block title={t('provenance.title')}>
         <div className="flex flex-wrap gap-control-gap">
           <ProvenanceTag kind="ai" />
+          <ProvenanceTag kind="ai" verified />
           <ProvenanceTag kind="user" />
           <ProvenanceTag kind="source" source={SAMPLE_SOURCE} />
         </div>

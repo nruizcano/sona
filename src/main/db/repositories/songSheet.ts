@@ -26,8 +26,23 @@
  * **Columnas copiadas en `songs`** (tonalidad, tempo, compás): se actualizan
  * cada vez que cambia el valor elegido, sea la elección automática o de la
  * autora. `songs.updated_at` (última edición de la ficha, la que ordena la
- * librería) solo cambia cuando elige la autora, no al consultar las fuentes
- * ni al recalcular la elección automática.
+ * librería) solo cambia cuando la autora elige, edita, verifica o corrige la
+ * cabecera, no al consultar las fuentes ni al recalcular la elección automática.
+ *
+ * **Corregir la ficha** (SONA-36, H-032):
+ * - **Editar** (`editFieldValue`): la autora tiene **un solo valor** por dato
+ *   (`provenance_kind = 'user'`). Si ya lo tiene (también el de una composición),
+ *   se sustituye su contenido; si no, se crea. Queda elegido por ella
+ *   (`user_selected_at`) y los demás valores se conservan como alternativas.
+ *   Consultar las fuentes nunca toca los valores de la autora (CA2).
+ * - **Quitar la edición** (`removeFieldEdit`): borra el valor de la autora y
+ *   recalcula la elección automática (si ella había elegido otro valor, se
+ *   respeta).
+ * - **Verificar** (`setValueVerified`): pone o quita `verified_at` sin cambiar
+ *   el valor (CA3) y recalcula la elección automática; no fija la elección.
+ *   Los valores de la autora no se verifican.
+ * - **Cabecera** (`updateHeader`): título, artista, álbum y año, en `songs`
+ *   (sin procedencia, como al crear). El MBID y la duración no cambian.
  */
 import { and, eq } from 'drizzle-orm'
 import * as z from 'zod'
@@ -51,11 +66,12 @@ import {
   type SheetFields,
   type SheetProvenance,
   type SheetSong,
+  type SongField,
   type SongSheet,
   type SourceFailure,
   type SourceFetchState
 } from '@shared/domain/songSheet'
-import { SUPPORTED_LOCALES } from '@shared/i18n/locales'
+import { SUPPORTED_LOCALES, type Locale } from '@shared/i18n/locales'
 import { musicBrainzRecordingUrl } from '../../sources/musicbrainz'
 import type { SonaDatabase } from '../client'
 import { arrangements, songFieldValues, songs } from '../schema'
@@ -87,6 +103,28 @@ export interface SourceValueToSave {
 }
 
 export type SelectFieldValueResult = 'selected' | 'unchanged' | 'notFound'
+export type EditFieldValueResult = 'saved' | 'unchanged' | 'notFound'
+export type RemoveFieldEditResult = 'removed' | 'unchanged' | 'notFound'
+/** `userValue`: el valor es de la autora (no se verifica). */
+export type SetValueVerifiedResult = 'changed' | 'unchanged' | 'notFound' | 'userValue'
+/** `artistMismatch`: cover sin artista o composición con artista. */
+export type UpdateHeaderResult = 'updated' | 'unchanged' | 'notFound' | 'artistMismatch'
+
+/** Valor de la autora listo para guardar: ya con la forma de `song_field_values.value`. */
+export interface UserValueToSave {
+  field: SongField
+  value: unknown
+  /** Idioma de los textos libres (contexto); `null` en datos sin idioma. */
+  locale: Locale | null
+}
+
+/** Cabecera de la ficha (SONA-36), ya validada. */
+export interface SongHeader {
+  title: string
+  artist: string | null
+  album: string | null
+  year: number | null
+}
 
 export interface SongSheetRepository {
   /** Ficha guardada, o `undefined` si la canción no existe. Solo lee la BD (funciona sin red). */
@@ -106,6 +144,14 @@ export interface SongSheetRepository {
   ): boolean
   /** La autora elige otro valor de un dato (H-031 CA2). */
   selectFieldValue(songId: string, valueId: string): SelectFieldValueResult
+  /** La autora edita un dato (H-032 CA1-CA2): guarda su valor y lo elige. */
+  editFieldValue(songId: string, edit: UserValueToSave): EditFieldValueResult
+  /** Borra el valor de la autora de un dato y recalcula la elección automática. */
+  removeFieldEdit(songId: string, field: SongField): RemoveFieldEditResult
+  /** Marca o desmarca un valor como verificado sin cambiarlo (H-032 CA3). */
+  setValueVerified(songId: string, valueId: string, verified: boolean): SetValueVerifiedResult
+  /** Corrige título, artista, álbum y año (H-032 CA1). */
+  updateHeader(songId: string, header: SongHeader): UpdateHeaderResult
 }
 
 export interface SongSheetRepositoryOptions {
@@ -255,7 +301,6 @@ export function createSongSheetRepository(
       .all()
   }
 
-  /** Si el dato tiene valores y ninguno elegido, elige el mejor. Devuelve si ha elegido. */
   /**
    * Elección automática: si nadie ha elegido a mano un valor del dato, elige el
    * mejor por prioridad. Si el elegido actual tiene el mismo rango que el
@@ -518,6 +563,133 @@ export function createSongSheetRepository(
         // Elegir es una edición de la ficha: cambia su última edición (librería).
         syncSelectedColumns(tx, songId, editedAt)
         return 'selected'
+      })
+    },
+
+    editFieldValue(songId, { field, value, locale }) {
+      return db.transaction((tx) => {
+        if (!selectSong(tx, songId)) return 'notFound'
+        const rows = selectValues(tx, songId, field)
+        // Un solo valor de la autora por dato: se reutiliza el más antiguo.
+        const [own, ...extra] = rows
+          .filter((row) => row.provenanceKind === 'user')
+          .sort(compareByPriority)
+        if (
+          own &&
+          extra.length === 0 &&
+          own.isSelected &&
+          // Elegido automáticamente (p. ej. el de creación de una composición):
+          // editar lo fija como elección de la autora.
+          own.userSelectedAt !== null &&
+          own.locale === locale &&
+          canonicalJson(own.value) === canonicalJson(value)
+        ) {
+          return 'unchanged'
+        }
+        const editedAt = now().toISOString()
+        // Primero se quita la elección actual (el índice único no admite dos
+        // elegidos) y cualquier elección anterior de la autora en este dato.
+        tx.update(songFieldValues)
+          .set({ isSelected: false, userSelectedAt: null })
+          .where(and(eq(songFieldValues.songId, songId), eq(songFieldValues.field, field)))
+          .run()
+        for (const row of extra) {
+          tx.delete(songFieldValues).where(eq(songFieldValues.id, row.id)).run()
+        }
+        const userValue = {
+          value,
+          locale,
+          fetchedAt: editedAt,
+          isSelected: true,
+          userSelectedAt: editedAt,
+          verifiedAt: null
+        }
+        if (own) {
+          tx.update(songFieldValues).set(userValue).where(eq(songFieldValues.id, own.id)).run()
+        } else {
+          tx.insert(songFieldValues)
+            .values({
+              id: crypto.randomUUID(),
+              songId,
+              field,
+              provenanceKind: 'user',
+              sourceName: null,
+              sourceUrl: null,
+              model: null,
+              citations: null,
+              confidence: null,
+              ...userValue
+            })
+            .run()
+        }
+        syncSelectedColumns(tx, songId, editedAt)
+        return 'saved'
+      })
+    },
+
+    removeFieldEdit(songId, field) {
+      return db.transaction((tx) => {
+        if (!selectSong(tx, songId)) return 'notFound'
+        const own = selectValues(tx, songId, field).filter((row) => row.provenanceKind === 'user')
+        if (own.length === 0) return 'unchanged'
+        for (const row of own) {
+          tx.delete(songFieldValues).where(eq(songFieldValues.id, row.id)).run()
+        }
+        // Si la autora había elegido otro valor, se respeta; si no, se elige el mejor.
+        autoSelect(tx, songId, field)
+        syncSelectedColumns(tx, songId, now().toISOString())
+        return 'removed'
+      })
+    },
+
+    setValueVerified(songId, valueId, verified) {
+      return db.transaction((tx) => {
+        const row = tx
+          .select()
+          .from(songFieldValues)
+          .where(and(eq(songFieldValues.id, valueId), eq(songFieldValues.songId, songId)))
+          .get()
+        if (!row) return 'notFound'
+        if (row.provenanceKind === 'user') return 'userValue'
+        if (verified === (row.verifiedAt !== null)) return 'unchanged'
+        const editedAt = now().toISOString()
+        tx.update(songFieldValues)
+          .set({ verifiedAt: verified ? editedAt : null })
+          .where(eq(songFieldValues.id, valueId))
+          .run()
+        // Lo verificado va antes que las fuentes; la elección de la autora se respeta.
+        autoSelect(tx, songId, row.field)
+        syncSelectedColumns(tx, songId, editedAt)
+        return 'changed'
+      })
+    },
+
+    updateHeader(songId, { title, artist, album, year }) {
+      return db.transaction((tx) => {
+        const song = selectSong(tx, songId)
+        if (!song) return 'notFound'
+        if ((song.kind === 'cover') !== (artist !== null)) return 'artistMismatch'
+        if (
+          song.title === title &&
+          song.artist === artist &&
+          (song.album === '' ? null : song.album) === album &&
+          song.year === year
+        ) {
+          return 'unchanged'
+        }
+        tx.update(songs)
+          .set({
+            title,
+            titleNorm: normalizeForSearch(title),
+            artist,
+            artistNorm: artist === null ? null : normalizeForSearch(artist),
+            album,
+            year,
+            updatedAt: now().toISOString()
+          })
+          .where(eq(songs.id, songId))
+          .run()
+        return 'updated'
       })
     }
   }

@@ -5,9 +5,12 @@ import { MbidSchema, SONG_KINDS, SongDurationMsSchema, SongYearSchema } from './
 import {
   ContextTextValueSchema,
   HttpsUrlSchema,
+  KeySignatureInputSchema,
   KeyValueSchema,
   LyricsValueSchema,
+  TempoInputSchema,
   TempoValueSchema,
+  TimeSignatureInputSchema,
   TimeSignatureValueSchema
 } from './songFacts'
 
@@ -234,7 +237,12 @@ export const SourceFetchStateSchema = z.discriminatedUnion('status', [
 ])
 export type SourceFetchState = z.infer<typeof SourceFetchStateSchema>
 
-/** Ficha completa: salida de `songs:getSheet`, `songs:fetchSheetFacts`, `songs:selectFieldValue` y payload de `songs:sheetChanged`. */
+/**
+ * Ficha completa: salida de `songs:getSheet`, `songs:fetchSheetFacts`,
+ * `songs:selectFieldValue`, `songs:editFieldValue`, `songs:removeFieldEdit`,
+ * `songs:setFieldValueVerified` y `songs:updateHeader`, y payload de
+ * `songs:sheetChanged`.
+ */
 export const SongSheetSchema = z.object({
   song: SheetSongSchema,
   fields: SheetFieldsSchema,
@@ -252,3 +260,92 @@ export const SelectFieldValueInputSchema = z.strictObject({
   valueId: z.uuid()
 })
 export type SelectFieldValueInput = z.infer<typeof SelectFieldValueInputSchema>
+
+// --- Corregir la ficha (SONA-36, H-032) ----------------------------------------------
+
+/** Longitud máxima de un texto de contexto escrito por la autora. */
+export const CONTEXT_TEXT_MAX_LENGTH = 20_000
+
+/** Caracteres de control salvo tabulador y saltos de línea (un texto largo puede tener párrafos). */
+const CONTROL_CHARACTERS_EXCEPT_NEWLINES = /[^\P{Cc}\t\n\r]/u
+
+/**
+ * Texto de contexto que escribe la autora: solo el texto. Sin título de
+ * artículo, descripción ni licencia (no viene de ninguna fuente). Se guarda en
+ * el idioma de la interfaz al editarlo (ADR 0012 D9-D10).
+ */
+export const ContextTextInputSchema = z.strictObject({
+  text: z
+    .string()
+    .trim()
+    .min(1)
+    .max(CONTEXT_TEXT_MAX_LENGTH)
+    .refine((text) => !CONTROL_CHARACTERS_EXCEPT_NEWLINES.test(text), {
+      message: 'Caracteres de control'
+    })
+})
+export type ContextTextInput = z.infer<typeof ContextTextInputSchema>
+
+/**
+ * Datos de la ficha que la autora puede editar (H-032 CA1) y el esquema de lo
+ * que introduce en cada uno: los mismos que al crear una composición (H-021).
+ * La letra se edita con SONA-37; acordes, estructura y ámbito se añadirán aquí
+ * con sus historias, sin cambiar la forma del canal.
+ */
+export const EDITABLE_FIELD_INPUT_SCHEMAS = {
+  key: KeySignatureInputSchema,
+  tempo: TempoInputSchema,
+  timeSignature: TimeSignatureInputSchema,
+  'context.about': ContextTextInputSchema
+} as const satisfies Partial<Record<SheetFieldName, z.ZodType>>
+
+export type EditableSheetField = keyof typeof EDITABLE_FIELD_INPUT_SCHEMAS
+export const EDITABLE_SHEET_FIELDS = Object.keys(
+  EDITABLE_FIELD_INPUT_SCHEMAS
+) as readonly EditableSheetField[]
+/** Lo que introduce la autora en un dato editable. */
+export type EditableFieldInput<F extends EditableSheetField = EditableSheetField> = z.infer<
+  (typeof EDITABLE_FIELD_INPUT_SCHEMAS)[F]
+>
+
+const EditableFieldSchema = z.enum(
+  EDITABLE_SHEET_FIELDS as unknown as [EditableSheetField, ...EditableSheetField[]]
+)
+
+/** Entrada de `songs:editFieldValue` para un dato: `{ songId, field, value }`. */
+function editFieldValueOption<F extends EditableSheetField>(field: F) {
+  return z.strictObject({
+    songId: z.uuid(),
+    field: z.literal(field),
+    value: EDITABLE_FIELD_INPUT_SCHEMAS[field]
+  })
+}
+
+/**
+ * Editar un dato (H-032 CA1-CA2): un objeto estricto por dato editable, que
+ * relaciona `field` con la forma de `value` (`EDITABLE_FIELD_INPUT_SCHEMAS`).
+ * Un dato desconocido da un problema en la ruta `field`; un valor que no es del
+ * dato, en `value`. Al añadir un dato editable, se añade aquí su opción.
+ */
+export const EditFieldValueInputSchema = z.discriminatedUnion('field', [
+  editFieldValueOption('key'),
+  editFieldValueOption('tempo'),
+  editFieldValueOption('timeSignature'),
+  editFieldValueOption('context.about')
+])
+export type EditFieldValueInput = z.infer<typeof EditFieldValueInputSchema>
+
+/** Quitar la edición de la autora de un dato (vuelve la elección automática). */
+export const RemoveFieldEditInputSchema = z.strictObject({
+  songId: z.uuid(),
+  field: EditableFieldSchema
+})
+export type RemoveFieldEditInput = z.infer<typeof RemoveFieldEditInputSchema>
+
+/** Marcar o desmarcar un valor como verificado sin cambiarlo (H-032 CA3). */
+export const SetFieldValueVerifiedInputSchema = z.strictObject({
+  songId: z.uuid(),
+  valueId: z.uuid(),
+  verified: z.boolean()
+})
+export type SetFieldValueVerifiedInput = z.infer<typeof SetFieldValueVerifiedInputSchema>

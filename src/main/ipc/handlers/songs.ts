@@ -19,25 +19,27 @@ export interface SongsHandlersDeps {
     | 'createOriginal'
     | 'createCoverFromRecording'
     | 'findSongIdsByMbids'
-    | 'getSummary'
     | 'listLibrary'
   >
   /** Fuentes externas (SONA-34): aquí solo la búsqueda en MusicBrainz. */
   sources: Pick<SongSourcesService, 'searchRecordings'>
-  /** Ficha de canción (SONA-35): lectura, consulta a las fuentes y elección de valores. */
+  /** Ficha de canción (SONA-35 y SONA-36): lectura, consulta a las fuentes, elección y corrección. */
   sheet: SongSheetService
 }
 
 type SongsChannels =
   | 'songs:createCover'
   | 'songs:createOriginal'
-  | 'songs:get'
   | 'songs:list'
   | 'songs:searchRecordings'
   | 'songs:createCoverFromRecording'
   | 'songs:getSheet'
   | 'songs:fetchSheetFacts'
   | 'songs:selectFieldValue'
+  | 'songs:editFieldValue'
+  | 'songs:removeFieldEdit'
+  | 'songs:setFieldValueVerified'
+  | 'songs:updateHeader'
 
 /**
  * Grabación de MusicBrainz → datos con los que se puede crear el cover, o `null`
@@ -66,19 +68,13 @@ function toCreatable(recording: MusicBrainzRecording): CreateCoverFromRecordingI
 }
 
 /**
- * Handlers del dominio `songs` (SONA-24, SONA-25, SONA-28 y SONA-35). La
+ * Handlers del dominio `songs` (SONA-24, SONA-25, SONA-28, SONA-35 y SONA-36). La
  * entrada ya llega validada por `dispatch`.
  */
 export function createSongsHandlers(deps: SongsHandlersDeps): Pick<IpcHandlers, SongsChannels> {
   return {
     'songs:createCover': (input) => deps.repository.createCover(input),
     'songs:createOriginal': (input) => deps.repository.createOriginal(input),
-    'songs:get': ({ id }) => {
-      const song = deps.repository.getSummary(id)
-      // Sin el id ni datos de la canción en el mensaje: llega al renderer.
-      if (!song) throw new AppError('NOT_FOUND', 'Canción no encontrada')
-      return song
-    },
     'songs:list': () => deps.repository.listLibrary(),
 
     'songs:searchRecordings': async ({ title, artist }) => {
@@ -122,6 +118,11 @@ export function createSongsHandlers(deps: SongsHandlersDeps): Pick<IpcHandlers, 
 
     'songs:getSheet': ({ id }) => deps.sheet.getSheet(id),
     'songs:fetchSheetFacts': ({ id }) => deps.sheet.fetchSheetFacts(id),
-    'songs:selectFieldValue': ({ songId, valueId }) => deps.sheet.selectFieldValue(songId, valueId)
+    'songs:selectFieldValue': ({ songId, valueId }) => deps.sheet.selectFieldValue(songId, valueId),
+    'songs:editFieldValue': (input) => deps.sheet.editFieldValue(input),
+    'songs:removeFieldEdit': ({ songId, field }) => deps.sheet.removeFieldEdit(songId, field),
+    'songs:setFieldValueVerified': ({ songId, valueId, verified }) =>
+      deps.sheet.setFieldValueVerified(songId, valueId, verified),
+    'songs:updateHeader': (input) => deps.sheet.updateHeader(input)
   }
 }
