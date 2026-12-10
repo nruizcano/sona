@@ -343,19 +343,31 @@ describe('Dialog', () => {
 describe.each(SUPPORTED_LOCALES)('ProvenanceTag (%s)', (locale) => {
   const texts =
     locale === 'es'
-      ? { ai: 'IA, por verificar', user: 'Editado por mí', source: 'Fuente: MusicBrainz' }
-      : { ai: 'AI, to be checked', user: 'Edited by me', source: 'Source: MusicBrainz' }
+      ? {
+          ai: 'IA, por verificar',
+          aiVerified: 'IA, verificado',
+          user: 'Editado por mí',
+          source: 'Fuente: MusicBrainz'
+        }
+      : {
+          ai: 'AI, to be checked',
+          aiVerified: 'AI, checked',
+          user: 'Edited by me',
+          source: 'Source: MusicBrainz'
+        }
 
   it('dice la procedencia con texto', async () => {
     const { container } = renderWithProviders(
       <p>
         <ProvenanceTag kind="ai" />
+        <ProvenanceTag kind="ai" verified />
         <ProvenanceTag kind="user" />
         <ProvenanceTag kind="source" source="MusicBrainz" />
       </p>,
       { locale }
     )
     expect(screen.getByText(texts.ai)).toBeInTheDocument()
+    expect(screen.getByText(texts.aiVerified)).toBeInTheDocument()
     expect(screen.getByText(texts.user)).toBeInTheDocument()
     expect(container).toHaveTextContent(texts.source)
     await expectNoAxeViolations(container)

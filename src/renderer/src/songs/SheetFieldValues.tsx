@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { SheetProvenance } from '@shared/domain/songSheet'
+import type { EditableSheetField, SheetProvenance } from '@shared/domain/songSheet'
 import { useFormatters } from '../i18n/format'
 import { useErrorMessage } from '../lib/errorMessages'
 import { selectSheetEntry, useSongSheets } from '../stores/songSheetStore'
@@ -11,6 +11,7 @@ import { ExternalLink } from '../ui/ExternalLink'
 import { Icon } from '../ui/Icon'
 import { BadgeCheck } from '../ui/icons'
 import { ProvenanceTag } from '../ui/ProvenanceTag'
+import { useSheetAnnouncer } from './sheetAnnouncer'
 import { httpsUrl } from './sheetState'
 
 /** Lo que necesita la interfaz de un valor de la ficha (`SongSheet['fields'][…][number]`). */
@@ -31,8 +32,11 @@ interface ValueProvenanceProps {
 
 /**
  * Procedencia de un valor (H-031 CA1): fuente con nombre (y enlace a su
- * página), "IA, por verificar" o "Editado por mí"; y "Verificado" si la
- * autora lo ha marcado (con la fecha para los lectores y al pasar el ratón).
+ * página), "IA, por verificar" o "Editado por mí"; y si la autora lo ha
+ * marcado como verificado (H-032 CA3), con la fecha al pasar el ratón:
+ * - IA: una sola etiqueta, "IA, verificado" (sustituye a "por verificar").
+ * - Fuente (y cualquier otro): "Verificado" junto a la etiqueta de la fuente,
+ *   que sigue diciendo de dónde sale el dato.
  */
 export function ValueProvenance({
   provenance,
@@ -46,10 +50,12 @@ export function ValueProvenance({
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {provenance.kind === 'source' ? (
         <ProvenanceTag kind="source" source={provenance.sourceName} />
+      ) : provenance.kind === 'ai' ? (
+        <ProvenanceTag kind="ai" verified={verifiedAt !== null} />
       ) : (
-        <ProvenanceTag kind={provenance.kind} />
+        <ProvenanceTag kind="user" />
       )}
-      {verifiedAt !== null && (
+      {verifiedAt !== null && provenance.kind !== 'ai' && (
         <span className="inline-flex items-center gap-1 text-sm font-strong">
           <Icon icon={BadgeCheck} size="inline" />
           <time dateTime={verifiedAt} title={fmt.date(verifiedAt)}>
@@ -73,6 +79,128 @@ export interface SheetFieldValuesProps<V> {
   /** Cómo se pinta un valor. */
   renderValue: (value: V) => ReactNode
   showSourceLink?: boolean
+  /**
+   * Dato editable (SONA-36): se ofrece "Marcar como verificado" en los valores
+   * que no son de la autora. Sin él (la letra), solo se muestran.
+   */
+  editable?: {
+    field: EditableSheetField
+    /** Nombre del dato para los anuncios ("Tonalidad"). */
+    label: string
+    /**
+     * Se ofrece "Quitar mi edición" en el valor de la autora. No en las
+     * composiciones: el dato se quedaría vacío.
+     */
+    canRemoveEdit: boolean
+    /** Tras quitar la edición (el botón desaparece): el foco va al "Editar" del dato. */
+    onEditRemoved: () => void
+  }
+}
+
+interface ValueActionsProps {
+  songId: string
+  value: SheetValueLike<unknown>
+  /** Id del texto del valor: describe los botones (qué valor se verifica). */
+  describedBy: string
+  /** Id del botón de verificar (para devolverle el foco si el valor cambia de sitio). */
+  verifyButtonId: string
+  editable: NonNullable<SheetFieldValuesProps<unknown>['editable']>
+  /** Antes de enviar: al llegar la ficha con el cambio, el foco vuelve al botón. */
+  onVerifyStart: (valueId: string, verified: boolean) => void
+  onVerifyFailed: () => void
+}
+
+/**
+ * Acciones de la autora sobre un valor: "Marcar como verificado" o "Quitar
+ * verificado" en los de una fuente o la IA (CA3; no en los suyos, que ya son
+ * suyos); "Quitar mi edición" en el suyo si se puede. Cada error va junto a
+ * su valor.
+ */
+function ValueActions({
+  songId,
+  value,
+  describedBy,
+  verifyButtonId,
+  editable,
+  onVerifyStart,
+  onVerifyFailed
+}: ValueActionsProps): React.JSX.Element | null {
+  const { t } = useTranslation('song')
+  const errorMessage = useErrorMessage()
+  const announce = useSheetAnnouncer()
+  const { verifyingValueId, verifyError, removingField, removeError } = useSongSheets(
+    selectSheetEntry(songId)
+  )
+  const setVerified = useSongSheets((state) => state.setVerified)
+  const removeEdit = useSongSheets((state) => state.removeEdit)
+  const isUser = value.provenance.kind === 'user'
+
+  if (isUser && !editable.canRemoveEdit) return null
+
+  if (isUser) {
+    const busy = removingField !== null
+    const remove = async () => {
+      if (busy) return
+      if (await removeEdit(songId, editable.field)) {
+        announce(t('announce.removed', { field: editable.label }))
+        editable.onEditRemoved()
+      }
+    }
+    return (
+      <>
+        <div>
+          <Button
+            variant="quiet"
+            aria-describedby={describedBy}
+            loading={removingField === editable.field}
+            aria-disabled={busy || undefined}
+            onClick={() => void remove()}
+          >
+            {t('value.removeEdit')}
+          </Button>
+        </div>
+        {removeError?.field === editable.field && (
+          <Alert tone="danger" title={t('value.removeEditError')}>
+            {errorMessage(removeError.error).text}
+          </Alert>
+        )}
+      </>
+    )
+  }
+
+  const verified = value.verifiedAt !== null
+  const busy = verifyingValueId !== null
+  const toggle = async () => {
+    if (busy) return
+    onVerifyStart(value.id, !verified)
+    if (await setVerified(songId, value.id, !verified)) {
+      announce(t(verified ? 'announce.unverified' : 'announce.verified', { field: editable.label }))
+    } else {
+      onVerifyFailed()
+    }
+  }
+  return (
+    <>
+      <div>
+        <Button
+          id={verifyButtonId}
+          variant="quiet"
+          icon={verified ? undefined : BadgeCheck}
+          aria-describedby={describedBy}
+          loading={verifyingValueId === value.id}
+          aria-disabled={busy || undefined}
+          onClick={() => void toggle()}
+        >
+          {verified ? t('value.unverify') : t('value.verify')}
+        </Button>
+      </div>
+      {verifyError?.valueId === value.id && (
+        <Alert tone="danger" title={t('value.verifyError')}>
+          {errorMessage(verifyError.error).text}
+        </Alert>
+      )}
+    </>
+  )
 }
 
 /**
@@ -87,7 +215,8 @@ export function SheetFieldValues<V>({
   songId,
   values,
   renderValue,
-  showSourceLink
+  showSourceLink,
+  editable
 }: SheetFieldValuesProps<V>): React.JSX.Element {
   const { t } = useTranslation('song')
   const errorMessage = useErrorMessage()
@@ -98,6 +227,14 @@ export function SheetFieldValues<V>({
   const selectedRef = useRef<HTMLDivElement>(null)
   /** Valor recién elegido: cuando aparezca arriba, recibe el foco. */
   const focusOnSelected = useRef<string | null>(null)
+  /**
+   * Valor recién verificado o desverificado: `main` puede reordenarlo (lo
+   * verificado va antes) y su botón se vuelve a crear en otro sitio; el foco
+   * vuelve a ese botón, con su texto nuevo.
+   */
+  const focusVerify = useRef<{ valueId: string; verified: boolean } | null>(null)
+  const verifyButtonId = (valueId: string) => `${idPrefix}-verify-${valueId}`
+  const valueTextId = (valueId: string) => `${idPrefix}-${valueId}`
 
   const selected = values.find((value) => value.isSelected) ?? values[0]
   const others = values.filter((value) => value !== selected)
@@ -109,6 +246,24 @@ export function SheetFieldValues<V>({
     }
   })
 
+  useEffect(() => {
+    const target = focusVerify.current
+    if (!target) return
+    const value = values.find((candidate) => candidate.id === target.valueId)
+    if (value && (value.verifiedAt !== null) === target.verified) {
+      focusVerify.current = null
+      document.getElementById(verifyButtonId(target.valueId))?.focus()
+    }
+  })
+
+  function onVerifyStart(valueId: string, verified: boolean): void {
+    focusVerify.current = { valueId, verified }
+  }
+
+  function onVerifyFailed(): void {
+    focusVerify.current = null
+  }
+
   async function choose(valueId: string): Promise<void> {
     focusOnSelected.current = valueId
     const done = await selectValue(songId, valueId)
@@ -119,13 +274,28 @@ export function SheetFieldValues<V>({
 
   return (
     <div className="flex flex-col gap-3">
-      <div ref={selectedRef} tabIndex={-1} className="flex flex-col gap-1 rounded-sm">
-        <div className="wrap-break-word">{renderValue(selected.value)}</div>
-        <ValueProvenance
-          provenance={selected.provenance}
-          verifiedAt={selected.verifiedAt}
-          showSourceLink={showSourceLink}
-        />
+      <div className="flex flex-col gap-2">
+        <div ref={selectedRef} tabIndex={-1} className="flex flex-col gap-1 rounded-sm">
+          <div id={valueTextId(selected.id)} className="wrap-break-word">
+            {renderValue(selected.value)}
+          </div>
+          <ValueProvenance
+            provenance={selected.provenance}
+            verifiedAt={selected.verifiedAt}
+            showSourceLink={showSourceLink}
+          />
+        </div>
+        {editable && (
+          <ValueActions
+            songId={songId}
+            value={selected}
+            describedBy={valueTextId(selected.id)}
+            verifyButtonId={verifyButtonId(selected.id)}
+            editable={editable}
+            onVerifyStart={onVerifyStart}
+            onVerifyFailed={onVerifyFailed}
+          />
+        )}
       </div>
       {others.length > 0 && (
         <div className="flex flex-col gap-2 border-t-thin border-border pt-3">
@@ -135,11 +305,11 @@ export function SheetFieldValues<V>({
           <p className="text-sm text-muted">{t('value.othersHint')}</p>
           <ul aria-labelledby={othersId} className="flex flex-col gap-3">
             {others.map((value) => {
-              const valueTextId = `${idPrefix}-${value.id}`
+              const textId = valueTextId(value.id)
               const failed = selectError?.valueId === value.id
               return (
                 <li key={value.id} className="flex flex-col gap-2">
-                  <div id={valueTextId} className="wrap-break-word">
+                  <div id={textId} className="wrap-break-word">
                     {renderValue(value.value)}
                   </div>
                   <ValueProvenance
@@ -147,9 +317,9 @@ export function SheetFieldValues<V>({
                     verifiedAt={value.verifiedAt}
                     showSourceLink={showSourceLink}
                   />
-                  <div>
+                  <div className="flex flex-wrap gap-control-gap">
                     <Button
-                      aria-describedby={valueTextId}
+                      aria-describedby={textId}
                       loading={selectingValueId === value.id}
                       aria-disabled={selectingValueId !== null || undefined}
                       onClick={() => {
@@ -159,6 +329,17 @@ export function SheetFieldValues<V>({
                       {t('value.use')}
                     </Button>
                   </div>
+                  {editable && (
+                    <ValueActions
+                      songId={songId}
+                      value={value}
+                      describedBy={textId}
+                      verifyButtonId={verifyButtonId(value.id)}
+                      editable={editable}
+                      onVerifyStart={onVerifyStart}
+                      onVerifyFailed={onVerifyFailed}
+                    />
+                  )}
                   {failed && (
                     <Alert tone="danger" title={t('value.selectError')}>
                       {errorMessage(selectError.error).text}

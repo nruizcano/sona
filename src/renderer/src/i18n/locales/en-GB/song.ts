@@ -6,7 +6,22 @@ export const song = {
   loadingSheet: 'Loading the song sheet…',
   original: 'Original composition',
   header: {
-    musicBrainz: 'View on MusicBrainz'
+    musicBrainz: 'Recording on MusicBrainz',
+    edit: 'Edit',
+    editName: {
+      cover: 'Edit title, artist, album and year',
+      original: 'Edit title, album and year'
+    },
+    album: 'Album (optional)',
+    year: 'Year (optional)',
+    errors: {
+      albumTooLong: 'The album can be at most {{max}} characters long. Shorten it.',
+      albumControlCharacters: 'Remove the tabs and line breaks from the album.',
+      year: 'Enter the year with four digits, from {{min}} to {{max}}, or leave it empty.'
+    },
+    saveError: 'The song details could not be saved.',
+    refetchSuggestion:
+      'You have changed the title or the artist. Check the sources again to look for details with the new ones; what you already have is kept.'
   },
   fetch: {
     never: 'The data sources have not been checked yet.',
@@ -22,7 +37,12 @@ export const song = {
     arrived: 'New details in {{sections}}.',
     finished: 'Finished checking the sources.',
     finishedWithFailures:
-      'Finished checking the sources. Some sources did not respond: see their sections.'
+      'Finished checking the sources. Some sources did not respond: see their sections.',
+    saved: '{{field}}: saved.',
+    removed: '{{field}}: your edit has been removed.',
+    verified: '{{field}}: value marked as checked.',
+    unverified: '{{field}}: the value is no longer marked as checked.',
+    headerSaved: 'Song details saved.'
   },
   sections: {
     musicalData: 'Musical details',
@@ -50,12 +70,46 @@ export const song = {
   },
   pending: 'Checking {{source}}…',
   value: {
-    verified: 'Verified',
+    verified: 'Checked',
     others: 'Other values',
     othersHint: 'The sources do not agree. The first one is used; you can choose another.',
     use: 'Use this value',
     viewSource: 'View on {{source}}',
-    selectError: 'This value could not be chosen.'
+    selectError: 'This value could not be chosen.',
+    verify: 'Mark as checked',
+    unverify: 'Remove checked mark',
+    verifyError: 'Sona could not change whether this value is checked.',
+    removeEdit: 'Remove my edit',
+    removeEditError: 'Your edit could not be removed.'
+  },
+  edit: {
+    edit: 'Edit',
+    add: 'Add',
+    editName: {
+      key: 'Edit key',
+      tempo: 'Edit tempo',
+      timeSignature: 'Edit time signature',
+      about: 'Edit “What it is about”'
+    },
+    addName: {
+      key: 'Add key',
+      tempo: 'Add tempo',
+      timeSignature: 'Add time signature',
+      about: 'Add “What it is about”'
+    },
+    save: 'Save',
+    cancel: 'Cancel',
+    saveError: 'This could not be saved.',
+    about: {
+      label: 'What it is about',
+      description: 'Separate paragraphs with a blank line.',
+      errors: {
+        required: 'Enter the text, or cancel to leave it as it was.',
+        tooLong: 'The text can be at most {{max}} characters long. Shorten it.',
+        controlCharacters:
+          'Remove the invisible special characters from the text (for example, from pasting it).'
+      }
+    }
   },
   lyrics: {
     instrumental: 'This is an instrumental song: it has no lyrics.'

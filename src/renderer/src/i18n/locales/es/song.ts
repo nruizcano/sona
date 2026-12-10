@@ -1,14 +1,33 @@
 /**
  * Ficha de canción (P3; SONA-35, H-030 y H-031): cabecera, secciones con su
- * procedencia y su estado, y la consulta a las fuentes.
+ * procedencia y su estado, y la consulta a las fuentes. Corregir la ficha
+ * (SONA-36, H-032): editar, quitar la edición y verificar.
  */
 export const song = {
   loadingTitle: 'Cargando canción…',
   loadingSheet: 'Cargando la ficha…',
   original: 'Composición propia',
   header: {
-    // Enlace a la grabación de MusicBrainz de la que salen los datos de la cabecera.
-    musicBrainz: 'Ver en MusicBrainz'
+    // Enlace a la grabación de MusicBrainz elegida al crear el cover. Tras
+    // corregir el título ya no es la fuente de la cabecera: es «la grabación».
+    musicBrainz: 'Grabación en MusicBrainz',
+    edit: 'Editar',
+    // Nombre accesible del botón «Editar» de la cabecera: dice qué se edita.
+    editName: {
+      cover: 'Editar título, artista, álbum y año',
+      original: 'Editar título, álbum y año'
+    },
+    album: 'Álbum (opcional)',
+    year: 'Año (opcional)',
+    errors: {
+      albumTooLong: 'El álbum puede tener como mucho {{max}} caracteres. Acórtalo.',
+      albumControlCharacters: 'Quita los tabuladores y saltos de línea del álbum.',
+      year: 'Escribe el año con cuatro cifras, del {{min}} al {{max}}, o déjalo vacío.'
+    },
+    saveError: 'No se han podido guardar los datos de la canción.',
+    // Tras cambiar el título o el artista de un cover (lo ya consultado no se borra).
+    refetchSuggestion:
+      'Has cambiado el título o el artista. Vuelve a consultar las fuentes para buscar los datos con los nuevos; lo que ya tienes se conserva.'
   },
   // Estado de la consulta a las fuentes (solo covers).
   fetch: {
@@ -26,7 +45,13 @@ export const song = {
     arrived: 'Ya hay datos en {{sections}}.',
     finished: 'Consulta de las fuentes terminada.',
     finishedWithFailures:
-      'Consulta de las fuentes terminada. Alguna fuente no ha respondido: lo verás en su sección.'
+      'Consulta de las fuentes terminada. Alguna fuente no ha respondido: lo verás en su sección.',
+    // Acciones de la autora (SONA-36). `{{field}}` es el nombre del dato ("Tonalidad").
+    saved: '{{field}}: guardado.',
+    removed: '{{field}}: se ha quitado tu edición.',
+    verified: '{{field}}: valor marcado como verificado.',
+    unverified: '{{field}}: el valor ya no está marcado como verificado.',
+    headerSaved: 'Datos de la canción guardados.'
   },
   sections: {
     musicalData: 'Datos musicales',
@@ -61,7 +86,45 @@ export const song = {
     othersHint: 'Las fuentes no coinciden. Se usa el primero; puedes elegir otro.',
     use: 'Usar este valor',
     viewSource: 'Ver en {{source}}',
-    selectError: 'No se ha podido elegir este valor.'
+    selectError: 'No se ha podido elegir este valor.',
+    // Marcar un valor de una fuente o de la IA como verificado sin cambiarlo (H-032 CA3).
+    verify: 'Marcar como verificado',
+    unverify: 'Quitar verificado',
+    verifyError: 'No se ha podido cambiar si este valor está verificado.',
+    // Borra el valor de la autora y vuelve a la elección automática (solo covers).
+    removeEdit: 'Quitar mi edición',
+    removeEditError: 'No se ha podido quitar tu edición.'
+  },
+  // Corregir un dato (H-032 CA1). Los nombres accesibles dicen qué se edita (WCAG 2.5.3:
+  // empiezan por el texto visible, «Editar» o «Añadir»).
+  edit: {
+    edit: 'Editar',
+    add: 'Añadir',
+    editName: {
+      key: 'Editar tonalidad',
+      tempo: 'Editar tempo',
+      timeSignature: 'Editar compás',
+      about: 'Editar «De qué trata»'
+    },
+    addName: {
+      key: 'Añadir tonalidad',
+      tempo: 'Añadir tempo',
+      timeSignature: 'Añadir compás',
+      about: 'Añadir «De qué trata»'
+    },
+    save: 'Guardar',
+    cancel: 'Cancelar',
+    saveError: 'No se ha podido guardar.',
+    about: {
+      label: 'De qué trata',
+      description: 'Separa los párrafos con una línea en blanco.',
+      errors: {
+        required: 'Escribe el texto, o cancela para dejarlo como estaba.',
+        tooLong: 'El texto puede tener como mucho {{max}} caracteres. Acórtalo.',
+        controlCharacters:
+          'Quita los caracteres especiales invisibles del texto (por ejemplo, al pegarlo).'
+      }
+    }
   },
   lyrics: {
     instrumental: 'Es una canción instrumental: no tiene letra.'

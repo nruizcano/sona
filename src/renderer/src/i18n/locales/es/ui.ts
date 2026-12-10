@@ -12,6 +12,8 @@ export const ui = {
   },
   provenance: {
     ai: 'IA, por verificar',
+    // Valor de la IA que la autora ha marcado como verificado (SONA-36).
+    aiVerified: 'IA, verificado',
     user: 'Editado por mí',
     // Prefijo para lectores de pantalla delante del nombre de la fuente.
     source: 'Fuente:'

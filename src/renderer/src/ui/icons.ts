@@ -9,6 +9,7 @@ export {
   FilePlus,
   LibraryBig,
   Palette,
+  Pencil,
   Piano,
   Plus,
   RefreshCw,

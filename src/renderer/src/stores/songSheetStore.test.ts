@@ -341,6 +341,206 @@ describe('songSheetStore', () => {
     expect(onLibraryChanged).toHaveBeenCalledTimes(1)
   })
 
+  describe('corregir la ficha (SONA-36, H-032)', () => {
+    const LATER = '2026-12-10T09:00:00.000Z'
+    const sourceKey = sheetValue({ tonic: 'F', mode: 'major' })
+    const before = sheetWith(COVER_SHEET, { fields: { key: [sourceKey] }, sourceFetch: done() })
+    const userKey = sheetValue({ tonic: 'D', mode: 'minor' }, { provenance: { kind: 'user' } })
+    const edited = sheetWith(before, {
+      song: { ...before.song, updatedAt: LATER },
+      fields: { key: [userKey, { ...sourceKey, isSelected: false }] }
+    })
+
+    async function loaded(overrides: Partial<Songs>) {
+      const fake = fakeSona({ getSheet: vi.fn(() => Promise.resolve(ok(before))), ...overrides })
+      const result = storeWith(fake)
+      result.store.getState().open(SHEET_SONG_ID)
+      await flush()
+      result.onLibraryChanged.mockClear()
+      return { fake, ...result }
+    }
+
+    it('editField: envía el dato, marca el envío, guarda la ficha y refresca la librería', async () => {
+      const pending = Promise.withResolvers<SheetResult>()
+      const editFieldValue = vi.fn<Songs['editFieldValue']>(() => pending.promise)
+      const { store, fake, onLibraryChanged } = await loaded({ editFieldValue })
+
+      const saving = store.getState().editField(SHEET_SONG_ID, 'key', { tonic: 'D', mode: 'minor' })
+      expect(store.getState().entries[SHEET_SONG_ID]?.savingField).toBe('key')
+      // Un envío a la vez.
+      expect(await store.getState().editField(SHEET_SONG_ID, 'tempo', { bpm: 80 })).toBe(false)
+      pending.resolve(ok(edited))
+
+      expect(await saving).toBe(true)
+      expect(fake.songs.editFieldValue).toHaveBeenCalledExactlyOnceWith({
+        songId: SHEET_SONG_ID,
+        field: 'key',
+        value: { tonic: 'D', mode: 'minor' }
+      })
+      expect(store.getState().entries[SHEET_SONG_ID]).toMatchObject({
+        view: { status: 'ready', sheet: edited },
+        savingField: null,
+        saveError: undefined
+      })
+      expect(onLibraryChanged).toHaveBeenCalledTimes(1)
+    })
+
+    it('editField: guarda el error con el dato; con NOT_FOUND vuelve a leer; clearError lo quita', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const editFieldValue = vi
+        .fn<Songs['editFieldValue']>()
+        .mockResolvedValueOnce(err('INTERNAL'))
+        .mockResolvedValueOnce(err('NOT_FOUND'))
+        .mockRejectedValueOnce(new Error('puente'))
+      const { store, fake } = await loaded({ editFieldValue })
+      const value = { text: 'Una canción de despedida.' }
+
+      expect(await store.getState().editField(SHEET_SONG_ID, 'context.about', value)).toBe(false)
+      expect(store.getState().entries[SHEET_SONG_ID]).toMatchObject({
+        savingField: null,
+        saveError: { field: 'context.about', error: { code: 'INTERNAL' } }
+      })
+      expect(fake.songs.getSheet).toHaveBeenCalledTimes(1)
+
+      expect(await store.getState().editField(SHEET_SONG_ID, 'context.about', value)).toBe(false)
+      await flush()
+      expect(fake.songs.getSheet).toHaveBeenCalledTimes(2)
+
+      expect(await store.getState().editField(SHEET_SONG_ID, 'context.about', value)).toBe(false)
+      expect(store.getState().entries[SHEET_SONG_ID]?.saveError).toEqual({
+        field: 'context.about',
+        error: null
+      })
+      store.getState().clearError(SHEET_SONG_ID, 'saveError')
+      expect(store.getState().entries[SHEET_SONG_ID]?.saveError).toBeUndefined()
+    })
+
+    it('removeEdit: quita el valor de la autora y guarda la ficha; o el error', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const removeFieldEdit = vi
+        .fn<Songs['removeFieldEdit']>()
+        .mockResolvedValueOnce(
+          ok(sheetWith(before, { song: { ...before.song, updatedAt: LATER } }))
+        )
+        .mockResolvedValueOnce(err('INTERNAL'))
+      const { store, fake, onLibraryChanged } = await loaded({ removeFieldEdit })
+
+      const removing = store.getState().removeEdit(SHEET_SONG_ID, 'key')
+      expect(store.getState().entries[SHEET_SONG_ID]?.removingField).toBe('key')
+      expect(await removing).toBe(true)
+      expect(fake.songs.removeFieldEdit).toHaveBeenCalledWith({
+        songId: SHEET_SONG_ID,
+        field: 'key'
+      })
+      expect(store.getState().entries[SHEET_SONG_ID]?.removingField).toBeNull()
+      expect(onLibraryChanged).toHaveBeenCalledTimes(1)
+
+      expect(await store.getState().removeEdit(SHEET_SONG_ID, 'key')).toBe(false)
+      expect(store.getState().entries[SHEET_SONG_ID]?.removeError).toMatchObject({
+        field: 'key',
+        error: { code: 'INTERNAL' }
+      })
+    })
+
+    it('setVerified: marca y desmarca sin cambiar el valor; o el error con el valor', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const verified = sheetWith(before, {
+        song: { ...before.song, updatedAt: LATER },
+        fields: { key: [{ ...sourceKey, verifiedAt: LATER }] }
+      })
+      const setFieldValueVerified = vi
+        .fn<Songs['setFieldValueVerified']>()
+        .mockResolvedValueOnce(ok(verified))
+        .mockRejectedValueOnce(new Error('puente'))
+      const { store, fake } = await loaded({ setFieldValueVerified })
+
+      const verifying = store.getState().setVerified(SHEET_SONG_ID, sourceKey.id, true)
+      expect(store.getState().entries[SHEET_SONG_ID]?.verifyingValueId).toBe(sourceKey.id)
+      expect(await verifying).toBe(true)
+      expect(fake.songs.setFieldValueVerified).toHaveBeenCalledWith({
+        songId: SHEET_SONG_ID,
+        valueId: sourceKey.id,
+        verified: true
+      })
+      expect(store.getState().entries[SHEET_SONG_ID]).toMatchObject({
+        view: { sheet: verified },
+        verifyingValueId: null
+      })
+
+      expect(await store.getState().setVerified(SHEET_SONG_ID, sourceKey.id, false)).toBe(false)
+      expect(store.getState().entries[SHEET_SONG_ID]?.verifyError).toEqual({
+        valueId: sourceKey.id,
+        error: null
+      })
+    })
+
+    it('updateHeader: guarda la cabecera, refresca la librería y propone volver a consultar si cambia el título', async () => {
+      const renamed = sheetWith(before, {
+        song: { ...before.song, title: 'Yesterday (Remastered)', updatedAt: LATER }
+      })
+      const updateHeader = vi.fn<Songs['updateHeader']>(() => Promise.resolve(ok(renamed)))
+      const { store, fake, onLibraryChanged } = await loaded({ updateHeader })
+      const input = {
+        id: SHEET_SONG_ID,
+        title: 'Yesterday (Remastered)',
+        artist: 'The Beatles',
+        album: 'Help!',
+        year: 1965
+      }
+
+      const saving = store.getState().updateHeader(input)
+      expect(store.getState().entries[SHEET_SONG_ID]?.savingHeader).toBe(true)
+      expect(await saving).toBe(true)
+      expect(fake.songs.updateHeader).toHaveBeenCalledExactlyOnceWith(input)
+      expect(store.getState().entries[SHEET_SONG_ID]).toMatchObject({
+        view: { sheet: renamed },
+        savingHeader: false,
+        suggestRefetch: true
+      })
+      expect(onLibraryChanged).toHaveBeenCalledTimes(1)
+
+      // Al volver a consultar, deja de proponerlo.
+      await store.getState().fetchFacts(SHEET_SONG_ID)
+      expect(store.getState().entries[SHEET_SONG_ID]?.suggestRefetch).toBe(false)
+    })
+
+    it('updateHeader: cambiar solo el álbum no propone volver a consultar; un error se guarda', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const updateHeader = vi
+        .fn<Songs['updateHeader']>()
+        .mockResolvedValueOnce(
+          ok(sheetWith(before, { song: { ...before.song, album: 'Help', updatedAt: LATER } }))
+        )
+        .mockResolvedValueOnce(err('INTERNAL'))
+      const { store } = await loaded({ updateHeader })
+      const input = {
+        id: SHEET_SONG_ID,
+        title: 'Yesterday',
+        artist: 'The Beatles',
+        album: 'Help',
+        year: 1965
+      }
+
+      expect(await store.getState().updateHeader(input)).toBe(true)
+      expect(store.getState().entries[SHEET_SONG_ID]?.suggestRefetch).toBe(false)
+      expect(await store.getState().updateHeader(input)).toBe(false)
+      expect(store.getState().entries[SHEET_SONG_ID]).toMatchObject({
+        savingHeader: false,
+        headerError: { code: 'INTERNAL' }
+      })
+    })
+
+    it('el evento de otra ventana con la edición actualiza la ficha y la librería', async () => {
+      const { store, fake, onLibraryChanged } = await loaded({})
+      fake.emit(edited)
+      expect(store.getState().entries[SHEET_SONG_ID]?.view).toEqual({
+        status: 'ready',
+        sheet: edited
+      })
+      expect(onLibraryChanged).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('la instancia por defecto vuelve a su estado inicial entre tests (setup.ts)', () => {
     expect(songSheetStore.getState().entries).toEqual({})
   })

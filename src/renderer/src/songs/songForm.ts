@@ -1,4 +1,5 @@
-import { SONG_TEXT_MAX_LENGTH } from '@shared/domain/song'
+import { SONG_TEXT_MAX_LENGTH, SongYearSchema } from '@shared/domain/song'
+import { CONTEXT_TEXT_MAX_LENGTH } from '@shared/domain/songSheet'
 import {
   BEAT_TYPES,
   MAX_TEMPO_BPM,
@@ -66,4 +67,46 @@ export function parseBpm(text: string): number | null {
 /** Denominador del compás elegido en el `<select>`, o `null`. */
 export function parseBeatType(text: string): BeatType | null {
   return BEAT_TYPES.find((beatType) => String(beatType) === text) ?? null
+}
+
+// --- Corregir la ficha (P3, SONA-36) ----------------------------------------------
+
+/** Motivo por el que un texto opcional (álbum) no es válido. Vacío es válido (sin álbum). */
+export type OptionalSongTextError = Exclude<SongTextError, 'required'>
+
+/** Valida un álbum **ya recortado**: vacío vale (`null` en la entrada). `null` si es válido. */
+export function validateOptionalSongText(text: string): OptionalSongTextError | null {
+  if (text.length === 0) return null
+  const error = validateSongText(text)
+  return error === 'required' ? null : error
+}
+
+/** Primer y último año admitidos (cuatro cifras, `SongYearSchema`). */
+export const MIN_SONG_YEAR = 1000
+export const MAX_SONG_YEAR = 9999
+
+/**
+ * Año escrito por la usuaria: `null` si está vacío (sin año), el número si es
+ * válido o `undefined` si no lo es.
+ */
+export function parseYear(text: string): number | null | undefined {
+  const trimmed = text.trim()
+  if (trimmed === '') return null
+  if (!/^\d{4}$/.test(trimmed)) return undefined
+  const year = Number(trimmed)
+  return SongYearSchema.safeParse(year).success ? year : undefined
+}
+
+/** Motivo por el que un texto de contexto no es válido. */
+export type ContextTextError = 'required' | 'tooLong' | 'controlCharacters'
+
+/** Caracteres de control salvo tabulador y saltos de línea (como `ContextTextInputSchema`). */
+const CONTROL_CHARACTERS_EXCEPT_NEWLINES = /[^\P{Cc}\t\n\r]/u
+
+/** Valida un texto de contexto **ya recortado** (`trim`). `null` si es válido. */
+export function validateContextText(text: string): ContextTextError | null {
+  if (text.length === 0) return 'required'
+  if (text.length > CONTEXT_TEXT_MAX_LENGTH) return 'tooLong'
+  if (CONTROL_CHARACTERS_EXCEPT_NEWLINES.test(text)) return 'controlCharacters'
+  return null
 }

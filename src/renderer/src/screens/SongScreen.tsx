@@ -1,21 +1,28 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useParams } from 'react-router'
 import { SongIdInputSchema } from '@shared/domain/song'
-import type { SongSheet } from '@shared/domain/songSheet'
+import type { SheetSong, SongSheet } from '@shared/domain/songSheet'
 import { useFormatters } from '../i18n/format'
 import { useErrorMessage } from '../lib/errorMessages'
 import { paths } from '../router/paths'
 import { Page } from '../shell/Page'
+import { SheetAnnouncerContext, useSheetAnnouncer } from '../songs/sheetAnnouncer'
 import { SheetSections } from '../songs/SheetSections'
+import { SongHeaderEditor } from '../songs/SongHeaderEditor'
 import { describeSheetChange, httpsUrl, isOffline } from '../songs/sheetState'
 import { songFromLocationState } from '../songs/songLocationState'
 import { Spoken } from '../songs/Spoken'
-import { selectSheetEntry, useSongSheets, type SheetEntry } from '../stores/songSheetStore'
+import {
+  selectSheetEntry,
+  songSheetStore,
+  useSongSheets,
+  type SheetEntry
+} from '../stores/songSheetStore'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { ExternalLink } from '../ui/ExternalLink'
-import { RefreshCw } from '../ui/icons'
+import { Pencil, RefreshCw } from '../ui/icons'
 
 /** Los ids de canción son UUID (ADR 0002): con otra cosa no se pregunta a `main`. */
 function isSongId(songId: string): boolean {
@@ -43,9 +50,17 @@ interface HeaderSong {
 
 /**
  * Cabecera (P3): artista (o "Composición propia"); debajo, álbum · año ·
- * duración y el enlace a la grabación de MusicBrainz si la hay.
+ * duración y el enlace a la grabación de MusicBrainz si la hay. Rotulado como
+ * "Grabación en MusicBrainz": tras corregir el título ya no es su fuente.
  */
-function SongHeader({ song }: { song: HeaderSong }): React.JSX.Element {
+function SongHeader({
+  song,
+  children
+}: {
+  song: HeaderSong
+  /** Acción tras los datos (el botón "Editar"). */
+  children?: React.ReactNode
+}): React.JSX.Element {
   const { t } = useTranslation('song')
   const fmt = useFormatters()
   const details: { key: string; content: React.ReactNode }[] = []
@@ -82,7 +97,63 @@ function SongHeader({ song }: { song: HeaderSong }): React.JSX.Element {
           <ExternalLink href={musicBrainz}>{t('header.musicBrainz')}</ExternalLink>
         </p>
       )}
+      {children}
     </div>
+  )
+}
+
+/**
+ * Cabecera con "Editar" (SONA-36, H-032 CA1): el formulario sustituye a los
+ * datos en su sitio, bajo el `<h1>` (que no cambia de elemento). El foco va
+ * al título al abrir y vuelve a "Editar" al guardar o cancelar.
+ */
+function EditableSongHeader({ song }: { song: SheetSong }): React.JSX.Element {
+  const { t } = useTranslation('song')
+  const announce = useSheetAnnouncer()
+  const [editing, setEditing] = useState(false)
+  const editButtonRef = useRef<HTMLButtonElement>(null)
+  const focusEditButton = useRef(false)
+
+  useEffect(() => {
+    if (focusEditButton.current && editButtonRef.current) {
+      focusEditButton.current = false
+      editButtonRef.current.focus()
+    }
+  })
+
+  if (editing) {
+    return (
+      <div className="-mt-2">
+        <SongHeaderEditor
+          song={song}
+          onClose={(saved) => {
+            focusEditButton.current = true
+            setEditing(false)
+            if (!saved) return
+            // Si hay que volver a consultar las fuentes, se dice también (el aviso no se anuncia solo).
+            const { suggestRefetch } = selectSheetEntry(song.id)(songSheetStore.getState())
+            announce(
+              suggestRefetch
+                ? `${t('announce.headerSaved')} ${t('header.refetchSuggestion')}`
+                : t('announce.headerSaved')
+            )
+          }}
+        />
+      </div>
+    )
+  }
+  return (
+    <SongHeader song={song}>
+      <div>
+        <Button ref={editButtonRef} variant="quiet" icon={Pencil} onClick={() => setEditing(true)}>
+          {/* Se ve "Editar"; se oye qué se edita (contiene lo visible, WCAG 2.5.3). */}
+          <span aria-hidden="true">{t('header.edit')}</span>
+          <span className="sr-only">
+            {t(song.kind === 'cover' ? 'header.editName.cover' : 'header.editName.original')}
+          </span>
+        </Button>
+      </div>
+    </SongHeader>
   )
 }
 
@@ -134,6 +205,15 @@ function SourceFetchBar({ sheet, entry }: { sheet: SongSheet; entry: SheetEntry 
           {errorMessage(entry.factsError).text}
         </Alert>
       )}
+      {entry.suggestRefetch && !busy && (
+        <Alert
+          tone="info"
+          live="off"
+          action={<Button onClick={refetch}>{t('fetch.refetch')}</Button>}
+        >
+          {t('header.refetchSuggestion')}
+        </Alert>
+      )}
       {!busy && isOffline(sourceFetch) && (
         <Alert tone="info" live="off">
           {t('fetch.offline')}
@@ -148,7 +228,9 @@ function SourceFetchBar({ sheet, entry }: { sheet: SongSheet; entry: SheetEntry 
  * datos o cuando termina la consulta, no con cada evento (sin saturar). Se
  * calcula durante el render, comparando con la ficha anterior.
  */
-function useSheetAnnouncement(sheet: SongSheet | null): string {
+function useSheetAnnouncement(
+  sheet: SongSheet | null
+): [message: string, announce: (message: string) => void] {
   const { t } = useTranslation('song')
   const fmt = useFormatters()
   const [previous, setPrevious] = useState(sheet)
@@ -173,7 +255,7 @@ function useSheetAnnouncement(sheet: SongSheet | null): string {
       setMessage(parts.join(' '))
     }
   }
-  return message
+  return [message, setMessage]
 }
 
 /**
@@ -204,7 +286,8 @@ export function SongScreen(): React.JSX.Element {
 
   const view = valid ? entry.view : { status: 'notFound' as const }
   const sheet = view.status === 'ready' ? view.sheet : null
-  const announcement = useSheetAnnouncement(sheet)
+  const [announcement, setAnnouncement] = useSheetAnnouncement(sheet)
+  const announce = useCallback((message: string) => setAnnouncement(message), [setAnnouncement])
 
   function retry(): void {
     titleRef.current?.focus()
@@ -234,9 +317,11 @@ export function SongScreen(): React.JSX.Element {
     case 'ready':
       return (
         <Page title={view.sheet.song.title} titleRef={titleRef} className="wrap-break-word">
-          <SongHeader song={view.sheet.song} />
-          <SourceFetchBar sheet={view.sheet} entry={entry} />
-          <SheetSections sheet={view.sheet} />
+          <SheetAnnouncerContext value={announce}>
+            <EditableSongHeader song={view.sheet.song} />
+            <SourceFetchBar sheet={view.sheet} entry={entry} />
+            <SheetSections sheet={view.sheet} />
+          </SheetAnnouncerContext>
           {liveRegion}
         </Page>
       )

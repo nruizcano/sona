@@ -1,5 +1,6 @@
 import type { LyricsValue } from '@shared/domain/songFacts'
 import type {
+  EditableSheetField,
   SheetFieldName,
   SheetSourceName,
   SongSheet,
@@ -125,3 +126,11 @@ export function lyricsText(lyrics: LyricsValue): string | null {
 export function httpsUrl(url: string | null): `https://${string}` | null {
   return url?.startsWith('https://') ? (url as `https://${string}`) : null
 }
+
+/** Nombre del dato en los textos (`song.edit.*`); `context.about` no vale como clave de i18next. */
+export const FIELD_TEXT_ID = {
+  key: 'key',
+  tempo: 'tempo',
+  timeSignature: 'timeSignature',
+  'context.about': 'about'
+} as const satisfies Record<EditableSheetField, string>

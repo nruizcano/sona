@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LibraryArrangement } from '@shared/domain/library'
@@ -8,18 +8,28 @@ import type {
   LyricsValue,
   TimeSignatureValue
 } from '@shared/domain/songFacts'
-import type { SheetSourceName, SongSheet, SourceFailure } from '@shared/domain/songSheet'
+import type {
+  EditableSheetField,
+  SheetSourceName,
+  SongSheet,
+  SourceFailure
+} from '@shared/domain/songSheet'
 import { useFormatters } from '../i18n/format'
 import { useLocale } from '../i18n/useLocale'
 import { useMusicFormatter } from '../i18n/useMusicFormatter'
 import { formatLastEdited } from '../library/lastEdited'
 import { Alert } from '../ui/Alert'
+import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { ExternalLink } from '../ui/ExternalLink'
+import { Pencil, Plus } from '../ui/icons'
+import { useSheetAnnouncer } from './sheetAnnouncer'
+import { AboutEditor, KeyEditor, TempoEditor, TimeSignatureEditor } from './SheetFieldEditors'
 import { SheetFieldValues, type SheetValueLike } from './SheetFieldValues'
-import { httpsUrl, lyricsText, sourceStatus, type SourceStatus } from './sheetState'
+import { FIELD_TEXT_ID, httpsUrl, lyricsText, sourceStatus, type SourceStatus } from './sheetState'
 import { beatUnitOf } from './songFacts'
 import { Spoken } from './Spoken'
+import { useSongSheets } from '../stores/songSheetStore'
 
 // --- Piezas comunes ---------------------------------------------------------------
 
@@ -95,6 +105,15 @@ function EmptyValue({
   return <p className="text-muted">{pending ? t('pending', { source }) : children}</p>
 }
 
+/** Cómo se edita un dato (SONA-36). */
+interface FieldEdit {
+  field: EditableSheetField
+  /** "Quitar mi edición" en el valor de la autora (no en composiciones). */
+  canRemoveEdit: boolean
+  /** Formulario de edición; `close(saved)` vuelve al modo lectura. */
+  renderEditor: (close: (saved: boolean) => void) => ReactNode
+}
+
 interface FieldProps<V> {
   songId: string
   /** Encabezado del dato (`<h3>`), o nada si la sección tiene un solo dato. */
@@ -105,8 +124,28 @@ interface FieldProps<V> {
   source: SheetSourceName
   empty: string
   showSourceLink?: boolean
+  /** Dato editable (con `label`): botón "Editar" (o "Añadir" si está vacío) y formulario en el sitio. */
+  edit?: FieldEdit
 }
 
+/** Pinta el formulario de un dato (`FieldEdit.renderEditor`). */
+function FieldEditorSlot({
+  render,
+  onClose
+}: {
+  render: FieldEdit['renderEditor']
+  onClose: (saved: boolean) => void
+}): React.JSX.Element {
+  return <>{render(onClose)}</>
+}
+
+/**
+ * Un dato de la ficha. Si es editable, "Editar" (o "Añadir") junto a su
+ * encabezado cambia los valores por el formulario en el mismo sitio (edición
+ * en línea): se sigue viendo la sección y el dato, y el foco no salta lejos.
+ * El foco va al primer control al abrir y vuelve al botón al guardar o
+ * cancelar (también con `Escape`).
+ */
 function Field<V>({
   songId,
   label,
@@ -115,9 +154,34 @@ function Field<V>({
   pending,
   source,
   empty,
-  showSourceLink
+  showSourceLink,
+  edit
 }: FieldProps<V>): React.JSX.Element {
+  const { t } = useTranslation('song')
+  const announce = useSheetAnnouncer()
   const headingId = useId()
+  const [editing, setEditing] = useState(false)
+  const editButtonRef = useRef<HTMLButtonElement>(null)
+  /** Al volver al modo lectura (o tras quitar la edición), el foco va a "Editar". */
+  const focusEditButton = useRef(false)
+  const clearError = useSongSheets((state) => state.clearError)
+
+  useEffect(() => {
+    if (focusEditButton.current && editButtonRef.current) {
+      focusEditButton.current = false
+      editButtonRef.current.focus()
+    }
+  })
+
+  function close(saved: boolean): void {
+    focusEditButton.current = true
+    setEditing(false)
+    if (saved && label) announce(t('announce.saved', { field: label }))
+  }
+
+  const textId = edit ? FIELD_TEXT_ID[edit.field] : null
+  const hasValues = values.length > 0
+
   return (
     <div
       role={label ? 'group' : undefined}
@@ -125,16 +189,48 @@ function Field<V>({
       className="flex flex-col gap-2"
     >
       {label && (
-        <h3 id={headingId} className="font-strong">
-          {label}
-        </h3>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h3 id={headingId} className="font-strong">
+            {label}
+          </h3>
+          {edit && textId && !editing && (
+            <Button
+              ref={editButtonRef}
+              variant="quiet"
+              icon={hasValues ? Pencil : Plus}
+              onClick={() => {
+                clearError(songId, 'saveError')
+                setEditing(true)
+              }}
+            >
+              {/* Se ve "Editar"; se oye "Editar tonalidad" (contiene lo visible, WCAG 2.5.3). */}
+              <span aria-hidden="true">{hasValues ? t('edit.edit') : t('edit.add')}</span>
+              <span className="sr-only">
+                {hasValues ? t(`edit.editName.${textId}`) : t(`edit.addName.${textId}`)}
+              </span>
+            </Button>
+          )}
+        </div>
       )}
-      {values.length > 0 ? (
+      {edit && editing ? (
+        <FieldEditorSlot render={edit.renderEditor} onClose={close} />
+      ) : hasValues ? (
         <SheetFieldValues
           songId={songId}
           values={values}
           renderValue={renderValue}
           showSourceLink={showSourceLink}
+          editable={
+            edit && label
+              ? {
+                  field: edit.field,
+                  label,
+                  canRemoveEdit: edit.canRemoveEdit,
+                  // El botón "Editar" sigue montado: recibe el foco en seguida.
+                  onEditRemoved: () => editButtonRef.current?.focus()
+                }
+              : undefined
+          }
         />
       ) : (
         <EmptyValue pending={pending} source={source}>
@@ -147,6 +243,11 @@ function Field<V>({
 
 // --- Secciones ---------------------------------------------------------------------
 
+/** Valor elegido de un dato (el primero, lo garantiza `main`), o `null` si está vacío. */
+function selectedValue<V>(values: readonly SheetValueLike<V>[]): V | null {
+  return (values.find((value) => value.isSelected) ?? values[0])?.value ?? null
+}
+
 /** Datos musicales (tonalidad, tempo y compás), de GetSongBPM o de la autora. */
 function MusicalDataSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
   const { t } = useTranslation('song')
@@ -155,9 +256,10 @@ function MusicalDataSection({ sheet }: { sheet: SongSheet }): React.JSX.Element 
   const status = sourceStatus(sheet.sourceFetch, source)
   const { key, tempo, timeSignature } = sheet.fields
   // El pulso del tempo depende del compás elegido (negra con puntillo en 6/8).
-  const selectedTime = timeSignature.find((value) => value.isSelected)?.value ?? null
+  const selectedTime = selectedValue(timeSignature)
   const beatUnit = selectedTime ? beatUnitOf(selectedTime) : { base: 4 as const, dots: 0 as const }
   const id = sheet.song.id
+  const canRemoveEdit = sheet.song.kind === 'cover'
 
   return (
     <SheetSection title={t('sections.musicalData')} busy={status.pending}>
@@ -174,6 +276,13 @@ function MusicalDataSection({ sheet }: { sheet: SongSheet }): React.JSX.Element 
         pending={status.pending}
         source={source}
         empty={t('empty.field')}
+        edit={{
+          field: 'key',
+          canRemoveEdit,
+          renderEditor: (close) => (
+            <KeyEditor songId={id} current={selectedValue(key)} onClose={close} />
+          )
+        }}
       />
       <Field
         songId={id}
@@ -190,6 +299,18 @@ function MusicalDataSection({ sheet }: { sheet: SongSheet }): React.JSX.Element 
         pending={status.pending}
         source={source}
         empty={t('empty.field')}
+        edit={{
+          field: 'tempo',
+          canRemoveEdit,
+          renderEditor: (close) => (
+            <TempoEditor
+              songId={id}
+              current={selectedValue(tempo)}
+              timeSignature={selectedTime}
+              onClose={close}
+            />
+          )
+        }}
       />
       <Field
         songId={id}
@@ -199,6 +320,17 @@ function MusicalDataSection({ sheet }: { sheet: SongSheet }): React.JSX.Element 
         pending={status.pending}
         source={source}
         empty={t('empty.field')}
+        edit={{
+          field: 'timeSignature',
+          canRemoveEdit,
+          renderEditor: (close) => (
+            <TimeSignatureEditor
+              songId={id}
+              current={selectedValue(timeSignature)}
+              onClose={close}
+            />
+          )
+        }}
       />
     </SheetSection>
   )
@@ -328,6 +460,13 @@ function ContextSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
         empty={t('empty.context')}
         // Las fuentes van con el texto (lista "Fuentes"): no se repite el enlace.
         showSourceLink={false}
+        edit={{
+          field: 'context.about',
+          canRemoveEdit: sheet.song.kind === 'cover',
+          renderEditor: (close) => (
+            <AboutEditor songId={sheet.song.id} current={selectedValue(values)} onClose={close} />
+          )
+        }}
       />
     </SheetSection>
   )

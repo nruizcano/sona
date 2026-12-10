@@ -13,6 +13,7 @@ export const ui = {
   },
   provenance: {
     ai: 'AI, to be checked',
+    aiVerified: 'AI, checked',
     user: 'Edited by me',
     source: 'Source:'
   },

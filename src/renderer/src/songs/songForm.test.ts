@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { SONG_TEXT_MAX_LENGTH } from '@shared/domain/song'
-import { parseBeats, parseBeatType, parseBpm, validateSongText } from './songForm'
+import { CONTEXT_TEXT_MAX_LENGTH } from '@shared/domain/songSheet'
+import {
+  parseBeats,
+  parseBeatType,
+  parseBpm,
+  parseYear,
+  validateContextText,
+  validateOptionalSongText,
+  validateSongText
+} from './songForm'
 
 describe('validateSongText', () => {
   it('acepta un texto de 1 a SONG_TEXT_MAX_LENGTH caracteres', () => {
@@ -43,5 +52,30 @@ describe('parseBeatType', () => {
   it('solo los denominadores admitidos', () => {
     expect(parseBeatType('8')).toBe(8)
     expect(parseBeatType('3')).toBeNull()
+  })
+})
+
+describe('corregir la ficha (SONA-36)', () => {
+  it('validateOptionalSongText: vacío vale; los demás errores, como el título', () => {
+    expect(validateOptionalSongText('')).toBeNull()
+    expect(validateOptionalSongText('Help!')).toBeNull()
+    expect(validateOptionalSongText('a'.repeat(SONG_TEXT_MAX_LENGTH + 1))).toBe('tooLong')
+    expect(validateOptionalSongText('Help\t!')).toBe('controlCharacters')
+  })
+
+  it('parseYear: vacío es null; cuatro cifras de 1000 a 9999; lo demás, no válido', () => {
+    expect(parseYear('  ')).toBeNull()
+    expect(parseYear(' 1965 ')).toBe(1965)
+    expect(parseYear('65')).toBeUndefined()
+    expect(parseYear('0999')).toBeUndefined()
+    expect(parseYear('19a5')).toBeUndefined()
+    expect(parseYear('1965.5')).toBeUndefined()
+  })
+
+  it('validateContextText: obligatorio, con párrafos, sin otros caracteres de control', () => {
+    expect(validateContextText('')).toBe('required')
+    expect(validateContextText('Uno.\n\nDos.\r\n\tTres.')).toBeNull()
+    expect(validateContextText('a'.repeat(CONTEXT_TEXT_MAX_LENGTH + 1))).toBe('tooLong')
+    expect(validateContextText('Uno\u0007')).toBe('controlCharacters')
   })
 })
