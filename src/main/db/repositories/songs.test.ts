@@ -117,6 +117,7 @@ describe('createSongsRepository', () => {
         confidence: null,
         isSelected: true,
         verifiedAt: null,
+        userSelectedAt: null,
         fetchedAt: NOW.toISOString(),
         aiUsageId: null,
         locale: null

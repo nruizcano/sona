@@ -76,7 +76,7 @@ const isBeatType = (value: number): value is BeatType =>
   (BEAT_TYPES as readonly number[]).includes(value)
 
 /** Tonalidad desnormalizada (`key_tonic`, `key_mode`) → valor (`null` si falta o no es válida). */
-function toKey(tonic: string | null, mode: string | null): KeyValue | null {
+export function toKey(tonic: string | null, mode: string | null): KeyValue | null {
   return tonic !== null && mode !== null && isMode(mode) ? { tonic, mode } : null
 }
 
@@ -105,7 +105,7 @@ function toSummary(row: SongRow): SongSummary {
 const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 /** Arreglos: última edición descendente; a igualdad, nombre normalizado y id ascendentes. */
-function compareArrangements(
+export function compareArrangements(
   a: { updatedAt: string; nameNorm: string; id: string },
   b: { updatedAt: string; nameNorm: string; id: string }
 ): number {

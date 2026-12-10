@@ -97,6 +97,29 @@ describe('createSonaApi: songs (SONA-24)', () => {
     ])
   })
 
+  it('getSheet, fetchSheetFacts y selectFieldValue (SONA-35) envían la entrada tal cual', async () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    const id = '0b6f8a52-3c1d-4e2f-9a7b-5c4d3e2f1a0b'
+    const valueId = '5f0c2d1e-8a7b-4c3d-9e1f-2a3b4c5d6e7f'
+    await api.songs.getSheet({ id })
+    await api.songs.fetchSheetFacts({ id })
+    await api.songs.selectFieldValue({ songId: id, valueId })
+    expect(transport.invoke.mock.calls).toEqual([
+      ['songs:getSheet', { id }],
+      ['songs:fetchSheetFacts', { id }],
+      ['songs:selectFieldValue', { songId: id, valueId }]
+    ])
+  })
+
+  it('onSheetChanged (SONA-35) se suscribe a songs:sheetChanged', () => {
+    const transport = fakeTransport()
+    const api = createSonaApi(transport)
+    const unsubscribe = api.songs.onSheetChanged(() => undefined)
+    expect(transport.on).toHaveBeenCalledWith('songs:sheetChanged', expect.any(Function))
+    expect(typeof unsubscribe).toBe('function')
+  })
+
   it('list (SONA-25) se llama sin argumento', async () => {
     const transport = fakeTransport()
     const api = createSonaApi(transport)

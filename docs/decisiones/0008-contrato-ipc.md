@@ -1,6 +1,6 @@
 # 0008 — Contrato IPC: esquemas con zod, sobre de resultado y errores tipados
 Estado: aceptada
-Fecha: 2026-12-04 (propuesta), 2026-12-05 (aceptación)
+Fecha: 2026-12-04 (propuesta), 2026-12-05 (aceptación), 2026-12-10 (precisión: evento de hecho con el estado completo en D6, SONA-35)
 
 > Documento del agente `arquitecto`. Concreta el "contrato IPC tipado" de la ADR 0001 (D8) y la librería de esquemas que dejaron pendiente las ADRs 0002 (D5, `saveDocument`) y 0006 (D10, errores tipados y evento `ai.spendChanged`).
 > Versiones y descargas consultadas el 2026-12-04 con `npm view` y `api.npmjs.org` (última semana). Comportamiento de zod 4.6.7 comprobado con un script en una carpeta temporal (fuera del repo) ejecutado con el Node 24.23 de Electron 45.6.1.
@@ -277,6 +277,23 @@ Reglas:
   3. El resultado final llega por la promesa del `invoke` (con el mismo sobre).
   4. Para cancelar: canal `<dominio>:cancel` con `{ operationId }`. `main` guarda un `AbortController` por `operationId` y la operación termina con `CANCELLED`.
 - **Flujos binarios** (bloques de audio de la ADR 0007): se harán con `MessagePort` y quedan **fuera de este contrato**. Los definirá la ADR de la F2, también con validación en `main` (tipo `Float32Array` y `takeId` UUID).
+
+> **Precisión (2026-12-10, SONA-35): evento de hecho con el estado completo frente a progreso por operación.** "Rellenar la ficha" aparecía arriba como ejemplo de `…Progress`; se resuelve con el otro patrón, que ya usaba `ai:spendChanged`. Los dos son válidos y se elige así:
+>
+> | | **Evento de hecho con el estado completo** (`<dominio>:<recurso>Changed`) | **Progreso por operación** (`<dominio>:<operación>Progress` + `operationId`) |
+> |---|---|---|
+> | Cuándo | La operación cambia el estado **guardado** de un recurso con id que una pantalla muestra (ficha, gasto), y el avance se puede expresar como parte de ese estado (`sourceFetch.status = 'fetching'`, fuentes pendientes). | El resultado no es el estado de un recurso guardado (un fichero exportado, un documento importado que aún no existe), o cada llamada es distinta aunque sea sobre lo mismo, o hace falta **cancelar**. |
+> | Concurrencia | Una operación por recurso: una segunda llamada recibe la misma promesa. | Varias a la vez, cada una con su `operationId`. |
+> | Navegación | El estado sobrevive: una pantalla que se monta a mitad lo recupera con el canal de lectura (`songs:getSheet` incluye `fetching`). | El progreso solo lo ve quien lanzó la operación. |
+> | Ejemplos | `songs:sheetChanged`, `ai:spendChanged`. | Importar y exportar (ADR 0005), generar con IA con *streaming* si se quiere cancelar (ADR 0006). |
+>
+> Reglas del evento de hecho:
+> - El *payload* es el **estado completo** (mismo esquema que la salida del canal de lectura), nunca un delta: gana el último que llega. Lleva el id del recurso (`sheet.song.id`) y el renderer **descarta** los de otros recursos.
+> - El renderer se suscribe **antes** de llamar al canal de lectura, para no perder un cambio entre medias.
+> - `main` lo emite tras **cada** cambio guardado o de estado visible: al empezar, tras cada paso guardado, al terminar, al fallar (vuelve a lo guardado) y tras cada acción de la autora que cambie el recurso. Si el recurso ya no existe, no emite.
+> - La promesa del `invoke` devuelve el estado final (igual que el último evento) o el error tipado.
+> - Sin cancelación mientras cada paso tenga su propio límite de tiempo (los clientes HTTP de las fuentes lo tienen). Si algún día hace falta, canal `<dominio>:cancel<Operación>` con el **id del recurso**, no un `operationId`.
+> - El tamaño del estado debe ser razonable para enviarlo varias veces por operación (la ficha con letra y contexto, decenas de KB: sin problema). Si no lo es, se usa `…Progress`.
 
 ### D7. Renderer (resumen para `front`)
 

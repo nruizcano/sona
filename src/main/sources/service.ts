@@ -9,8 +9,8 @@
  *
  * Cada valor lleva su procedencia (fuente, URL y fecha) y está listo para
  * guardarse en `song_field_values` con `toSongFieldValueInsert` (ADR 0002 D1).
- * Guardarlo en una canción es cosa del flujo de búsqueda y de la ficha (otros
- * tickets): este servicio no escribe en `songs` ni en `song_field_values`.
+ * Guardarlo en una canción es cosa de la ficha (`src/main/songs/sheetService.ts`,
+ * SONA-35): este servicio no escribe en `songs` ni en `song_field_values`.
  */
 import type { Locale } from '@shared/i18n/locales'
 import type { KeyValue, TempoValue, TimeSignatureValue } from '@shared/domain/songFacts'
@@ -73,11 +73,31 @@ export interface SongFactsResult {
   failures: SourceFailure[]
 }
 
+/** Lo que ha dado una fuente: sus valores o su fallo. */
+export interface SourceFactsResult {
+  source: ExternalSourceName
+  values: SourcedFieldValue[]
+  /** `null` si la fuente ha respondido (aunque no tenga todos los datos). */
+  failure: SourceFailure | null
+}
+
+export interface FetchSongFactsOptions {
+  /**
+   * Se llama en cuanto responde (o falla) cada fuente, sin esperar a las demás
+   * (carga progresiva de la ficha, H-030 CA2). Si lanza, `fetchSongFacts`
+   * termina con ese error (p. ej. un fallo de la BD al guardar).
+   */
+  onSourceSettled?: (result: SourceFactsResult) => void
+}
+
 export interface SongSourcesService {
   /** @throws SourceError */
   searchRecordings(query: RecordingSearchQuery): Promise<Sourced<MusicBrainzRecording>[]>
-  /** Nunca lanza por una fuente: los fallos van en `failures`. */
-  fetchSongFacts(query: SongFactsQuery): Promise<SongFactsResult>
+  /**
+   * Nunca lanza por una fuente: los fallos van en `failures`. Solo lanza si
+   * lanza `onSourceSettled`.
+   */
+  fetchSongFacts(query: SongFactsQuery, options?: FetchSongFactsOptions): Promise<SongFactsResult>
 }
 
 export interface SongSourcesServiceDeps {
@@ -98,54 +118,66 @@ export function createSongSourcesService(deps: SongSourcesServiceDeps): SongSour
   return {
     searchRecordings: (query) => deps.musicBrainz.searchRecordings(query),
 
-    async fetchSongFacts({ title, artist, album, durationMs }) {
-      const values: SourcedFieldValue[] = []
-      const failures: SourceFailure[] = []
+    async fetchSongFacts({ title, artist, album, durationMs }, options = {}) {
+      /** Espera a la fuente, convierte su respuesta o su fallo y avisa en cuanto lo tiene. */
+      async function settle<T>(
+        source: ExternalSourceName,
+        request: () => Promise<T>,
+        toValues: (response: T) => SourcedFieldValue[]
+      ): Promise<SourceFactsResult> {
+        let result: SourceFactsResult
+        try {
+          result = { source, values: toValues(await request()), failure: null }
+        } catch (error) {
+          result = { source, values: [], failure: failure(error, source) }
+        }
+        options.onSourceSettled?.(result)
+        return result
+      }
 
-      const [bpm, lyrics, context] = await Promise.allSettled([
-        deps.getSongBpm.findSong({ title, artist }),
-        deps.lrclib.getLyrics({ title, artist, album, durationMs }),
-        deps.wikipedia.getSongContext({ title, artist, locale: deps.getLocale() })
+      // El orden del resultado es siempre el mismo (GetSongBPM, LRCLIB,
+      // Wikipedia), aunque respondan en otro.
+      const results = await Promise.all([
+        settle(
+          'GetSongBPM',
+          () => deps.getSongBpm.findSong({ title, artist }),
+          ({ value: facts, provenance }) => {
+            const base = { provenance, locale: null, citations: null }
+            const values: SourcedFieldValue[] = []
+            if (facts.key) values.push({ field: 'key', value: facts.key, ...base })
+            if (facts.tempo) values.push({ field: 'tempo', value: facts.tempo, ...base })
+            if (facts.timeSignature) {
+              values.push({ field: 'timeSignature', value: facts.timeSignature, ...base })
+            }
+            return values
+          }
+        ),
+        settle(
+          'LRCLIB',
+          () => deps.lrclib.getLyrics({ title, artist, album, durationMs }),
+          ({ value, provenance }) => [
+            { field: 'lyrics', value, provenance, locale: null, citations: null }
+          ]
+        ),
+        settle(
+          'Wikipedia',
+          () => deps.wikipedia.getSongContext({ title, artist, locale: deps.getLocale() }),
+          ({ value, provenance, locale }) => [
+            {
+              field: 'context.about',
+              value,
+              provenance,
+              locale,
+              citations: [{ url: provenance.sourceUrl, title: value.articleTitle }]
+            }
+          ]
+        )
       ])
 
-      if (bpm.status === 'fulfilled') {
-        const { value: facts, provenance } = bpm.value
-        const base = { provenance, locale: null, citations: null }
-        if (facts.key) values.push({ field: 'key', value: facts.key, ...base })
-        if (facts.tempo) values.push({ field: 'tempo', value: facts.tempo, ...base })
-        if (facts.timeSignature) {
-          values.push({ field: 'timeSignature', value: facts.timeSignature, ...base })
-        }
-      } else {
-        failures.push(failure(bpm.reason, 'GetSongBPM'))
+      return {
+        values: results.flatMap((result) => result.values),
+        failures: results.flatMap((result) => (result.failure ? [result.failure] : []))
       }
-
-      if (lyrics.status === 'fulfilled') {
-        values.push({
-          field: 'lyrics',
-          value: lyrics.value.value,
-          provenance: lyrics.value.provenance,
-          locale: null,
-          citations: null
-        })
-      } else {
-        failures.push(failure(lyrics.reason, 'LRCLIB'))
-      }
-
-      if (context.status === 'fulfilled') {
-        const { value, provenance, locale } = context.value
-        values.push({
-          field: 'context.about',
-          value,
-          provenance,
-          locale,
-          citations: [{ url: provenance.sourceUrl, title: value.articleTitle }]
-        })
-      } else {
-        failures.push(failure(context.reason, 'Wikipedia'))
-      }
-
-      return { values, failures }
     }
   }
 }
@@ -187,8 +219,8 @@ export interface SongSourcesDeps {
 
 /**
  * Crea los cuatro clientes (con una caché y un `User-Agent` comunes, y una cola
- * por fuente) y el servicio. Lo monta `src/main/index.ts`: hoy lo usa
- * `songs:searchRecordings` (SONA-28); `fetchSongFacts` llegará con la ficha (SONA-35).
+ * por fuente) y el servicio. Lo monta `src/main/index.ts`: lo usan
+ * `songs:searchRecordings` (SONA-28) y la ficha (`fetchSongFacts`, SONA-35).
  */
 export function createSongSources(deps: SongSourcesDeps): SongSourcesService {
   const now = deps.now ?? (() => new Date())

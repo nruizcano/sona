@@ -4,6 +4,7 @@ import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 import type { StoreApi } from 'zustand/vanilla'
 import { libraryFiltersStore } from '../stores/libraryFiltersStore'
+import { songSheetStore } from '../stores/songSheetStore'
 import { songsStore } from '../stores/songsStore'
 
 /**
@@ -20,4 +21,5 @@ afterEach(() => {
   vi.unstubAllGlobals()
   resetStore(libraryFiltersStore)
   resetStore(songsStore)
+  resetStore(songSheetStore)
 })

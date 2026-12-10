@@ -5,9 +5,8 @@ import { MODES } from '../music/format/types'
  * Valores de los datos musicales de la ficha (ADR 0002, `song_field_values.value`;
  * formato de `docs/musica/ficha.md` §2 y `docs/musica/terminologia.md` §4).
  *
- * Por ahora solo los tres que se introducen al crear una composición (H-021):
- * tonalidad, compás y tempo. Acordes, estructura, letra y contexto se añadirán
- * con sus historias.
+ * Tonalidad, compás y tempo (H-021), letra y contexto (SONA-35). Acordes y
+ * estructura se añadirán con sus historias (SONA-38).
  *
  * **Importa zod**: el preload no puede importarlo como valor (regla de ESLint).
  *
@@ -116,3 +115,53 @@ export const TempoValueSchema = z.object(tempoShape)
 export type TempoValue = z.infer<typeof TempoValueSchema>
 
 export const TempoInputSchema = z.strictObject(tempoShape)
+
+// --- Letra (H-034) --------------------------------------------------------------
+
+/**
+ * Letra de la canción (LRCLIB o pegada por la autora, SONA-37). **Solo para uso
+ * personal**: no se exporta ni se comparte (H-034 CA2). Al menos uno de los dos
+ * textos, salvo en instrumentales.
+ */
+export const LyricsValueSchema = z
+  .object({
+    /** Letra sin marcas de tiempo, o `null`. */
+    plain: z.string().min(1).nullable(),
+    /** Letra sincronizada en formato LRC (`[mm:ss.xx] línea`), o `null`. */
+    synced: z.string().min(1).nullable(),
+    /** La canción es instrumental (no tiene letra). */
+    instrumental: z.boolean()
+  })
+  .refine((lyrics) => lyrics.instrumental || lyrics.plain !== null || lyrics.synced !== null, {
+    message: 'Letra vacía'
+  })
+export type LyricsValue = z.infer<typeof LyricsValueSchema>
+
+// --- Contexto (H-035) -----------------------------------------------------------
+
+/**
+ * Enlace a una fuente: solo `https` (lo que guardan las fuentes y lo único que
+ * `main` abre en el navegador, `isSafeExternalUrl`). Así nunca llega a la
+ * interfaz un `javascript:` o un `file:`.
+ */
+export const HttpsUrlSchema = z.url({ protocol: /^https$/ })
+
+/**
+ * Texto de contexto de la canción («De qué trata»; Wikipedia en SONA-34). Las
+ * fuentes enlazadas van en las citas del valor (`citations`), no aquí. Se
+ * guarda en el idioma en que se obtuvo (`locale` del valor, ADR 0012 D9-D10).
+ *
+ * Los textos de la IA (SONA-40) podrán dejar a `null` el título del artículo,
+ * la descripción y la licencia.
+ */
+export const ContextTextValueSchema = z.object({
+  text: z.string().min(1),
+  /** Título del artículo de origen (Wikipedia), o `null`. */
+  articleTitle: z.string().min(1).nullable(),
+  /** Descripción corta («canción de Queen de 1975»), o `null`. */
+  description: z.string().min(1).nullable(),
+  /** Licencia del texto (Wikipedia: «CC BY-SA 4.0»), que se muestra junto a la fuente; o `null`. */
+  license: z.string().min(1).nullable(),
+  licenseUrl: HttpsUrlSchema.nullable()
+})
+export type ContextTextValue = z.infer<typeof ContextTextValueSchema>

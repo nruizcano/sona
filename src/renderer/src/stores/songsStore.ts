@@ -29,6 +29,13 @@ export interface SongsState {
    * varias peticiones a la vez, solo cuenta la última.
    */
   readonly load: () => Promise<void>
+  /**
+   * Vuelve a pedir la librería **solo si ya está cargada**, sin pasar por
+   * `loading` (no parpadea). La llama la ficha (SONA-35) cuando cambia algo
+   * que la librería copia (tonalidad elegida, título…). Si falla, se queda lo
+   * que había: P1 la vuelve a pedir igualmente al entrar.
+   */
+  readonly refresh: () => Promise<void>
 }
 
 export type SongsStore = StoreApi<SongsState>
@@ -44,7 +51,7 @@ export function createSongsStore({ sona }: SongsStoreDeps = DEFAULT_DEPS): Songs
   /** Número de la última petición: las respuestas anteriores se descartan. */
   let lastRequest = 0
 
-  return createStore<SongsState>()((set) => ({
+  return createStore<SongsState>()((set, get) => ({
     library: { status: 'loading' },
     load: async () => {
       const request = ++lastRequest
@@ -61,6 +68,18 @@ export function createSongsStore({ sona }: SongsStoreDeps = DEFAULT_DEPS): Songs
         library = { status: 'error', error: null }
       }
       if (request === lastRequest) set({ library })
+    },
+    refresh: async () => {
+      if (get().library.status !== 'ready') return
+      const request = ++lastRequest
+      try {
+        const result = await sona().songs.list()
+        if (result.ok && request === lastRequest) {
+          set({ library: { status: 'ready', library: result.value } })
+        }
+      } catch (error: unknown) {
+        console.error('[ipc] songs:list rechazada', error)
+      }
     }
   }))
 }

@@ -1,0 +1,254 @@
+import * as z from 'zod'
+import { SUPPORTED_LOCALES } from '../i18n/locales'
+import { LibraryArrangementSchema } from './library'
+import { MbidSchema, SONG_KINDS, SongDurationMsSchema, SongYearSchema } from './song'
+import {
+  ContextTextValueSchema,
+  HttpsUrlSchema,
+  KeyValueSchema,
+  LyricsValueSchema,
+  TempoValueSchema,
+  TimeSignatureValueSchema
+} from './songFacts'
+
+/**
+ * Ficha de canción (pantalla P3, SONA-35: H-030 y H-031).
+ *
+ * Cada dato de la ficha es una **lista de valores candidatos** con su
+ * procedencia (ADR 0002 D1, tabla `song_field_values`): si las fuentes no
+ * coinciden, hay varios y uno está elegido (H-031 CA2).
+ *
+ * **Importa zod**: el preload no puede importarlo como valor (regla de ESLint).
+ */
+
+// --- Vocabularios (iguales que los de `src/main/db/schema.ts`, lo comprueba un test) ---
+
+/** Datos de la ficha (`song_field_values.field`). */
+export const SONG_FIELDS = [
+  'key',
+  'tempo',
+  'timeSignature',
+  'chords',
+  'structure',
+  'lyrics',
+  'context.about',
+  'context.composition',
+  'context.trivia'
+] as const
+export type SongField = (typeof SONG_FIELDS)[number]
+
+/** De dónde sale un valor: una fuente externa, la IA o la autora. */
+export const PROVENANCE_KINDS = ['source', 'ai', 'user'] as const
+export type ProvenanceKind = (typeof PROVENANCE_KINDS)[number]
+
+/** Fuentes externas de datos de canciones (SONA-34). */
+export const EXTERNAL_SOURCE_NAMES = ['MusicBrainz', 'GetSongBPM', 'LRCLIB', 'Wikipedia'] as const
+export type ExternalSourceName = (typeof EXTERNAL_SOURCE_NAMES)[number]
+
+/**
+ * Por qué una fuente no ha dado sus datos. Iguales que `SOURCE_ERROR_CODES` de
+ * `src/main/sources/errors.ts`. No son errores IPC: van dentro de la ficha.
+ * - `NETWORK_ERROR`: sin conexión o tiempo agotado.
+ * - `SERVICE_UNAVAILABLE`: la fuente falla (5xx) o rechaza el cliente.
+ * - `RATE_LIMITED`: límite de peticiones de la fuente.
+ * - `NOT_FOUND`: la fuente no tiene la canción (letra: «No encontrada: pégala aquí»).
+ * - `INVALID_RESPONSE`: respuesta inesperada.
+ * - `NO_API_KEY` / `INVALID_API_KEY`: la fuente necesita clave (GetSongBPM).
+ */
+export const SOURCE_FAILURE_CODES = [
+  'NETWORK_ERROR',
+  'SERVICE_UNAVAILABLE',
+  'RATE_LIMITED',
+  'NOT_FOUND',
+  'INVALID_RESPONSE',
+  'NO_API_KEY',
+  'INVALID_API_KEY'
+] as const
+export type SourceFailureCode = (typeof SOURCE_FAILURE_CODES)[number]
+
+// --- Valores con procedencia --------------------------------------------------------
+
+/**
+ * Procedencia de un valor (H-031 CA1):
+ * - `source`: fuente con nombre y enlace al recurso (atribución).
+ * - `ai`: «IA, por verificar», con el modelo que lo generó (SONA-38, SONA-40).
+ * - `user`: «Editado por mí» (o introducido al crear una composición).
+ * Que esté verificado va aparte (`verifiedAt`): se puede verificar cualquier valor.
+ */
+export const SheetProvenanceSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('source'),
+    sourceName: z.enum(EXTERNAL_SOURCE_NAMES),
+    /** Página pública del recurso (`https`), o `null`. */
+    sourceUrl: HttpsUrlSchema.nullable()
+  }),
+  z.object({ kind: z.literal('ai'), model: z.string().min(1) }),
+  z.object({ kind: z.literal('user') })
+])
+export type SheetProvenance = z.infer<typeof SheetProvenanceSchema>
+
+/** Fuente citada por un texto (H-031 CA3, H-035 CA2). */
+export const CitationSchema = z.object({
+  url: HttpsUrlSchema,
+  title: z.string().min(1)
+})
+export type Citation = z.infer<typeof CitationSchema>
+
+/** Un valor candidato de un dato de la ficha, con su procedencia y su estado. */
+function sheetValueSchema<V extends z.ZodType>(value: V) {
+  return z.object({
+    /** Id del valor (`song_field_values.id`): sirve para elegirlo. */
+    id: z.uuid(),
+    value,
+    provenance: SheetProvenanceSchema,
+    /** Fuentes enlazadas (contexto), o `null`. */
+    citations: z.array(CitationSchema).nullable(),
+    /** 0..1 (IA), o `null`. */
+    confidence: z.number().min(0).max(1).nullable(),
+    /** Idioma de los textos libres (contexto); `null` en datos sin idioma (ADR 0012 D9-D10). */
+    locale: z.enum(SUPPORTED_LOCALES).nullable(),
+    /** Es el valor que se usa (uno por dato si hay valores, H-031 CA2). */
+    isSelected: z.boolean(),
+    /** Cuándo lo marcó la autora como verificado (H-032 CA3), o `null`. */
+    verifiedAt: z.iso.datetime().nullable(),
+    /** Cuándo se obtuvo de la fuente, se generó o lo escribió la autora. */
+    obtainedAt: z.iso.datetime()
+  })
+}
+
+/**
+ * Lista de valores de un dato. `main` garantiza que, si hay valores, uno está
+ * elegido, y los ordena: el elegido primero y después por prioridad de
+ * procedencia (la autora, lo verificado, las fuentes y la IA). El esquema solo
+ * exige que no haya más de uno elegido.
+ */
+function sheetFieldSchema<V extends z.ZodType>(value: V) {
+  return z
+    .array(sheetValueSchema(value))
+    .refine((values) => values.filter((v) => v.isSelected).length <= 1, {
+      message: 'Más de un valor elegido'
+    })
+}
+
+export const KeySheetValueSchema = sheetValueSchema(KeyValueSchema)
+export type KeySheetValue = z.infer<typeof KeySheetValueSchema>
+export const TempoSheetValueSchema = sheetValueSchema(TempoValueSchema)
+export type TempoSheetValue = z.infer<typeof TempoSheetValueSchema>
+export const TimeSignatureSheetValueSchema = sheetValueSchema(TimeSignatureValueSchema)
+export type TimeSignatureSheetValue = z.infer<typeof TimeSignatureSheetValueSchema>
+export const LyricsSheetValueSchema = sheetValueSchema(LyricsValueSchema)
+export type LyricsSheetValue = z.infer<typeof LyricsSheetValueSchema>
+export const ContextSheetValueSchema = sheetValueSchema(ContextTextValueSchema)
+export type ContextSheetValue = z.infer<typeof ContextSheetValueSchema>
+
+/**
+ * Datos de la ficha que ya tienen forma (SONA-35). Acordes, estructura y el
+ * resto del contexto se añadirán como claves nuevas con sus historias
+ * (SONA-38, SONA-40): añadir claves no rompe a quien lee.
+ */
+export const SheetFieldsSchema = z.object({
+  key: sheetFieldSchema(KeyValueSchema),
+  tempo: sheetFieldSchema(TempoValueSchema),
+  timeSignature: sheetFieldSchema(TimeSignatureValueSchema),
+  lyrics: sheetFieldSchema(LyricsValueSchema),
+  'context.about': sheetFieldSchema(ContextTextValueSchema)
+})
+export type SheetFields = z.infer<typeof SheetFieldsSchema>
+/** Datos de la ficha que devuelve `songs:getSheet` hoy. */
+export type SheetFieldName = keyof SheetFields
+
+// --- Cabecera y consulta a las fuentes ----------------------------------------------
+
+/** Cabecera de la ficha (P3): título, artista, álbum, año y duración. */
+export const SheetSongSchema = z.object({
+  id: z.uuid(),
+  kind: z.enum(SONG_KINDS),
+  title: z.string().min(1),
+  /** `null` en composiciones propias. */
+  artist: z.string().min(1).nullable(),
+  album: z.string().min(1).nullable(),
+  year: SongYearSchema.nullable(),
+  durationMs: SongDurationMsSchema.nullable(),
+  /** Grabación de MusicBrainz de la que salen título, artista, álbum, año y duración, o `null` (a mano). */
+  mbid: MbidSchema.nullable(),
+  /** Página de esa grabación en MusicBrainz (atribución de la cabecera), o `null`. */
+  musicBrainzUrl: HttpsUrlSchema.nullable(),
+  createdAt: z.iso.datetime(),
+  /** Última edición de la ficha por la autora (no cambia al consultar las fuentes). */
+  updatedAt: z.iso.datetime()
+})
+export type SheetSong = z.infer<typeof SheetSongSchema>
+
+/** Una fuente que no ha podido dar sus datos en la última consulta. */
+export const SourceFailureSchema = z.object({
+  source: z.enum(EXTERNAL_SOURCE_NAMES),
+  code: z.enum(SOURCE_FAILURE_CODES),
+  /** Espera que pidió la fuente antes de reintentar (solo `RATE_LIMITED`), o `null`. */
+  retryAfterMs: z.int().nonnegative().nullable()
+})
+export type SourceFailure = z.infer<typeof SourceFailureSchema>
+
+/**
+ * Fuentes que consulta la ficha y los datos que da cada una. Con esto la
+ * interfaz sabe qué secciones siguen cargando mientras la fuente está en
+ * `pendingSources` (H-030 CA2).
+ */
+export const SHEET_SOURCE_FIELDS = {
+  GetSongBPM: ['key', 'tempo', 'timeSignature'],
+  LRCLIB: ['lyrics'],
+  Wikipedia: ['context.about']
+} as const satisfies Partial<Record<ExternalSourceName, readonly SheetFieldName[]>>
+/** Fuentes de la ficha, en el orden en que se muestran sus fallos. */
+export const SHEET_SOURCE_NAMES = [
+  'GetSongBPM',
+  'LRCLIB',
+  'Wikipedia'
+] as const satisfies readonly (keyof typeof SHEET_SOURCE_FIELDS)[]
+export type SheetSourceName = (typeof SHEET_SOURCE_NAMES)[number]
+
+/**
+ * Estado de la consulta a las fuentes externas de un cover:
+ * - `notApplicable`: composición propia (sus datos son de la autora, no se consulta).
+ * - `never`: nunca se ha completado una consulta. La interfaz llama a
+ *   `songs:fetchSheetFacts` al abrir la ficha.
+ * - `fetching`: hay una consulta en marcha. `pendingSources`, las fuentes que
+ *   aún no han respondido; `failures`, las que ya han fallado. Cada cambio
+ *   llega con `songs:sheetChanged`.
+ * - `done`: la última consulta terminó en `completedAt`; `failures`, las
+ *   fuentes que fallaron (vacío si todas respondieron).
+ */
+export const SourceFetchStateSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('notApplicable') }),
+  z.object({ status: z.literal('never') }),
+  z.object({
+    status: z.literal('fetching'),
+    startedAt: z.iso.datetime(),
+    pendingSources: z.array(z.enum(SHEET_SOURCE_NAMES)),
+    failures: z.array(SourceFailureSchema)
+  }),
+  z.object({
+    status: z.literal('done'),
+    completedAt: z.iso.datetime(),
+    failures: z.array(SourceFailureSchema)
+  })
+])
+export type SourceFetchState = z.infer<typeof SourceFetchStateSchema>
+
+/** Ficha completa: salida de `songs:getSheet`, `songs:fetchSheetFacts`, `songs:selectFieldValue` y payload de `songs:sheetChanged`. */
+export const SongSheetSchema = z.object({
+  song: SheetSongSchema,
+  fields: SheetFieldsSchema,
+  /** Arreglos de la canción (H-030 CA4), en el orden de la librería. En M1, vacío. */
+  arrangements: z.array(LibraryArrangementSchema),
+  sourceFetch: SourceFetchStateSchema
+})
+export type SongSheet = z.infer<typeof SongSheetSchema>
+
+// --- Entradas ------------------------------------------------------------------------
+
+/** Elegir otro valor de un dato (H-031 CA2). */
+export const SelectFieldValueInputSchema = z.strictObject({
+  songId: z.uuid(),
+  valueId: z.uuid()
+})
+export type SelectFieldValueInput = z.infer<typeof SelectFieldValueInputSchema>

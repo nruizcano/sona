@@ -112,4 +112,51 @@ describe('songsStore', () => {
     // `loading` (otra vez) y `ready`.
     expect(listener).toHaveBeenCalledTimes(2)
   })
+
+  describe('refresh (SONA-35)', () => {
+    it('sin librería cargada no pide nada', async () => {
+      const list = vi.fn<SonaList>()
+      const store = storeWith(list)
+
+      await store.getState().refresh()
+
+      expect(list).not.toHaveBeenCalled()
+      expect(store.getState().library).toEqual({ status: 'loading' })
+    })
+
+    it('con la librería cargada la vuelve a pedir sin pasar por loading', async () => {
+      const updated: Library = {
+        songs: [{ ...LIBRARY.songs[0]!, key: { tonic: 'F', mode: 'major' } }]
+      }
+      const list = vi
+        .fn<SonaList>()
+        .mockResolvedValueOnce(ok(LIBRARY))
+        .mockResolvedValueOnce(ok(updated))
+      const store = storeWith(list)
+      await store.getState().load()
+      const states: string[] = []
+      store.subscribe((state) => states.push(state.library.status))
+
+      await store.getState().refresh()
+
+      expect(states).toEqual(['ready'])
+      expect(store.getState().library).toEqual({ status: 'ready', library: updated })
+    })
+
+    it('si falla, se queda lo que había', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const list = vi
+        .fn<SonaList>()
+        .mockResolvedValueOnce(ok(LIBRARY))
+        .mockResolvedValueOnce(err('INTERNAL'))
+        .mockRejectedValueOnce(new Error('puente'))
+      const store = storeWith(list)
+      await store.getState().load()
+
+      await store.getState().refresh()
+      await store.getState().refresh()
+
+      expect(store.getState().library).toEqual({ status: 'ready', library: LIBRARY })
+    })
+  })
 })

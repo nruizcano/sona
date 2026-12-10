@@ -107,7 +107,15 @@ export const songs = sqliteTable(
     tempoBpm: real('tempo_bpm'),
     timeBeats: integer('time_beats'),
     timeBeatType: integer('time_beat_type'),
+    /**
+     * Última consulta completa a las fuentes externas (SONA-35): cuándo terminó
+     * y qué fuentes fallaron (`SourceFailure[]` de `src/shared/domain/songSheet.ts`).
+     * `null` si nunca se completó una (la ficha la pide al abrirse).
+     */
+    sourcesFetchedAt: text('sources_fetched_at'),
+    sourcesFailures: text('sources_failures', { mode: 'json' }).$type<unknown>(),
     createdAt: createdAt(),
+    /** Última edición de la ficha por la autora. Consultar las fuentes no la cambia. */
     updatedAt: updatedAt()
   },
   (t) => [
@@ -160,7 +168,7 @@ export const songFieldValues = sqliteTable(
       .notNull()
       .references(() => songs.id, { onDelete: 'cascade' }),
     field: text('field', { enum: SONG_FIELDS }).notNull(),
-    /** Forma según el campo (tipos en src/shared/domain/songFacts.ts, pendiente). */
+    /** Forma según el campo (esquemas en src/shared/domain/songFacts.ts; los que lee la ficha, en songSheet.ts). */
     value: text('value', { mode: 'json' }).$type<unknown>().notNull(),
     provenanceKind: text('provenance_kind', { enum: PROVENANCE_KINDS }).notNull(),
     sourceName: text('source_name', { enum: SOURCE_NAMES }),
@@ -174,6 +182,11 @@ export const songFieldValues = sqliteTable(
     /** Como mucho uno por (canción, campo); lo garantiza un índice único parcial. */
     isSelected: integer('is_selected', { mode: 'boolean' }).notNull().default(false),
     verifiedAt: text('verified_at'),
+    /**
+     * Cuándo eligió la autora este valor (H-031 CA2). `null` si la elección es
+     * automática o el valor no está elegido (ADR 0002 D1, precisión SONA-35).
+     */
+    userSelectedAt: text('user_selected_at'),
     /** Fecha en que se obtuvo el valor (de la fuente, de la IA o de la autora). */
     fetchedAt: text('fetched_at').notNull().$defaultFn(nowIso),
     aiUsageId: text('ai_usage_id').references(() => aiUsage.id, { onDelete: 'set null' }),

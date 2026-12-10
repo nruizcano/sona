@@ -42,7 +42,9 @@ import {
 } from './startup'
 import {
   createMigrationsFolder,
+  LATEST_MIGRATION_TAG,
   openMigratedDatabase,
+  REAL_MIGRATION_COUNT,
   SOURCE_MIGRATIONS_FOLDER
 } from './testDatabase'
 
@@ -200,15 +202,17 @@ describe('startStorage: copia antes de migrar (ADR 0013 D1)', () => {
     )
     expect(storage.backupPath).not.toBeNull()
     const backups = listBackups(userDataDir)
-    expect(backups.map((b) => b.fileName)).toEqual([backupFileName(NOW, APP_VERSION, '0000_init')])
+    expect(backups.map((b) => b.fileName)).toEqual([
+      backupFileName(NOW, APP_VERSION, LATEST_MIGRATION_TAG)
+    ])
     closeRuntime()
 
     // La copia es la BD de antes de migrar.
     const backup = backups[0]?.path ?? ''
-    expect(inspect(backup, migrationCount)).toBe(1)
+    expect(inspect(backup, migrationCount)).toBe(REAL_MIGRATION_COUNT)
     expect(inspect(backup, (sqlite) => settingValue(sqlite, 'ui.locale'))).toBe('en-GB')
     // La BD está migrada y conserva los datos.
-    expect(inspect(dbPath(), migrationCount)).toBe(2)
+    expect(inspect(dbPath(), migrationCount)).toBe(REAL_MIGRATION_COUNT + 1)
     expect(inspect(dbPath(), (sqlite) => settingValue(sqlite, 'ui.locale'))).toBe('en-GB')
   })
 
@@ -220,7 +224,7 @@ describe('startStorage: copia antes de migrar (ADR 0013 D1)', () => {
     expect(storage.backupPath).toBeNull()
     expect(listBackups(userDataDir)).toEqual([])
     closeRuntime()
-    expect(inspect(dbPath(), migrationCount)).toBe(2)
+    expect(inspect(dbPath(), migrationCount)).toBe(REAL_MIGRATION_COUNT + 1)
   })
 
   it('conserva las 3 copias más recientes y solo toca las que siguen el patrón', () => {
@@ -236,7 +240,7 @@ describe('startStorage: copia antes de migrar (ADR 0013 D1)', () => {
 
     ready(start({ migrationsFolder: withExtraMigrations(ADD_TABLE), deps: { now: () => NOW } }))
     expect(listBackups(userDataDir).map((b) => b.fileName)).toEqual([
-      backupFileName(NOW, APP_VERSION, '0000_init'),
+      backupFileName(NOW, APP_VERSION, LATEST_MIGRATION_TAG),
       old[2],
       old[1]
     ])
@@ -260,7 +264,7 @@ describe('startStorage: copia antes de migrar (ADR 0013 D1)', () => {
       code: 'Error'
     })
     closeRuntime()
-    expect(inspect(dbPath(), migrationCount)).toBe(1)
+    expect(inspect(dbPath(), migrationCount)).toBe(REAL_MIGRATION_COUNT)
     expectNoPathInLogs()
   })
 
@@ -279,7 +283,7 @@ describe('startStorage: copia antes de migrar (ADR 0013 D1)', () => {
     )
     closeRuntime()
     expect(listBackups(userDataDir)).toEqual([])
-    expect(inspect(dbPath(), migrationCount)).toBe(1)
+    expect(inspect(dbPath(), migrationCount)).toBe(REAL_MIGRATION_COUNT)
   })
 
   it('si no se puede medir el espacio, avisa y sigue', () => {
@@ -311,7 +315,7 @@ describe('startStorage: fallos (ADR 0013 D3 y D4)', () => {
     // Ajustes en memoria solo para el idioma del diálogo (de settings.json si existe).
     expect(result.settings.get('ui.locale')).toBeUndefined()
     closeRuntime()
-    expect(inspect(dbPath(), migrationCount)).toBe(1)
+    expect(inspect(dbPath(), migrationCount)).toBe(REAL_MIGRATION_COUNT)
     expect(inspect(dbPath(), (sqlite) => settingValue(sqlite, 'ui.locale'))).toBe('en-GB')
     expect(listBackups(userDataDir)).toHaveLength(1)
     expectNoPathInLogs()
@@ -371,7 +375,7 @@ describe('startStorage: fallos (ADR 0013 D3 y D4)', () => {
       other.close()
     }
     closeRuntime()
-    expect(inspect(dbPath(), migrationCount)).toBe(1)
+    expect(inspect(dbPath(), migrationCount)).toBe(REAL_MIGRATION_COUNT)
   })
 
   it('error al abrir que no se reconoce: unknown', () => {
@@ -459,7 +463,7 @@ describe('startStorage: FK sin reactivar tras un COMMIT correcto', () => {
         expect.anything()
       )
       closeRuntime()
-      expect(inspect(dbPath(), migrationCount)).toBe(2)
+      expect(inspect(dbPath(), migrationCount)).toBe(REAL_MIGRATION_COUNT + 1)
       expect(listBackups(userDataDir)).toHaveLength(1)
       expectNoPathInLogs()
     }
@@ -482,7 +486,7 @@ describe('startStorage: FK sin reactivar tras un COMMIT correcto', () => {
     })
     closeRuntime()
     // Reintentar no repite la migración: ya no está pendiente.
-    expect(inspect(dbPath(), migrationCount)).toBe(2)
+    expect(inspect(dbPath(), migrationCount)).toBe(REAL_MIGRATION_COUNT + 1)
     const retried = ready(start({ migrationsFolder: withExtraMigrations(ADD_TABLE) }))
     expect(retried.backupPath).toBeNull()
   })
@@ -518,7 +522,7 @@ describe('startStorage: FK sin reactivar tras un COMMIT correcto', () => {
       migrationTag: '0001_broken'
     })
     closeRuntime()
-    expect(inspect(dbPath(), migrationCount)).toBe(1)
+    expect(inspect(dbPath(), migrationCount)).toBe(REAL_MIGRATION_COUNT)
   })
 
   it('una conexión que abre sin FK no se usa: unknown (FOREIGN_KEYS_OFF)', () => {
@@ -604,7 +608,7 @@ describe('startStorage: nunca crea una BD vacía por error', () => {
     const storage = ready(start({ startEmpty: true }))
     expect(storage.settings.get('ui.locale')).toBeUndefined()
     closeRuntime()
-    expect(inspect(dbPath(), migrationCount)).toBe(1)
+    expect(inspect(dbPath(), migrationCount)).toBe(REAL_MIGRATION_COUNT)
     // Y los arranques siguientes la abren con normalidad.
     ready(start())
   })
@@ -702,7 +706,7 @@ describe('startStorage: copias periódicas (ADR 0017 D1)', () => {
     createV0Database()
     const storage = ready(start({ deps: { now: () => NOW } }))
     expect(storage.periodicBackupPath).toBe(
-      join(periodic(), backupFileName(NOW, APP_VERSION, '0000_init'))
+      join(periodic(), backupFileName(NOW, APP_VERSION, LATEST_MIGRATION_TAG))
     )
     expect(storage.backupPath).toBeNull()
     closeRuntime()
@@ -721,7 +725,7 @@ describe('startStorage: copias periódicas (ADR 0017 D1)', () => {
 
     ready(start({ deps: { now: () => NOW } }))
     expect(listPeriodicBackups(userDataDir).map((b) => b.fileName)).toEqual([
-      backupFileName(NOW, APP_VERSION, '0000_init'),
+      backupFileName(NOW, APP_VERSION, LATEST_MIGRATION_TAG),
       old[3],
       old[2]
     ])
@@ -756,7 +760,7 @@ describe('startStorage: copias periódicas (ADR 0017 D1)', () => {
       start({ migrationsFolder: withExtraMigrations(ADD_TABLE), deps: { now: () => NOW } })
     )
     expect(storage.backupPath).toBe(
-      join(userDataDir, BACKUPS_DIR_NAME, backupFileName(NOW, APP_VERSION, '0000_init'))
+      join(userDataDir, BACKUPS_DIR_NAME, backupFileName(NOW, APP_VERSION, LATEST_MIGRATION_TAG))
     )
     expect(storage.periodicBackupPath).toBe(
       join(periodic(), backupFileName(NOW, APP_VERSION, ADD_TABLE.tag))
@@ -834,7 +838,7 @@ describe('startStorage: restauración pendiente (ADR 0017 D3)', () => {
     expect(storage.backupPath).toBeNull()
     expect(listBackups(userDataDir)).toEqual([])
     closeRuntime()
-    expect(inspect(dbPath(), migrationCount)).toBe(2)
+    expect(inspect(dbPath(), migrationCount)).toBe(REAL_MIGRATION_COUNT + 1)
   })
 
   it('si falla, arranca con la BD de siempre y devuelve el código', () => {

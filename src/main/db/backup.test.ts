@@ -40,7 +40,7 @@ import {
 import { openReadonlyDatabase, type DatabaseConnection, type RawSqlite } from './client'
 import { StorageFailureError } from './failure'
 import { MIGRATIONS_TABLE } from './migrator'
-import { openMigratedDatabase } from './testDatabase'
+import { openMigratedDatabase, REAL_MIGRATION_COUNT } from './testDatabase'
 
 let dir: string
 let connection: DatabaseConnection | undefined
@@ -128,7 +128,7 @@ describe('createBackup (D1)', () => {
     try {
       expect(copy.sqlite.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'delete' })
       expect(copy.sqlite.prepare(`SELECT count(*) AS n FROM "${MIGRATIONS_TABLE}"`).get()).toEqual({
-        n: 1
+        n: REAL_MIGRATION_COUNT
       })
     } finally {
       copy.close()

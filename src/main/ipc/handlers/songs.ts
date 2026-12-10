@@ -7,6 +7,7 @@ import type { SongsRepository } from '../../db/repositories/songs'
 import { isSourceError, toSearchIpcErrorCode } from '../../sources/errors'
 import type { MusicBrainzRecording } from '../../sources/musicbrainz'
 import type { SongSourcesService } from '../../sources/service'
+import type { SongSheetService } from '../../songs/sheetService'
 import type { IpcHandlers } from '../dispatch'
 import { AppError } from '../errors'
 
@@ -23,6 +24,8 @@ export interface SongsHandlersDeps {
   >
   /** Fuentes externas (SONA-34): aquí solo la búsqueda en MusicBrainz. */
   sources: Pick<SongSourcesService, 'searchRecordings'>
+  /** Ficha de canción (SONA-35): lectura, consulta a las fuentes y elección de valores. */
+  sheet: SongSheetService
 }
 
 type SongsChannels =
@@ -32,6 +35,9 @@ type SongsChannels =
   | 'songs:list'
   | 'songs:searchRecordings'
   | 'songs:createCoverFromRecording'
+  | 'songs:getSheet'
+  | 'songs:fetchSheetFacts'
+  | 'songs:selectFieldValue'
 
 /**
  * Grabación de MusicBrainz → datos con los que se puede crear el cover, o `null`
@@ -60,8 +66,8 @@ function toCreatable(recording: MusicBrainzRecording): CreateCoverFromRecordingI
 }
 
 /**
- * Handlers del dominio `songs` (SONA-24, SONA-25 y SONA-28). La entrada ya
- * llega validada por `dispatch`.
+ * Handlers del dominio `songs` (SONA-24, SONA-25, SONA-28 y SONA-35). La
+ * entrada ya llega validada por `dispatch`.
  */
 export function createSongsHandlers(deps: SongsHandlersDeps): Pick<IpcHandlers, SongsChannels> {
   return {
@@ -112,6 +118,10 @@ export function createSongsHandlers(deps: SongsHandlersDeps): Pick<IpcHandlers, 
         })
       }
       return result.song
-    }
+    },
+
+    'songs:getSheet': ({ id }) => deps.sheet.getSheet(id),
+    'songs:fetchSheetFacts': ({ id }) => deps.sheet.fetchSheetFacts(id),
+    'songs:selectFieldValue': ({ songId, valueId }) => deps.sheet.selectFieldValue(songId, valueId)
   }
 }
