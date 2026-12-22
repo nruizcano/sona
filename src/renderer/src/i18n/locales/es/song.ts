@@ -51,7 +51,22 @@ export const song = {
     removed: '{{field}}: se ha quitado tu edición.',
     verified: '{{field}}: valor marcado como verificado.',
     unverified: '{{field}}: el valor ya no está marcado como verificado.',
-    headerSaved: 'Datos de la canción guardados.'
+    headerSaved: 'Datos de la canción guardados.',
+    // Generar con IA (SONA-38). Si falla, se anuncia el título del fallo y su motivo.
+    aiStarted: {
+      chords: 'La IA está buscando los acordes. Puede tardar un par de minutos.',
+      context: 'La IA está preparando el contexto. Puede tardar un par de minutos.',
+      fill: 'La IA está rellenando la ficha. Puede tardar un par de minutos.'
+    },
+    aiDone: {
+      chords: 'Ya están los acordes sugeridos por la IA.',
+      context: 'Ya está el contexto generado por la IA.',
+      fill: 'La IA ha terminado de rellenar la ficha.'
+    },
+    // Ha terminado, pero no se sabe si bien o mal (la ventana se recargó a mitad).
+    aiEnded: 'La IA ha terminado. Revisa la ficha para ver el resultado.',
+    sectionMoved: '{{section}}: ahora está en la posición {{position}} de {{total}}.',
+    sectionRemoved: '{{section}}: sección quitada.'
   },
   sections: {
     musicalData: 'Datos musicales',
@@ -66,7 +81,9 @@ export const song = {
     key: 'Tonalidad',
     tempo: 'Tempo',
     timeSignature: 'Compás',
-    about: 'De qué trata'
+    about: 'De qué trata',
+    composition: 'Cómo se compuso',
+    trivia: 'Curiosidades'
   },
   empty: {
     field: 'Sin datos.',
@@ -74,7 +91,9 @@ export const song = {
     structure: 'Aún no hay estructura de esta canción.',
     range: 'Aún no se conoce el ámbito de la melodía.',
     lyrics: 'Aún no hay letra de esta canción.',
-    context: 'Aún no hay contexto de esta canción.',
+    about: 'Aún no hay un texto sobre de qué trata.',
+    composition: 'Aún no hay un texto sobre cómo se compuso.',
+    trivia: 'Aún no hay curiosidades de esta canción.',
     arrangements: 'Aún no hay arreglos de esta canción.'
   },
   // Una sección cuya fuente aún no ha respondido.
@@ -84,6 +103,8 @@ export const song = {
     // Valores que no coinciden (H-031 CA2).
     others: 'Otros valores',
     othersHint: 'Las fuentes no coinciden. Se usa el primero; puedes elegir otro.',
+    // Acordes y contexto: varios valores que conviven, sin que nadie se contradiga.
+    othersHintNeutral: 'Se usa el primero; puedes elegir otro.',
     use: 'Usar este valor',
     viewSource: 'Ver en {{source}}',
     selectError: 'No se ha podido elegir este valor.',
@@ -105,7 +126,10 @@ export const song = {
       tempo: 'Editar tempo',
       timeSignature: 'Editar compás',
       lyrics: 'Editar letra',
-      about: 'Editar «De qué trata»'
+      chords: 'Editar acordes',
+      about: 'Editar «De qué trata»',
+      composition: 'Editar «Cómo se compuso»',
+      trivia: 'Editar «Curiosidades»'
     },
     addName: {
       key: 'Añadir tonalidad',
@@ -113,19 +137,64 @@ export const song = {
       timeSignature: 'Añadir compás',
       // Visible tal cual (no «Añadir»): en P3 la letra que falta se pega.
       lyrics: 'Pegar la letra',
-      about: 'Añadir «De qué trata»'
+      // También visible tal cual.
+      chords: 'Escribir los acordes',
+      about: 'Añadir «De qué trata»',
+      composition: 'Añadir «Cómo se compuso»',
+      trivia: 'Añadir «Curiosidades»'
     },
     save: 'Guardar',
     cancel: 'Cancelar',
     saveError: 'No se ha podido guardar.',
-    about: {
-      label: 'De qué trata',
+    // Los tres textos de contexto. La etiqueta del campo es el nombre del dato.
+    contextText: {
       description: 'Separa los párrafos con una línea en blanco.',
+      triviaDescription: 'Escribe cada curiosidad en una línea.',
       errors: {
         required: 'Escribe el texto, o cancela para dejarlo como estaba.',
         tooLong: 'El texto puede tener como mucho {{max}} caracteres. Acórtalo.',
         controlCharacters:
           'Quita los caracteres especiales invisibles del texto (por ejemplo, al pegarlo).'
+      }
+    },
+    // Acordes por secciones (SONA-38, H-033). Los símbolos van tal como se teclean.
+    chords: {
+      help: 'Separa los compases con una barra (|) y los acordes con espacios. Por ejemplo: | C | Am G | F . . G |',
+      helpMore:
+        'Un punto (.) alarga el acorde un pulso más. % repite el compás anterior, N.C. es un compás sin acorde y [ | C | G | ] x2 toca dos veces lo que hay entre corchetes.',
+      type: 'Tipo de sección',
+      otherType: 'Otra',
+      key: 'Tonalidad de la sección',
+      sameKey: 'La de la canción',
+      // La IA puede dar un modo (dórico…) que aquí no se puede elegir.
+      unsupportedKey:
+        'Ahora es {{key}}, pero aquí solo puedes elegir mayor o menor. Al guardar se usará lo que elijas.',
+      progression: 'Acordes',
+      progressionHint: 'Déjalo vacío si no los sabes.',
+      up: 'Subir',
+      down: 'Bajar',
+      remove: 'Quitar',
+      upName: 'Subir {{section}}',
+      downName: 'Bajar {{section}}',
+      removeName: 'Quitar {{section}}',
+      add: 'Añadir sección',
+      maxSections: 'Has llegado al máximo de {{max}} secciones.',
+      errors: {
+        required: 'Escribe los acordes de alguna sección, o cancela para dejarlo todo como estaba.',
+        empty: 'Aquí no hay ningún acorde. Escribe alguno o deja el campo vacío.',
+        tooLong:
+          'Esta sección es demasiado larga (el máximo son {{max, number}} caracteres). Divídela en dos.',
+        invalidChord:
+          '«{{token}}» no es un acorde que Sona entienda. Revisa cómo está escrito: por ejemplo, Am7, F/A o Bbmaj7.',
+        emptyBar:
+          'Hay un compás vacío entre dos barras. Escribe su acorde, % para repetir el anterior o N.C. si no lleva acorde.',
+        misplacedRepeat: 'El signo % tiene que ir solo en su compás, y no puede ir en el primero.',
+        misplacedHold:
+          'El punto (.) alarga el acorde anterior, así que el primer compás no puede empezar con él. Escribe antes un acorde.',
+        invalidBlock:
+          'Revisa los corchetes: cada [ necesita su ], con algún compás dentro y sin otros corchetes en medio.',
+        invalidRepeatCount:
+          'Después de ] escribe cuántas veces se toca, de x2 a x{{max}}. Por ejemplo: [ | C | G | ] x2'
       }
     },
     // Letra pegada por la autora (SONA-37, H-034 CA1). Es de uso personal: no se comparte.
@@ -155,7 +224,96 @@ export const song = {
   },
   context: {
     sources: 'Fuentes',
-    license: 'Texto de Wikipedia bajo licencia {{license}}.'
+    license: 'Texto de Wikipedia bajo licencia {{license}}.',
+    // Título de la fuente y su web, para saber adónde lleva el enlace.
+    citation: '{{title}} ({{site}})',
+    // El texto está en un idioma distinto del de la interfaz (ADR 0012 D9). No se traduce solo.
+    generatedIn: {
+      es: 'Generado en español. Si lo quieres en el idioma de Sona, vuelve a generar el contexto.',
+      'en-GB':
+        'Generado en inglés. Si lo quieres en el idioma de Sona, vuelve a generar el contexto.'
+    }
+  },
+  // Acordes por secciones (H-033).
+  chords: {
+    list: 'Acordes por secciones',
+    unknown: 'Acordes no conocidos.',
+    // La sección modula: su tonalidad no es la de la canción.
+    key: 'Tonalidad de esta sección: {{key}}',
+    confidence: {
+      high: 'Confianza de la IA: alta',
+      medium: 'Confianza de la IA: media',
+      low: 'Confianza de la IA: baja'
+    },
+    // Solo para lectores de pantalla: la progresión, compás a compás.
+    spoken: {
+      bar: '{{bar}}: {{chords}}.',
+      repeat: '{{bar}}: igual que el anterior.',
+      block: '{{bars}}, se toca {{times}} veces:',
+      blockEnd: 'Fin de la repetición.',
+      hold: 'sigue el acorde anterior',
+      beats_one: '{{chord}}, {{count}} pulso',
+      beats_many: '{{chord}}, {{count}} de pulsos',
+      beats_other: '{{chord}}, {{count}} pulsos'
+    }
+  },
+  // Pedir datos a la IA (SONA-38: H-033, H-035, H-022 CA2). Solo en covers y solo si lo pide la autora.
+  ai: {
+    generate: {
+      chords: 'Sugerir acordes con IA',
+      context: 'Generar el contexto con IA',
+      fill: 'Rellenar la ficha con IA'
+    },
+    regenerate: {
+      chords: 'Volver a sugerir los acordes con IA',
+      context: 'Volver a generar el contexto con IA'
+    },
+    // Texto del botón mientras trabaja.
+    running: {
+      chords: 'Buscando los acordes…',
+      context: 'Generando el contexto…',
+      fill: 'Rellenando la ficha…'
+    },
+    hint: {
+      chords:
+        'La IA propone los acordes de cada sección. Puede equivocarse: compruébalos con tu oído. Cada vez gasta un poco de saldo.',
+      context:
+        'La IA busca en internet y prepara los tres textos a la vez: de qué trata, cómo se compuso y curiosidades, con sus fuentes. Cada vez gasta un poco de saldo.',
+      fill: 'La IA busca la tonalidad, el tempo, el compás, los acordes y el contexto, todo a la vez. Cada vez gasta un poco de saldo.'
+    },
+    // Tras la pista, si ya hay algún dato.
+    keeps:
+      'Lo nuevo sustituye a lo anterior de la IA. No cambia nada de lo que tú hayas editado, elegido o verificado.',
+    progress: {
+      chords:
+        'La IA está buscando los acordes. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
+      context:
+        'La IA está buscando en internet y preparando los tres textos. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
+      fill: 'La IA está rellenando la ficha. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
+      // En cada sección que se está rellenando.
+      section: 'La IA está rellenando la ficha. Estos datos llegarán cuando termine.'
+    },
+    // Por qué un botón de IA no se puede usar ahora (además de la clave que falta).
+    unavailable: {
+      others: 'Podrás rellenar la ficha cuando la IA termine con los acordes o el contexto.',
+      paused:
+        'La IA está en pausa: has llegado a tu límite mensual de gasto. Puedes cambiarlo en Ajustes › IA.',
+      keyUnknown:
+        'No se ha podido comprobar si hay una clave de la API de Claude. Sal de la ficha y vuelve a abrirla para intentarlo otra vez.'
+    },
+    confirm: {
+      chords: { title: '¿Sugerir los acordes con IA?', action: 'Sugerir' },
+      context: { title: '¿Generar el contexto con IA?', action: 'Generar' },
+      fill: { title: '¿Rellenar la ficha con IA?', action: 'Rellenar' }
+    },
+    failed: {
+      chords: 'No se han podido sugerir los acordes.',
+      context: 'No se ha podido generar el contexto.',
+      fill: 'No se ha podido rellenar la ficha.'
+    },
+    // Suma de todo lo pedido a la IA en esta ficha (ADR 0006 D5).
+    cost: 'Coste de IA de esta ficha: ≈ {{amount}} (aprox.)',
+    costBelow: 'Coste de IA de esta ficha: menos de {{amount}} (aprox.)'
   },
   arrangement: {
     key: 'Tonalidad',

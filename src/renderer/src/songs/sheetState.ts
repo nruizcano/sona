@@ -1,11 +1,13 @@
 import type { LyricsValue } from '@shared/domain/songFacts'
-import type {
-  EditableSheetField,
-  SheetFieldName,
-  SheetSourceName,
-  SongSheet,
-  SourceFailure,
-  SourceFetchState
+import {
+  AI_GENERATION_FIELDS,
+  type AiGenerationKind,
+  type EditableSheetField,
+  type SheetFieldName,
+  type SheetSourceName,
+  type SongSheet,
+  type SourceFailure,
+  type SourceFetchState
 } from '@shared/domain/songSheet'
 
 /**
@@ -28,8 +30,9 @@ export type SheetSectionId = (typeof SHEET_SECTIONS)[number]
 
 /**
  * Secciones que hoy llenan las fuentes, con sus datos y la fuente de la que
- * salen (`SHEET_SOURCE_FIELDS`). Acordes, estructura y ámbito llegan con
- * SONA-38 y SONA-39; los arreglos, con M2.
+ * salen (`SHEET_SOURCE_FIELDS`). Los acordes no tienen fuente: los da la IA o
+ * la autora (SONA-38). Estructura y ámbito llegan con sus historias; los
+ * arreglos, con M2.
  */
 export const SOURCED_SECTIONS = {
   musicalData: { source: 'GetSongBPM', fields: ['key', 'tempo', 'timeSignature'] },
@@ -75,6 +78,13 @@ export function isOffline(fetch: SourceFetchState): boolean {
   )
 }
 
+/** Generaciones con IA que estaban en marcha en `previous` y ya no lo están. */
+export function endedGenerations(previous: SongSheet, next: SongSheet): AiGenerationKind[] {
+  return previous.aiGenerations
+    .map(({ kind }) => kind)
+    .filter((kind) => !next.aiGenerations.some((generation) => generation.kind === kind))
+}
+
 /** Qué anunciar cuando cambia la ficha (región viva educada, sin saturar). */
 export interface SheetChange {
   /** Secciones que han pasado de vacías a tener datos. */
@@ -88,11 +98,18 @@ export interface SheetChange {
 /**
  * Cambio entre dos fichas que merece un anuncio: llegan datos a una sección
  * vacía o termina la consulta. Elegir un valor, o un evento que no cambia
- * nada visible, no se anuncia (`null`).
+ * nada visible, no se anuncia (`null`). Lo que llega de la IA tampoco: lo
+ * anuncia el final de su generación (`describeAiChanges`).
  */
 export function describeSheetChange(previous: SongSheet, next: SongSheet): SheetChange | null {
+  const fromAi = new Set<SheetFieldName>(
+    endedGenerations(previous, next).flatMap((kind) => [...AI_GENERATION_FIELDS[kind]])
+  )
   const arrived = (Object.keys(SOURCED_SECTIONS) as SourcedSectionId[]).filter(
-    (section) => !sectionHasData(previous, section) && sectionHasData(next, section)
+    (section) =>
+      !sectionHasData(previous, section) &&
+      sectionHasData(next, section) &&
+      !SOURCED_SECTIONS[section].fields.some((field) => fromAi.has(field))
   )
   const finished = previous.sourceFetch.status === 'fetching' && next.sourceFetch.status === 'done'
   if (arrived.length === 0 && !finished) return null
@@ -127,11 +144,14 @@ export function httpsUrl(url: string | null): `https://${string}` | null {
   return url?.startsWith('https://') ? (url as `https://${string}`) : null
 }
 
-/** Nombre del dato en los textos (`song.edit.*`); `context.about` no vale como clave de i18next. */
+/** Nombre del dato en los textos (`song.fields`, `song.edit.*`); `context.about` no vale como clave de i18next. */
 export const FIELD_TEXT_ID = {
   key: 'key',
   tempo: 'tempo',
   timeSignature: 'timeSignature',
+  chords: 'chords',
   lyrics: 'lyrics',
-  'context.about': 'about'
+  'context.about': 'about',
+  'context.composition': 'composition',
+  'context.trivia': 'trivia'
 } as const satisfies Record<EditableSheetField, string>

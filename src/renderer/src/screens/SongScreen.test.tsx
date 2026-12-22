@@ -2,6 +2,7 @@ import { act, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SongSummary } from '@shared/domain/song'
 import type { SongSheet } from '@shared/domain/songSheet'
+import { aiChannels } from '../test/aiSpend'
 import { expectNoAxeViolations } from '../test/axe'
 import { renderWithRouter } from '../test/router'
 import { createSonaMock, err, ok } from '../test/sonaMock'
@@ -12,6 +13,7 @@ import {
   fetching,
   GETSONGBPM,
   LRCLIB,
+  noAiCost,
   ORIGINAL_SHEET,
   SHEET_SONG_ID,
   sheetValue,
@@ -39,7 +41,10 @@ function stubSheet(sheet: SongSheet | Songs['getSheet'], overrides: Partial<Song
   const songs = { getSheet, fetchSheetFacts, selectFieldValue, onSheetChanged, ...overrides }
   // P1 puede cargarse en algunos tests: vacía.
   const list = () => Promise.resolve(ok({ songs: [] }))
-  vi.stubGlobal('sona', createSonaMock({ songs: { ...songs, list } }))
+  vi.stubGlobal(
+    'sona',
+    createSonaMock({ songs: { getAiCost: noAiCost, ...songs, list }, ai: aiChannels() })
+  )
   return {
     ...songs,
     emit: (next: SongSheet) => act(() => listeners.forEach((listener) => listener(next)))
@@ -459,7 +464,7 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     expect(paragraph.closest('[lang]')).toHaveAttribute('lang', 'en-GB')
   })
 
-  it('secciones sin datos aún (acordes, estructura, ámbito, arreglos), sin botones', async () => {
+  it('secciones sin datos aún; estructura, ámbito y arreglos, sin botones', async () => {
     stubSheet(FULL_SHEET)
     renderWithRouter(PATH)
     await screen.findByRole('heading', { level: 1, name: 'Yesterday' })
@@ -477,12 +482,7 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     expect(
       within(arrangements).getByText('Aún no hay arreglos de esta canción.')
     ).toBeInTheDocument()
-    for (const name of [
-      'Acordes',
-      'Estructura',
-      'Ámbito de la melodía',
-      'Arreglos de esta canción'
-    ]) {
+    for (const name of ['Estructura', 'Ámbito de la melodía', 'Arreglos de esta canción']) {
       expect(within(section(name)).queryByRole('button')).not.toBeInTheDocument()
     }
   })

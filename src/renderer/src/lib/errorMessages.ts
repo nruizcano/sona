@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import type { IpcError, IpcErrorCode } from '@shared/ipc/errors'
+import type { AiResponseFailureReason, IpcError, IpcErrorCode } from '@shared/ipc/errors'
 import { useFormatters, type Formatters } from '../i18n/format'
 
 /**
@@ -55,6 +55,16 @@ const openSettings = (t: TFunction<'errors'>): UiErrorAction => ({
   label: t('actions.openSettings')
 })
 
+/** Los motivos técnicos de una respuesta que no sirve, agrupados por lo que puede hacer la usuaria. */
+const AI_RESPONSE_TEXT = {
+  refusal: 'refused',
+  max_tokens: 'cut',
+  context_window_exceeded: 'cut',
+  incomplete: 'unfinished',
+  unexpected_stop: 'unreadable',
+  invalid_output: 'unreadable'
+} as const satisfies Record<AiResponseFailureReason, string>
+
 export const ERROR_MESSAGES: ErrorMessageMap = {
   // Bugs (del renderer o de main): mensaje genérico (ADR 0008 D7).
   INVALID_INPUT: generic,
@@ -95,6 +105,15 @@ export const ERROR_MESSAGES: ErrorMessageMap = {
     action: { kind: 'openAnthropicConsole', label: t('actions.openAnthropicConsole') }
   }),
   PROVIDER_LIMIT: (_error, { t }) => ({ text: t('codes.PROVIDER_LIMIT') }),
+
+  // IA en la ficha (SONA-38). Las tres primeras se han cobrado: el texto lo dice.
+  // Sin acción: quien los muestra ya tiene el botón para volver a pedirlo.
+  AI_SONG_UNKNOWN: (_error, { t }) => ({ text: t('codes.AI_SONG_UNKNOWN') }),
+  AI_NO_SOURCES: (_error, { t }) => ({ text: t('codes.AI_NO_SOURCES') }),
+  AI_RESPONSE_UNUSABLE: ({ details }, { t }) => ({
+    text: t(`codes.AI_RESPONSE_UNUSABLE.${AI_RESPONSE_TEXT[details.reason]}`)
+  }),
+  AI_NOT_APPLICABLE: (_error, { t }) => ({ text: t('codes.AI_NOT_APPLICABLE') }),
 
   // Secretos: safeStorage no puede cifrar ni descifrar (reintentar no lo arregla).
   ENCRYPTION_UNAVAILABLE: (_error, { t }) => ({ text: t('codes.ENCRYPTION_UNAVAILABLE') }),

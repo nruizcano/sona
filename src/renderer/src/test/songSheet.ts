@@ -65,8 +65,11 @@ export const EMPTY_FIELDS: SongSheet['fields'] = {
   key: [],
   tempo: [],
   timeSignature: [],
+  chords: [],
   lyrics: [],
-  'context.about': []
+  'context.about': [],
+  'context.composition': [],
+  'context.trivia': []
 }
 
 /** Cover recién creado desde MusicBrainz, sin consultar las fuentes. */
@@ -86,7 +89,8 @@ export const COVER_SHEET: SongSheet = {
   },
   fields: EMPTY_FIELDS,
   arrangements: [],
-  sourceFetch: { status: 'never' }
+  sourceFetch: { status: 'never' },
+  aiGenerations: []
 }
 
 /** Composición propia con sus datos (de la autora). */
@@ -109,7 +113,8 @@ export const ORIGINAL_SHEET: SongSheet = {
     timeSignature: [sheetValue({ beats: 6, beatType: 8 }, { provenance: { kind: 'user' } })]
   },
   arrangements: [],
-  sourceFetch: { status: 'notApplicable' }
+  sourceFetch: { status: 'notApplicable' },
+  aiGenerations: []
 }
 
 export function sheetWith(
@@ -175,11 +180,16 @@ export function sheetFromSummary(song: SongSummary): SongSheet {
         : []
     },
     arrangements: [],
-    sourceFetch: original ? { status: 'notApplicable' } : { status: 'never' }
+    sourceFetch: original ? { status: 'notApplicable' } : { status: 'never' },
+    aiGenerations: []
   }
 }
 
 type Songs = Window['sona']['songs']
+
+/** `getAiCost` de una ficha en la que no se ha usado la IA. */
+export const noAiCost: Songs['getAiCost'] = () =>
+  Promise.resolve({ ok: true, value: { totalUsd: 0, totalEur: 0, calls: 0 } })
 
 /**
  * Canales de la ficha para los tests que llegan a P3 sin probarla: lee con
@@ -188,13 +198,14 @@ type Songs = Window['sona']['songs']
  */
 export function sheetChannels(
   getSheet: Songs['getSheet']
-): Pick<Songs, 'getSheet' | 'fetchSheetFacts' | 'onSheetChanged'> {
+): Pick<Songs, 'getSheet' | 'fetchSheetFacts' | 'onSheetChanged' | 'getAiCost'> {
   return {
     getSheet,
     fetchSheetFacts: async (input) => {
       const result = await getSheet(input)
       return result.ok ? { ok: true, value: { ...result.value, sourceFetch: done() } } : result
     },
-    onSheetChanged: () => () => undefined
+    onSheetChanged: () => () => undefined,
+    getAiCost: noAiCost
   }
 }

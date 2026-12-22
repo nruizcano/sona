@@ -6,6 +6,7 @@ import type {
   SongSummary
 } from '@shared/domain/song'
 import type { SonaApi } from '@shared/ipc/api'
+import { aiChannels } from '../test/aiSpend'
 import { expectNoAxeViolations } from '../test/axe'
 import { renderWithRouter } from '../test/router'
 import { createSonaMock, err, ok } from '../test/sonaMock'
@@ -74,6 +75,7 @@ function stubSongs({
   vi.stubGlobal(
     'sona',
     createSonaMock({
+      ai: aiChannels(),
       songs: { searchRecordings, createCoverFromRecording, ...sheetChannels(getSheet) }
     })
   )

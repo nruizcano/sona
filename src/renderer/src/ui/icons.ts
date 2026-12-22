@@ -4,6 +4,8 @@
  * pintan con `Icon` o con la prop `icon` de los componentes.
  */
 export {
+  ArrowDown,
+  ArrowUp,
   BadgeCheck,
   ClipboardPaste,
   Download,
@@ -15,6 +17,7 @@ export {
   Plus,
   RefreshCw,
   Settings,
+  Sparkles,
   Trash2,
   Unplug
 } from 'lucide-react'

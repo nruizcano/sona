@@ -3,13 +3,17 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LibraryArrangement } from '@shared/domain/library'
 import type {
+  ChordsValue,
   ContextTextValue,
   KeyValue,
   LyricsValue,
   TimeSignatureValue
 } from '@shared/domain/songFacts'
 import type {
+  Citation,
+  ContextSheetValue,
   EditableSheetField,
+  SheetProvenance,
   SheetSourceName,
   SongSheet,
   SourceFailure
@@ -22,14 +26,19 @@ import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { ExternalLink } from '../ui/ExternalLink'
+import type { IconComponent } from '../ui/Icon'
 import { ClipboardPaste, Pencil, Plus } from '../ui/icons'
+import { ChordsEditor } from './ChordsEditor'
+import { ChordsView } from './ChordsView'
+import { AiFillProgress, AiSectionAction } from './SheetAiActions'
 import { useSheetAnnouncer } from './sheetAnnouncer'
 import {
-  AboutEditor,
+  ContextEditor,
   KeyEditor,
   LyricsEditor,
   TempoEditor,
-  TimeSignatureEditor
+  TimeSignatureEditor,
+  type ContextField
 } from './SheetFieldEditors'
 import { SheetFieldValues, type SheetValueLike } from './SheetFieldValues'
 import { FIELD_TEXT_ID, httpsUrl, lyricsText, sourceStatus, type SourceStatus } from './sheetState'
@@ -41,7 +50,10 @@ import { useSongSheets } from '../stores/songSheetStore'
 
 interface SheetSectionProps {
   title: string
-  /** La fuente de la sección no ha respondido aún (`aria-busy`). */
+  /**
+   * Su fuente no ha respondido aún (`aria-busy`). Con la IA no se usa: tarda
+   * minutos y un lector de pantalla podría saltarse la sección mientras tanto.
+   */
   busy?: boolean
   children: ReactNode
 }
@@ -104,11 +116,11 @@ function EmptyValue({
   children
 }: {
   pending: boolean
-  source: SheetSourceName
+  source: SheetSourceName | null
   children: string
 }): React.JSX.Element {
   const { t } = useTranslation('song')
-  return <p className="text-muted">{pending ? t('pending', { source }) : children}</p>
+  return <p className="text-muted">{pending && source ? t('pending', { source }) : children}</p>
 }
 
 /** Cómo se edita un dato (SONA-36). */
@@ -117,10 +129,10 @@ interface FieldEdit {
   /** "Quitar mi edición" en el valor de la autora (no en composiciones). */
   canRemoveEdit: boolean
   /**
-   * El botón de un dato vacío dice su nombre completo ("Pegar la letra") en
-   * vez de "Añadir", con el icono de pegar (la letra, SONA-37).
+   * El botón de un dato vacío dice su nombre completo ("Pegar la letra",
+   * "Escribir los acordes") en vez de "Añadir", con este icono.
    */
-  pasteToAdd?: boolean
+  namedAddIcon?: IconComponent
   /** Formulario de edición; `close(saved)` vuelve al modo lectura. */
   renderEditor: (close: (saved: boolean) => void) => ReactNode
 }
@@ -137,10 +149,13 @@ interface FieldProps<V> {
   headingHidden?: boolean
   values: readonly SheetValueLike<V>[]
   renderValue: (value: V) => ReactNode
-  pending: boolean
-  source: SheetSourceName
+  pending?: boolean
+  /** Fuente que da el dato, o nada si ninguna lo da (acordes). */
+  source?: SheetSourceName
   empty: string
   showSourceLink?: boolean
+  othersHint?: string
+  describeBy?: 'value' | 'provenance'
   /** Dato editable (con `label`): botón "Editar" (o "Añadir" si está vacío) y formulario en el sitio. */
   edit?: FieldEdit
 }
@@ -168,10 +183,12 @@ function Field<V>({
   label,
   values,
   renderValue,
-  pending,
+  pending = false,
   source,
   empty,
   showSourceLink,
+  othersHint,
+  describeBy,
   edit,
   headingHidden = false
 }: FieldProps<V>): React.JSX.Element {
@@ -205,13 +222,13 @@ function Field<V>({
     <Button
       ref={editButtonRef}
       variant="quiet"
-      icon={hasValues ? Pencil : edit.pasteToAdd ? ClipboardPaste : Plus}
+      icon={hasValues ? Pencil : (edit.namedAddIcon ?? Plus)}
       onClick={() => {
         clearError(songId, 'saveError')
         setEditing(true)
       }}
     >
-      {!hasValues && edit.pasteToAdd ? (
+      {!hasValues && edit.namedAddIcon ? (
         t(`edit.addName.${textId}`)
       ) : (
         <>
@@ -249,6 +266,8 @@ function Field<V>({
           values={values}
           renderValue={renderValue}
           showSourceLink={showSourceLink}
+          othersHint={othersHint}
+          describeBy={describeBy}
           editable={
             edit && label
               ? {
@@ -263,7 +282,7 @@ function Field<V>({
         />
       ) : (
         <>
-          <EmptyValue pending={pending} source={source}>
+          <EmptyValue pending={pending} source={source ?? null}>
             {empty}
           </EmptyValue>
           {!heading && editButton && <div>{editButton}</div>}
@@ -295,6 +314,7 @@ function MusicalDataSection({ sheet }: { sheet: SongSheet }): React.JSX.Element 
 
   return (
     <SheetSection title={t('sections.musicalData')} busy={status.pending}>
+      <AiFillProgress />
       <SourceFailureNotice status={status} source={source} />
       <Field
         songId={id}
@@ -368,7 +388,36 @@ function MusicalDataSection({ sheet }: { sheet: SongSheet }): React.JSX.Element 
   )
 }
 
-/** Secciones que aún no tienen datos en M1 (acordes, estructura, ámbito): solo el texto de vacío. */
+/** Acordes por secciones (H-033): los sugiere la IA o los escribe la autora. */
+function ChordsSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
+  const { t } = useTranslation('song')
+  const values = sheet.fields.chords
+  return (
+    <SheetSection title={t('sections.chords')}>
+      <Field
+        songId={sheet.song.id}
+        label={t('sections.chords')}
+        headingHidden
+        values={values}
+        renderValue={(value: ChordsValue) => <ChordsView value={value} />}
+        empty={t('empty.chords')}
+        othersHint={t('value.othersHintNeutral')}
+        describeBy="provenance"
+        edit={{
+          field: 'chords',
+          canRemoveEdit: sheet.song.kind === 'cover',
+          namedAddIcon: Pencil,
+          renderEditor: (close) => (
+            <ChordsEditor songId={sheet.song.id} current={selectedValue(values)} onClose={close} />
+          )
+        }}
+      />
+      <AiSectionAction kind="chords" values={values} />
+    </SheetSection>
+  )
+}
+
+/** Secciones que aún no tienen datos en M1 (estructura, ámbito): solo el texto de vacío. */
 function NotYetSection({ title, text }: { title: string; text: string }): React.JSX.Element {
   return (
     <SheetSection title={title}>
@@ -416,7 +465,7 @@ function LyricsSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
         edit={{
           field: 'lyrics',
           canRemoveEdit: sheet.song.kind === 'cover',
-          pasteToAdd: true,
+          namedAddIcon: ClipboardPaste,
           renderEditor: (close) => (
             <LyricsEditor songId={sheet.song.id} current={selectedValue(values)} onClose={close} />
           )
@@ -426,44 +475,92 @@ function LyricsSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
   )
 }
 
-/**
- * Texto de contexto con sus fuentes enlazadas (H-031 CA3) y la licencia junto
- * al texto (CC BY-SA en Wikipedia). Si está en otro idioma que la interfaz,
- * se marca con `lang` (WCAG 3.1.2).
- */
-function ContextText({
-  value,
-  locale,
-  sourceUrl
-}: {
+/** Lo que hace falta de un valor de contexto para pintarlo. */
+interface ContextTextProps {
   value: ContextTextValue
-  locale: string | null
-  sourceUrl: string | null
-}): React.JSX.Element {
+  field: ContextField
+  locale: ContextSheetValue['locale']
+  provenance: SheetProvenance
+  citations: readonly Citation[] | null
+}
+
+/** Fuentes de un texto: sus citas o, si no hay, la página de la que sale. */
+function contextLinks({ value, provenance, citations }: ContextTextProps): Citation[] {
+  if (citations && citations.length > 0) {
+    return citations.map((citation, index) =>
+      index === 0 && value.articleTitle ? { ...citation, title: value.articleTitle } : citation
+    )
+  }
+  if (provenance.kind !== 'source' || !provenance.sourceUrl) return []
+  return [
+    { url: provenance.sourceUrl, title: value.articleTitle ?? new URL(provenance.sourceUrl).host }
+  ]
+}
+
+/** Enlace a una fuente: su título y su web ("Yesterday (en.wikipedia.org)"). */
+function CitationLink({ citation }: { citation: Citation }): React.JSX.Element | null {
+  const { t } = useTranslation('song')
+  const href = httpsUrl(citation.url)
+  if (!href) return null
+  const site = new URL(href).host.replace(/^www\./, '')
+  // Si el título es la propia dirección, basta con la web.
+  const title = citation.title.trim()
+  return (
+    <ExternalLink href={href}>
+      {title === href || title.includes(site)
+        ? title.replace(/^https:\/\//, '')
+        : t('context.citation', { title, site })}
+    </ExternalLink>
+  )
+}
+
+/**
+ * Texto de contexto con sus fuentes enlazadas (H-031 CA3, H-035 CA2) y la
+ * licencia junto al texto (CC BY-SA en Wikipedia). "Curiosidades" es una
+ * lista, una por línea. Si está en otro idioma que la interfaz, se marca con
+ * `lang` (WCAG 3.1.2) y, si lo generó la IA, se dice (ADR 0012 D9).
+ */
+function ContextText(props: ContextTextProps): React.JSX.Element {
+  const { value, field, locale, provenance } = props
   const { t } = useTranslation('song')
   const uiLocale = useLocale()
   const sourcesId = useId()
-  const article = httpsUrl(sourceUrl)
+  const links = contextLinks(props)
   const licenseUrl = httpsUrl(value.licenseUrl)
-  const paragraphs = value.text.split(/\n{2,}/).filter((paragraph) => paragraph.trim() !== '')
+  const otherLocale = locale !== null && locale !== uiLocale ? locale : null
+  const isTrivia = field === 'context.trivia'
+  const parts = value.text.split(isTrivia ? /\n+/ : /\n{2,}/).filter((part) => part.trim() !== '')
   return (
     <div className="flex flex-col gap-3">
-      <div lang={locale !== null && locale !== uiLocale ? locale : undefined}>
-        {paragraphs.map((paragraph, index) => (
-          <p key={index} className="whitespace-pre-line">
-            {paragraph}
-          </p>
-        ))}
-      </div>
-      {article && (
+      {isTrivia ? (
+        <ul lang={otherLocale ?? undefined} className="flex list-disc flex-col gap-1 ps-5">
+          {parts.map((part, index) => (
+            <li key={index}>{part}</li>
+          ))}
+        </ul>
+      ) : (
+        <div lang={otherLocale ?? undefined}>
+          {parts.map((part, index) => (
+            <p key={index} className="whitespace-pre-line">
+              {part}
+            </p>
+          ))}
+        </div>
+      )}
+      {otherLocale && provenance.kind === 'ai' && (
+        <p className="text-sm text-muted">{t(`context.generatedIn.${otherLocale}`)}</p>
+      )}
+      {links.length > 0 && (
         <div className="flex flex-col gap-1">
           <p id={sourcesId} className="text-sm font-strong">
             {t('context.sources')}
           </p>
-          <ul aria-labelledby={sourcesId} className="text-sm">
-            <li>
-              <ExternalLink href={article}>{value.articleTitle ?? article}</ExternalLink>
-            </li>
+          <ul aria-labelledby={sourcesId} className="flex flex-col gap-1 text-sm">
+            {links.map((citation) => (
+              <li key={citation.url}>
+                <CitationLink citation={citation} />
+              </li>
+            ))}
           </ul>
         </div>
       )}
@@ -482,44 +579,70 @@ function ContextText({
   )
 }
 
-/** Contexto (H-035): "De qué trata", de Wikipedia; el resto llega con la IA (SONA-40). */
+const CONTEXT_FIELDS = [
+  'context.about',
+  'context.composition',
+  'context.trivia'
+] as const satisfies readonly ContextField[]
+
+/**
+ * Contexto (H-035): "De qué trata" (de Wikipedia, la IA o la autora), "Cómo se
+ * compuso" y "Curiosidades". Los tres se piden a la IA a la vez.
+ */
 function ContextSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
   const { t } = useTranslation('song')
   const source = 'Wikipedia'
   const status = sourceStatus(sheet.sourceFetch, source)
-  const values = sheet.fields['context.about']
   return (
     <SheetSection title={t('sections.context')} busy={status.pending}>
       <SourceFailureNotice status={status} source={source} />
-      <Field
-        songId={sheet.song.id}
-        label={t('fields.about')}
-        values={values.map((value) => ({
-          ...value,
-          // El texto necesita su idioma y la página de origen para enlazarla.
-          value: {
-            text: value.value,
-            locale: value.locale,
-            sourceUrl:
-              value.citations?.[0]?.url ??
-              (value.provenance.kind === 'source' ? value.provenance.sourceUrl : null)
-          }
-        }))}
-        renderValue={({ text, locale, sourceUrl }) => (
-          <ContextText value={text} locale={locale} sourceUrl={sourceUrl} />
-        )}
-        pending={status.pending}
-        source={source}
-        empty={t('empty.context')}
-        // Las fuentes van con el texto (lista "Fuentes"): no se repite el enlace.
-        showSourceLink={false}
-        edit={{
-          field: 'context.about',
-          canRemoveEdit: sheet.song.kind === 'cover',
-          renderEditor: (close) => (
-            <AboutEditor songId={sheet.song.id} current={selectedValue(values)} onClose={close} />
-          )
-        }}
+      {CONTEXT_FIELDS.map((field) => {
+        const values = sheet.fields[field]
+        const textId = FIELD_TEXT_ID[field]
+        // Wikipedia solo da "De qué trata".
+        const fromSource = field === 'context.about'
+        return (
+          <Field
+            key={field}
+            songId={sheet.song.id}
+            label={t(`fields.${textId}`)}
+            values={values.map((value) => ({
+              ...value,
+              // El texto se pinta con su idioma y sus fuentes.
+              value: {
+                value: value.value,
+                field,
+                locale: value.locale,
+                provenance: value.provenance,
+                citations: value.citations
+              }
+            }))}
+            renderValue={(value: ContextTextProps) => <ContextText {...value} />}
+            pending={fromSource && status.pending}
+            source={fromSource ? source : undefined}
+            empty={t(`empty.${textId}`)}
+            othersHint={t('value.othersHintNeutral')}
+            describeBy="provenance"
+            // Las fuentes van con el texto (lista "Fuentes"): no se repite el enlace.
+            showSourceLink={false}
+            edit={{
+              field,
+              canRemoveEdit: sheet.song.kind === 'cover',
+              renderEditor: (close) => (
+                <ContextEditor
+                  songId={sheet.song.id}
+                  field={field}
+                  current={selectedValue(values)}
+                  onClose={close}
+                />
+              )
+            }}
+          />
+        )
+      })}
+      <AiSectionAction
+        kind="context"
+        values={CONTEXT_FIELDS.flatMap((field) => sheet.fields[field])}
       />
     </SheetSection>
   )
@@ -586,7 +709,7 @@ export function SheetSections({ sheet }: { sheet: SongSheet }): React.JSX.Elemen
   return (
     <>
       <MusicalDataSection sheet={sheet} />
-      <NotYetSection title={t('sections.chords')} text={t('empty.chords')} />
+      <ChordsSection sheet={sheet} />
       <NotYetSection title={t('sections.structure')} text={t('empty.structure')} />
       <NotYetSection title={t('sections.range')} text={t('empty.range')} />
       <LyricsSection sheet={sheet} />

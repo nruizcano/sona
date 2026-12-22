@@ -1,12 +1,14 @@
 import { act, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { SongSheet } from '@shared/domain/songSheet'
+import { aiChannels } from '../test/aiSpend'
 import { expectNoAxeViolations } from '../test/axe'
 import { renderWithRouter } from '../test/router'
 import { createSonaMock, err, ok } from '../test/sonaMock'
 import {
   COVER_SHEET,
   done,
+  noAiCost,
   ORIGINAL_SHEET,
   SHEET_SONG_ID,
   sheetValue,
@@ -40,7 +42,10 @@ function stubSheet(sheet: SongSheet, overrides: Partial<Songs> = {}) {
     ...overrides
   }
   const list = () => Promise.resolve(ok({ songs: [] }))
-  vi.stubGlobal('sona', createSonaMock({ songs: { ...songs, list } }))
+  vi.stubGlobal(
+    'sona',
+    createSonaMock({ songs: { getAiCost: noAiCost, ...songs, list }, ai: aiChannels() })
+  )
   return {
     ...songs,
     emit: (next: SongSheet) => act(() => listeners.forEach((listener) => listener(next)))
@@ -214,7 +219,7 @@ describe('P3 Corregir la ficha (SONA-36)', () => {
     const editFieldValue = vi.fn<Songs['editFieldValue']>(() => Promise.resolve(ok(added)))
     const { user } = await openSheet(SHEET, { editFieldValue })
     const about = group('De qué trata')
-    expect(within(about).getByText('Aún no hay contexto de esta canción.')).toBeInTheDocument()
+    expect(within(about).getByText('Aún no hay un texto sobre de qué trata.')).toBeInTheDocument()
 
     const add = within(about).getByRole('button', { name: 'Añadir «De qué trata»' })
     expect(add).toHaveTextContent('Añadir')

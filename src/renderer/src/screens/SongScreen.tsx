@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useParams } from 'react-router'
 import { SongIdInputSchema } from '@shared/domain/song'
-import type { SheetSong, SongSheet } from '@shared/domain/songSheet'
+import { AI_GENERATION_FIELDS, type SheetSong, type SongSheet } from '@shared/domain/songSheet'
 import { useFormatters } from '../i18n/format'
 import { useErrorMessage } from '../lib/errorMessages'
 import { paths } from '../router/paths'
@@ -10,6 +10,9 @@ import { Page } from '../shell/Page'
 import { SheetAnnouncerContext, useSheetAnnouncer } from '../songs/sheetAnnouncer'
 import { SheetSections } from '../songs/SheetSections'
 import { SongHeaderEditor } from '../songs/SongHeaderEditor'
+import { SheetAiBar, SongAiCostLine } from '../songs/SheetAiActions'
+import { SheetAiProvider } from '../songs/SheetAiProvider'
+import { describeAiChanges, type AiChange } from '../songs/sheetAiState'
 import { describeSheetChange, httpsUrl, isOffline } from '../songs/sheetState'
 import { songFromLocationState } from '../songs/songLocationState'
 import { Spoken } from '../songs/Spoken'
@@ -224,25 +227,66 @@ function SourceFetchBar({ sheet, entry }: { sheet: SongSheet; entry: SheetEntry 
 }
 
 /**
+ * Secciones de la ficha. En un cover, con lo que se puede pedir a la IA y su
+ * coste (SONA-38); una composición propia no pregunta nada a la IA.
+ */
+function SheetBody({ sheet, entry }: { sheet: SongSheet; entry: SheetEntry }): React.JSX.Element {
+  const { song, fields } = sheet
+  if (song.kind !== 'cover') return <SheetSections sheet={sheet} />
+  return (
+    <SheetAiProvider sheet={sheet} entry={entry}>
+      <SheetAiBar
+        canFill={song.mbid === null}
+        hasValues={AI_GENERATION_FIELDS.fill.some((field) => fields[field].length > 0)}
+      />
+      <SheetSections sheet={sheet} />
+      <SongAiCostLine songId={song.id} />
+    </SheetAiProvider>
+  )
+}
+
+/**
  * Texto de la región viva de la ficha: se anuncia cuando una sección recibe
- * datos o cuando termina la consulta, no con cada evento (sin saturar). Se
- * calcula durante el render, comparando con la ficha anterior.
+ * datos, cuando termina la consulta y cuando empieza o acaba una generación con
+ * IA, no con cada evento (sin saturar). Se calcula durante el render,
+ * comparando con el estado anterior: así también se anuncia lo que se pidió
+ * antes de salir de la ficha y volver.
  */
 function useSheetAnnouncement(
-  sheet: SongSheet | null
+  entry: SheetEntry
 ): [message: string, announce: (message: string) => void] {
   const { t } = useTranslation('song')
   const fmt = useFormatters()
-  const [previous, setPrevious] = useState(sheet)
+  const errorMessage = useErrorMessage()
+  const [previousEntry, setPreviousEntry] = useState(entry)
   const [message, setMessage] = useState('')
-  if (sheet !== previous) {
-    setPrevious(sheet)
-    const change =
-      previous && sheet && previous.song.id === sheet.song.id
-        ? describeSheetChange(previous, sheet)
-        : null
+
+  function aiText(change: AiChange): string {
+    switch (change.status) {
+      case 'started':
+        return t(`announce.aiStarted.${change.kind}`)
+      case 'done':
+        return t(`announce.aiDone.${change.kind}`)
+      case 'ended':
+        return t('announce.aiEnded')
+      case 'failed': {
+        const title = t(`ai.failed.${change.kind}`)
+        // La falta de saldo ya la anuncia su propio aviso (`AiPausedNotice`).
+        return change.error?.code === 'CREDIT_EXHAUSTED'
+          ? title
+          : `${title} ${errorMessage(change.error).text}`
+      }
+    }
+  }
+
+  if (entry !== previousEntry) {
+    setPreviousEntry(entry)
+    const previous = previousEntry.view.status === 'ready' ? previousEntry.view.sheet : null
+    const sheet = entry.view.status === 'ready' ? entry.view.sheet : null
+    const same = previous !== null && sheet !== null && previous.song.id === sheet.song.id
+    const change = same ? describeSheetChange(previous, sheet) : null
+    const parts = same ? describeAiChanges(previousEntry, entry).map(aiText) : []
     if (change) {
-      const parts: string[] = []
       if (change.arrived.length > 0) {
         const sections = fmt.list(change.arrived.map((section) => t(`sections.${section}`)))
         parts.push(t('announce.arrived', { sections }))
@@ -252,8 +296,8 @@ function useSheetAnnouncement(
           change.failures > 0 ? t('announce.finishedWithFailures') : t('announce.finished')
         )
       }
-      setMessage(parts.join(' '))
     }
+    if (parts.length > 0) setMessage(parts.join(' '))
   }
   return [message, setMessage]
 }
@@ -285,8 +329,7 @@ export function SongScreen(): React.JSX.Element {
   useEffect(() => (valid ? open(songId) : undefined), [open, songId, valid])
 
   const view = valid ? entry.view : { status: 'notFound' as const }
-  const sheet = view.status === 'ready' ? view.sheet : null
-  const [announcement, setAnnouncement] = useSheetAnnouncement(sheet)
+  const [announcement, setAnnouncement] = useSheetAnnouncement(entry)
   const announce = useCallback((message: string) => setAnnouncement(message), [setAnnouncement])
 
   function retry(): void {
@@ -320,7 +363,7 @@ export function SongScreen(): React.JSX.Element {
           <SheetAnnouncerContext value={announce}>
             <EditableSongHeader song={view.sheet.song} />
             <SourceFetchBar sheet={view.sheet} entry={entry} />
-            <SheetSections sheet={view.sheet} />
+            <SheetBody sheet={view.sheet} entry={entry} />
           </SheetAnnouncerContext>
           {liveRegion}
         </Page>
