@@ -1,6 +1,6 @@
 # 0006 — Control del gasto de IA
 Estado: aceptada
-Fecha: 2026-12-04 (propuesta y aceptación)
+Fecha: 2026-12-04 (propuesta y aceptación), 2026-12-22 (precisiones: acordes, contexto y rellenar la ficha, SONA-38)
 
 > Documento del agente `arquitecto`. Diseño técnico de H-073 (MVP parte 1), validado a nivel de producto por la autora en `mvp.md` ("Control del gasto de IA"). Completa la ADR 0001 (D6).
 > Precios y comportamiento comprobados el 2026-12-04 en https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/api/errors y en la documentación del Admin API. Tipo de cambio de referencia del BCE comprobado el mismo día (1 EUR = 1,0801 USD).
@@ -189,6 +189,35 @@ Detalles fijados al implementar los canales y la pantalla del gasto; concretan D
 - **D10, errores en euros:** `CONFIRMATION_REQUIRED.details` lleva `typicalEur` y `worstCaseEur`; `BUDGET_EXCEEDED.details`, `monthEur`, `limitEur` y `estimateEur`. El renderer no convierte.
 - **D9, saldo bajo:** Ajustes avisa si el saldo estimado baja de 1 USD (unas 5 fichas).
 - **Confirmación de acción cara:** el diálogo muestra el coste solo en euros (típico y máximo, «aprox.»), como pide H-073 CA3.
+
+## Precisiones de la implementación (SONA-38, 2026-12-22)
+
+Detalles fijados al implementar las primeras funciones de IA de la ficha (`src/main/songs/sheetService.ts`, `src/main/songs/aiValues.ts`, `src/main/ai/prompts/`). Documentación oficial consultada ese día:
+
+- **Búsqueda web sin salida estructurada.** La documentación declara incompatibles las citas y `output_config.format` ([structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), "Feature compatibility"), y las citas de la búsqueda web están siempre activadas ([web search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool)). Solo para modelos **posteriores** a 5.5 dice qué pasa al juntarlas: la petición funciona, pero el JSON no trae citas ([later models](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/later-models)). Para Sonnet 5.5 no lo aclara. Por eso `song.context` y `song.fill` piden texto con etiquetas (`<about>…</about>`), que se lee en `src/main/ai/taggedResponse.ts`; `song.chords`, sin búsqueda, usa salida estructurada.
+- **Fuentes (H-035 CA2).** Una fuente vale solo si es `https` y está entre los resultados reales de la búsqueda de esa respuesta, la cite la API o la escriba el modelo (`<source>URL</source>`). Un texto sin ninguna fuente válida **no se guarda**; en «Curiosidades» la regla se aplica línea a línea. En «De qué trata» y «Cómo se compuso» basta una fuente válida para el texto entero: no se comprueba frase a frase.
+- **D1, turno pausado (`pause_turn`).** La pasarela reenvía lo recibido, con las mismas herramientas, hasta 2 veces ([server tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools)). Es una sola fila de `ai_usage` con la suma. El límite mensual se comprueba solo antes de la primera petición: una continuación (rara, con 3 búsquedas como máximo) puede superar el peor caso estimado.
+- **D1, `max_uses`.** La búsqueda web lleva `allowed_callers: ['direct']` (sin filtrado dinámico): así el límite de 3 búsquedas vale para todo el turno, también si se pausa.
+- **D4 y D5, acordes.** `song.chords` baja a 7.000 tokens de salida y esfuerzo `medium`. Con 8.000, la estimación típica superaba los 0,05 USD y pedía confirmación, en contra de D4 y D5.
+- **D5, rellenar la ficha** (H-022 CA2). Todo en **una** llamada (`song.fill`, 12.000 tokens de salida): los acordes añaden en torno a 1.000 tokens de salida (unos 0,01 USD), no más que pedirlos aparte (0,01–0,03 USD en D5).
+- **D6, caché de *prompts*.** Las llamadas de la ficha no la usan: contexto y acordes tienen instrucciones, herramientas y formato distintos, así que no comparten prefijo.
+- **D10, `songs:getAiCost`.** Recibe `{ id }` y devuelve `{ totalUsd, totalEur, calls }`. El total incluye las llamadas cobradas que no sirvieron.
+- **Respuestas que no sirven:** `AI_RESPONSE_UNUSABLE` (con su motivo), `AI_SONG_UNKNOWN` y `AI_NO_SOURCES`. Se han cobrado y no cambian lo guardado.
+
+**Sin verificar con la API real** (los tests simulan el SDK): el coste real por ficha, la calidad de los acordes y que Sonnet 5.5 siga el formato con etiquetas y cite bien.
+
+## Coste real medido (SONA-38, 2026-12-22)
+
+Primeras llamadas reales con Sonnet 5.5, leídas de `ai_usage` (1 € = 1,069 USD). Es una muestra pequeña (3 canciones, 7 llamadas correctas):
+
+| Acción | Llamadas | Tokens (entrada / salida) | Búsquedas | Coste |
+|---|---|---|---|---|
+| Acordes | 4 | 1.626 / 1.195–1.629 | 0 | 0,015–0,020 USD |
+| Contexto | 1 | 24.358 / 1.914 | 2 | 0,088 USD |
+| Rellenar la ficha | 1 | 25.654 / 2.797 | 2 | 0,099 USD |
+| Acordes de una canción inventada («no la conozco») | 1 | 1.612 / 17 | 0 | 0,003 USD |
+
+Una ficha (acordes y contexto una vez, o rellenar) cuesta **≈ 0,10–0,11 USD ≈ 0,09–0,10 €**: dentro de lo previsto en D5 (0,10–0,20 USD), en la parte baja. Con 20 fichas al mes, unos 2 €, sin contar regeneraciones.
 
 ## Dependencias
 
