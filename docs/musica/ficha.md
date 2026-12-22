@@ -139,9 +139,14 @@ La autora confirma (2026-12-04) que le sirven el **ámbito de la melodía** y lo
   - ámbito > 2 octavas: aviso informativo.
 - La melodía vocal masculina suena una octava por debajo de lo que se escribe en clave de sol; el dato se guarda **en sonido real** y la vista lo indica.
 
+> **Cómo quedó implementado (2026-12-22, SONA-39).** El dato es `melodyRange`, en MIDI del piano (21–108). La IA lo da en la misma llamada que los acordes, y al rellenar la ficha, como notas con octava científica (`A3`, `Bb4`; C4 = do central), con confianza propia y sin fuente obligatoria. Se le pide solo la voz principal, en sonido real, y que lo deje vacío si no lo recuerda.
+> - **Validación:** se descarta solo el ámbito, sin tocar los acordes, si una nota no se lee, está fuera del piano, el orden está invertido o hay **más de 3 octavas** (36 semitonos). El tope es orientativo: a partir de 2 octavas ya se avisa, y más de 3 suele indicar una octava equivocada o que se han mezclado coros o instrumentos. No limita lo que escribe la autora.
+> - **Lo que no se detecta:** una octava equivocada en las dos notas a la vez da un ámbito válido. Por eso se muestra siempre «por verificar».
+
 ### 6.2 Acordes transportados a la tonalidad del arreglo
 - **Intervalo de transporte:** de la tónica original a la tónica del arreglo, eligiendo el sentido más corto (≤ 6 semitonos). Si el arreglo cambia de modo (canción en mayor y arreglo en menor), no se transporta automáticamente: se avisa.
 - **Cada acorde** se transporta con Tonal (fundamental y bajo del acorde con barra) y se **deletrea en la tonalidad de destino** con las reglas de [ortografia.md](ortografia.md) (regla 2 para la fundamental). Ejemplo: progresión en mi mayor `| E . B . | C#m . A . |` transportada a mi♭ mayor da `| Eb . Bb . | Cm . Ab . |`, no `D# …`.
+- **Precisiones (2026-12-22, SONA-39):** el **tritono** (igual de lejos en los dos sentidos) se transporta siempre hacia arriba, para no llevar la melodía a la zona de la MI. Los acordes **cromáticos** conservan su grado, salvo que quede una doble alteración o un nombre raro (regla 5 de ortografía): el ♭VI de re♭ mayor se escribe `A`, no `Bbb`. El **bajo** conserva su intervalo con la fundamental (`C#/E#`, no `C#/F`).
 - **Los grados no cambian** al transportar: es la forma de comprobar que el transporte es correcto.
 - **Modulaciones:** cada sección con `key` propia se transporta con el mismo intervalo.
 - **Presentación:** selector "Original / Mi arreglo" en la ficha y en el panel lateral de P4. En el panel lateral, por defecto "Mi arreglo". La procedencia y la confianza son las del dato original (transportar no lo verifica).
