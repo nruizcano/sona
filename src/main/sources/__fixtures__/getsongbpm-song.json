@@ -3,9 +3,9 @@
     "id": "o2r0L",
     "title": "Bohemian Rhapsody",
     "uri": "https://getsongbpm.com/song/bohemian-rhapsody/o2r0L",
-    "tempo": "72",
+    "tempo": 72,
     "time_sig": "4/4",
-    "key_of": "B♭",
+    "key_of": "A♯",
     "open_key": "6d",
     "danceability": 39,
     "acousticness": 27,
@@ -20,7 +20,7 @@
     "album": {
       "title": "A Night at the Opera",
       "uri": "https://getsongbpm.com/album/a-night-at-the-opera/abc1",
-      "year": "1975"
+      "year": 1975
     }
   }
 }
