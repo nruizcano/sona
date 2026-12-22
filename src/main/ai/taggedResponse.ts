@@ -84,10 +84,22 @@ function findSections(text: string, tag: string, offset: number): TaggedSection[
   })
 }
 
+/**
+ * Quita las `<source>` y cualquier otra etiqueta. Repite hasta que no cambia
+ * nada: al quitar una, los restos pueden formar otra (`<scr<b>ipt>`).
+ */
+function stripTags(raw: string): string {
+  let text = raw
+  let previous: string
+  do {
+    previous = text
+    text = text.replace(SOURCE_TAG, '').replace(/<\/?[a-z][^<>]*>/gi, '')
+  } while (text !== previous)
+  return text
+}
+
 function cleanText(raw: string): string {
-  return raw
-    .replace(SOURCE_TAG, '')
-    .replace(/<\/?[a-z][^>]*>/gi, '')
+  return stripTags(raw)
     .replace(/\r\n?/g, '\n')
     .replace(/\t/g, ' ')
     .replace(CONTROL_CHARACTERS, '')
