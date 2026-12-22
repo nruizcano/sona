@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import type { SongSheet } from '@shared/domain/songSheet'
+import { EMPTY_SHEET_ENTRY, type SheetEntry } from '../stores/songSheetStore'
 import { COVER_SHEET, done, failure, fetching, sheetValue, sheetWith } from '../test/songSheet'
+import { describeAiChanges } from './sheetAiState'
 import {
   describeSheetChange,
   httpsUrl,
@@ -85,6 +88,51 @@ describe('describeSheetChange', () => {
         sheetWith(withKey, { fields: { key: [...key, sheetValue({ tonic: 'D', mode: 'minor' })] } })
       )
     ).toBeNull()
+  })
+})
+
+describe('describeAiChanges', () => {
+  const startedAt = '2026-12-22T10:00:00.000Z'
+  const idle = sheetWith(COVER_SHEET, { sourceFetch: done() })
+  const running = sheetWith(idle, { aiGenerations: [{ kind: 'fill', startedAt }] })
+  const entry = (sheet: SongSheet, changes: Partial<SheetEntry> = {}): SheetEntry => ({
+    ...EMPTY_SHEET_ENTRY,
+    view: { status: 'ready', sheet },
+    ...changes
+  })
+
+  it('empieza cuando la llamada sale de verdad, no al pulsar', () => {
+    const asking = entry(idle, { requestingAi: ['fill'] })
+    expect(describeAiChanges(entry(idle), asking)).toEqual([])
+    expect(describeAiChanges(asking, entry(running, { requestingAi: ['fill'] }))).toEqual([
+      { kind: 'fill', status: 'started' }
+    ])
+  })
+
+  it('termina con el resultado de la promesa, no con el evento que llega antes', () => {
+    const before = entry(running, { requestingAi: ['fill'] })
+    const event = entry(idle, { requestingAi: ['fill'] })
+    expect(describeAiChanges(before, event)).toEqual([])
+    expect(
+      describeAiChanges(event, entry(idle, { aiResults: { fill: { status: 'done' } } }))
+    ).toEqual([{ kind: 'fill', status: 'done' }])
+    expect(
+      describeAiChanges(
+        event,
+        entry(idle, { aiResults: { fill: { status: 'failed', error: null } } })
+      )
+    ).toEqual([{ kind: 'fill', status: 'failed', error: null }])
+  })
+
+  it('si esta ventana no la pidió, solo se sabe que ha terminado', () => {
+    expect(describeAiChanges(entry(running), entry(idle))).toEqual([
+      { kind: 'fill', status: 'ended' }
+    ])
+  })
+
+  it('lo que llega de la IA no se anuncia también como datos de las fuentes', () => {
+    const key = [sheetValue({ tonic: 'F', mode: 'major' })]
+    expect(describeSheetChange(running, sheetWith(idle, { fields: { key } }))).toBeNull()
   })
 })
 

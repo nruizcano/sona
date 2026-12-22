@@ -3,6 +3,7 @@ import {
   type CreateCoverFromRecordingInput,
   type RecordingSearchResult
 } from '@shared/domain/song'
+import type { SpendService } from '../../ai/spend'
 import type { SongsRepository } from '../../db/repositories/songs'
 import { isSourceError, toSearchIpcErrorCode } from '../../sources/errors'
 import type { MusicBrainzRecording } from '../../sources/musicbrainz'
@@ -25,6 +26,8 @@ export interface SongsHandlersDeps {
   sources: Pick<SongSourcesService, 'searchRecordings'>
   /** Ficha de canción (SONA-35 y SONA-36): lectura, consulta a las fuentes, elección y corrección. */
   sheet: SongSheetService
+  /** Gasto de IA: aquí solo el coste por ficha (SONA-38). */
+  spend: Pick<SpendService, 'getSongCost'>
 }
 
 type SongsChannels =
@@ -40,6 +43,10 @@ type SongsChannels =
   | 'songs:removeFieldEdit'
   | 'songs:setFieldValueVerified'
   | 'songs:updateHeader'
+  | 'songs:generateChords'
+  | 'songs:generateContext'
+  | 'songs:fillWithAi'
+  | 'songs:getAiCost'
 
 /**
  * Grabación de MusicBrainz → datos con los que se puede crear el cover, o `null`
@@ -123,6 +130,14 @@ export function createSongsHandlers(deps: SongsHandlersDeps): Pick<IpcHandlers, 
     'songs:removeFieldEdit': ({ songId, field }) => deps.sheet.removeFieldEdit(songId, field),
     'songs:setFieldValueVerified': ({ songId, valueId, verified }) =>
       deps.sheet.setFieldValueVerified(songId, valueId, verified),
-    'songs:updateHeader': (input) => deps.sheet.updateHeader(input)
+    'songs:updateHeader': (input) => deps.sheet.updateHeader(input),
+
+    'songs:generateChords': ({ songId, ...options }) =>
+      deps.sheet.generateWithAi('chords', songId, options),
+    'songs:generateContext': ({ songId, ...options }) =>
+      deps.sheet.generateWithAi('context', songId, options),
+    'songs:fillWithAi': ({ songId, ...options }) =>
+      deps.sheet.generateWithAi('fill', songId, options),
+    'songs:getAiCost': ({ id }) => deps.spend.getSongCost(id)
   }
 }

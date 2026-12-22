@@ -1,4 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
+import type { ChordsInput } from '../domain/songFacts'
+import type { AiResponseFailureReason } from './errors'
 import type { IpcChannelResult, SonaApi, SonaApiShape, Unsubscribe } from './api'
 import type { AiKeyStatus } from '../ai/apiKey'
 import type {
@@ -104,6 +106,10 @@ describe('SonaApi', () => {
       | 'removeFieldEdit'
       | 'setFieldValueVerified'
       | 'updateHeader'
+      | 'generateChords'
+      | 'generateContext'
+      | 'fillWithAi'
+      | 'getAiCost'
       | 'onSheetChanged'
     >()
     expectTypeOf<keyof SonaApi['backups']>().toEqualTypeOf<'list' | 'restore' | 'openFolder'>()
@@ -327,10 +333,17 @@ describe('SonaApi', () => {
       (listener: (payload: SongSheet) => void) => Unsubscribe
     >()
     expectTypeOf<keyof SongSheet>().toEqualTypeOf<
-      'song' | 'fields' | 'arrangements' | 'sourceFetch'
+      'song' | 'fields' | 'arrangements' | 'sourceFetch' | 'aiGenerations'
     >()
     expectTypeOf<keyof SongSheet['fields']>().toEqualTypeOf<
-      'key' | 'tempo' | 'timeSignature' | 'lyrics' | 'context.about'
+      | 'key'
+      | 'tempo'
+      | 'timeSignature'
+      | 'chords'
+      | 'lyrics'
+      | 'context.about'
+      | 'context.composition'
+      | 'context.trivia'
     >()
     expectTypeOf<SongSheet['fields']['tempo'][number]['value']>().toEqualTypeOf<{ bpm: number }>()
     expectTypeOf<SongSheet['fields']['key'][number]['provenance']>().toEqualTypeOf<
@@ -361,9 +374,7 @@ describe('SonaApi', () => {
     expectTypeOf<SonaApi['songs']['updateHeader']>().toEqualTypeOf<
       (input: UpdateSongHeaderInput) => Sheet
     >()
-    expectTypeOf<EditableSheetField>().toEqualTypeOf<
-      'key' | 'tempo' | 'timeSignature' | 'lyrics' | 'context.about'
-    >()
+    expectTypeOf<EditableSheetField>().toEqualTypeOf<keyof SongSheet['fields']>()
     // Unión discriminada: `field` fija la forma de `value`.
     expectTypeOf<EditFieldValueInput>().toEqualTypeOf<
       | { songId: string; field: 'key'; value: { tonic: string; mode: 'major' | 'minor' } }
@@ -378,7 +389,10 @@ describe('SonaApi', () => {
           field: 'lyrics'
           value: { instrumental: false; text: string } | { instrumental: true }
         }
+      | { songId: string; field: 'chords'; value: ChordsInput }
       | { songId: string; field: 'context.about'; value: { text: string } }
+      | { songId: string; field: 'context.composition'; value: { text: string } }
+      | { songId: string; field: 'context.trivia'; value: { text: string } }
     >()
     expectTypeOf<EditFieldValueInput['field']>().toEqualTypeOf<EditableSheetField>()
     expectTypeOf<UpdateSongHeaderInput>().toEqualTypeOf<{
@@ -388,6 +402,28 @@ describe('SonaApi', () => {
       album: string | null
       year: number | null
     }>()
+  })
+
+  it('songs: generar con IA y coste de la ficha (SONA-38)', () => {
+    type Input = { songId: string; confirmedExpensive?: boolean | undefined }
+    type Generate = SonaApi['songs']['generateContext']
+    expectTypeOf<Generate>().parameters.toEqualTypeOf<[input: Input]>()
+    expectTypeOf<SonaApi['songs']['generateChords']>().toEqualTypeOf<Generate>()
+    expectTypeOf<SonaApi['songs']['fillWithAi']>().toEqualTypeOf<Generate>()
+    type Errors = Extract<Awaited<ReturnType<Generate>>, { ok: false }>['error']
+    expectTypeOf<Extract<Errors, { code: 'AI_RESPONSE_UNUSABLE' }>['details']>().toEqualTypeOf<{
+      reason: AiResponseFailureReason
+    }>()
+    expectTypeOf<SonaApi['songs']['getAiCost']>().toEqualTypeOf<
+      (input: {
+        id: string
+      }) => Promise<
+        IpcResult<
+          { totalUsd: number; totalEur: number; calls: number },
+          'INVALID_INPUT' | 'INTERNAL'
+        >
+      >
+    >()
   })
 
   it('songs.list() no recibe argumentos y devuelve la librería (SONA-25)', () => {

@@ -21,17 +21,35 @@
  * cambia algo avisa con `songs:sheetChanged`; si no cambia nada, no avisa.
  * Se puede corregir mientras hay una consulta en marcha: la ficha que se
  * devuelve sigue «consultando».
+ *
+ * **Generar con IA** (SONA-38: H-033, H-035, H-022 CA2), solo en covers y solo
+ * cuando lo pide la autora. Todo pasa por la pasarela (ADR 0006):
+ * - Mientras la API trabaja, la ficha lo dice en `aiGenerations` (desde que la
+ *   llamada sale de verdad: si falta la clave o la confirmación, no llega a
+ *   verse) y se avisa al empezar y al acabar, bien o mal.
+ * - **No se gasta dos veces**: una petición igual a otra en marcha recibe la
+ *   misma promesa; y con «rellenar» en marcha, también la reciben las de acordes
+ *   y contexto, que ya van incluidas.
+ * - Si la respuesta no sirve o la IA no conoce la canción, no se guarda nada y
+ *   lo que había se conserva.
  */
 import type { UpdateSongHeaderInput } from '@shared/domain/song'
 import {
   SHEET_SOURCE_NAMES,
+  type AiGenerationKind,
   type EditableSheetField,
   type EditFieldValueInput,
   type SheetSourceName,
   type SongSheet,
   type SourceFailure
 } from '@shared/domain/songSheet'
-import type { Locale } from '@shared/i18n/locales'
+import { withOccurrences, type KeyValue } from '@shared/domain/songFacts'
+import type { Locale, NoteNaming } from '@shared/i18n/locales'
+import { AiResponseError, type AiGateway, type AiResult } from '../ai/gateway'
+import { chordsPrompt, chordsSystemPrompt } from '../ai/prompts/chords'
+import { contextPrompt, contextSystemPrompt } from '../ai/prompts/context'
+import { fillPrompt, fillSystemPrompt } from '../ai/prompts/fill'
+import { toPromptSongData } from '../ai/prompts/songData'
 import type {
   SongSheetRepository,
   SourceValueToSave,
@@ -39,6 +57,13 @@ import type {
   UserValueToSave
 } from '../db/repositories/songSheet'
 import { AppError } from '../ipc/errors'
+import {
+  AiChordsSchema,
+  chordsValues,
+  contextValues,
+  fillValues,
+  type AiValuesResult
+} from './aiValues'
 import type { SongSourcesService, SourceFailure as ServiceFailure } from '../sources/service'
 
 export interface SongSheetService {
@@ -56,15 +81,28 @@ export interface SongSheetService {
   setFieldValueVerified(songId: string, valueId: string, verified: boolean): SongSheet
   /** @throws AppError NOT_FOUND; INVALID_INPUT si el artista no encaja con el tipo de canción */
   updateHeader(input: UpdateSongHeaderInput): SongSheet
+  /**
+   * Genera (o regenera) acordes, contexto o la ficha entera con la IA.
+   * @throws AppError NOT_FOUND, AI_NOT_APPLICABLE, AI_SONG_UNKNOWN, AI_NO_SOURCES,
+   * AI_RESPONSE_UNUSABLE y los de la pasarela
+   */
+  generateWithAi(
+    kind: AiGenerationKind,
+    songId: string,
+    options?: { confirmedExpensive?: boolean }
+  ): Promise<SongSheet>
 }
 
 export interface SongSheetServiceDeps {
   repository: SongSheetRepository
   sources: Pick<SongSourcesService, 'fetchSongFacts'>
+  ai: AiGateway
   /** Avisa al renderer de que la ficha ha cambiado (`songs:sheetChanged`). */
   onSheetChanged: (sheet: SongSheet) => void
   /** Idioma efectivo de la interfaz: el de los textos que escribe la autora (ADR 0012 D9-D10). */
   getLocale: () => Locale
+  /** Nombres de las notas en los textos de la IA (ADR 0012 D9). */
+  getNoteNaming: () => NoteNaming
   now?: () => Date
   /** Registro de errores inesperados (por defecto, `console`). */
   logger?: Pick<Console, 'error'>
@@ -74,6 +112,12 @@ interface InFlight {
   startedAt: string
   pendingSources: SheetSourceName[]
   failures: SourceFailure[]
+  promise: Promise<SongSheet>
+}
+
+interface RunningGeneration {
+  /** Cuándo salió la llamada a la API, o `null` si aún se comprueba si puede salir. */
+  startedAt: string | null
   promise: Promise<SongSheet>
 }
 
@@ -119,7 +163,18 @@ function toUserValue(input: EditFieldValueInput, locale: Locale): UserValueToSav
         : { plain: input.value.text, synced: null, instrumental: false }
       return { field: input.field, value: lyrics, locale: null }
     }
-    case 'context.about': {
+    case 'chords': {
+      const sections = input.value.sections.map(({ type, key, progression }) => ({
+        type,
+        key,
+        progression,
+        confidence: null
+      }))
+      return { field: input.field, value: { sections: withOccurrences(sections) }, locale: null }
+    }
+    case 'context.about':
+    case 'context.composition':
+    case 'context.trivia': {
       // Texto propio: sin artículo, descripción ni licencia de una fuente.
       const context = {
         text: input.value.text,
@@ -137,13 +192,19 @@ export function createSongSheetService(deps: SongSheetServiceDeps): SongSheetSer
   const now = deps.now ?? (() => new Date())
   const logger = deps.logger ?? console
   const inFlight = new Map<string, InFlight>()
+  /** Generaciones con IA por canción y tipo. */
+  const generations = new Map<string, Map<AiGenerationKind, RunningGeneration>>()
 
-  /** Lo guardado más, si hay una consulta en marcha, su estado. */
-  function withFetchState(songId: string, stored: StoredSongSheet): SongSheet {
+  /** Lo guardado más, si hay consultas o generaciones en marcha, su estado. */
+  function withRunningState(songId: string, stored: StoredSongSheet): SongSheet {
+    const aiGenerations = [...(generations.get(songId) ?? [])].flatMap(([kind, { startedAt }]) =>
+      startedAt === null ? [] : [{ kind, startedAt }]
+    )
     const running = inFlight.get(songId)
-    if (!running) return stored
+    if (!running) return { ...stored, aiGenerations }
     return {
       ...stored,
+      aiGenerations,
       sourceFetch: {
         status: 'fetching',
         startedAt: running.startedAt,
@@ -157,13 +218,13 @@ export function createSongSheetService(deps: SongSheetServiceDeps): SongSheetSer
     const stored = deps.repository.getSheet(songId)
     // Sin el id ni datos de la canción en el mensaje: llega al renderer.
     if (!stored) throw new AppError('NOT_FOUND', 'Canción no encontrada')
-    return withFetchState(songId, stored)
+    return withRunningState(songId, stored)
   }
 
   /** Avisa con la ficha actual (si la canción ya no existe, no avisa). */
   function notify(songId: string): void {
     const stored = deps.repository.getSheet(songId)
-    if (stored) deps.onSheetChanged(withFetchState(songId, stored))
+    if (stored) deps.onSheetChanged(withRunningState(songId, stored))
   }
 
   /** Ficha tras una acción de la autora; si ha cambiado algo, avisa. */
@@ -212,8 +273,142 @@ export function createSongSheetService(deps: SongSheetServiceDeps): SongSheetSer
     return sheet
   }
 
+  /** Llama a la IA y convierte su respuesta en valores. `null`: formato ilegible. */
+  async function askAi(
+    kind: AiGenerationKind,
+    sheet: SongSheet,
+    options: { confirmedExpensive: boolean; onStart: () => void }
+  ): Promise<{ response: AiResult<unknown>; result: AiValuesResult | null }> {
+    const data = toPromptSongData(sheet)
+    const songKey: KeyValue | null = sheet.fields.key.find((v) => v.isSelected)?.value ?? null
+    const noteNaming = deps.getNoteNaming()
+    const base = { songId: sheet.song.id, ...options }
+    switch (kind) {
+      case 'chords': {
+        const response = await deps.ai.run({
+          ...base,
+          feature: 'song.chords',
+          system: (locale) => chordsSystemPrompt(locale, noteNaming),
+          prompt: chordsPrompt(data),
+          schema: AiChordsSchema
+        })
+        return { response, result: chordsValues(response.value, songKey) }
+      }
+      case 'context': {
+        const response = await deps.ai.run({
+          ...base,
+          feature: 'song.context',
+          system: (locale) => contextSystemPrompt(locale, noteNaming),
+          prompt: contextPrompt(data)
+        })
+        return { response, result: contextValues(response.content, response.locale) }
+      }
+      case 'fill': {
+        const response = await deps.ai.run({
+          ...base,
+          feature: 'song.fill',
+          system: (locale) => fillSystemPrompt(locale, noteNaming),
+          prompt: fillPrompt(data)
+        })
+        return { response, result: fillValues(response.content, response.locale, songKey) }
+      }
+    }
+  }
+
+  /** Genera y guarda. No toca el estado «en marcha» salvo con `onStart`. */
+  async function generateAndSave(
+    kind: AiGenerationKind,
+    sheet: SongSheet,
+    options: { confirmedExpensive: boolean; onStart: () => void }
+  ): Promise<void> {
+    let answer: Awaited<ReturnType<typeof askAi>>
+    try {
+      answer = await askAi(kind, sheet, options)
+    } catch (error) {
+      if (!(error instanceof AiResponseError)) throw error
+      throw new AppError('AI_RESPONSE_UNUSABLE', 'La respuesta de la IA no se puede usar', {
+        reason: error.reason
+      })
+    }
+    const { response, result } = answer
+    if (result === null) {
+      throw new AppError('AI_RESPONSE_UNUSABLE', 'La respuesta de la IA no se puede usar', {
+        reason: 'invalid_output'
+      })
+    }
+    if (!result.ok) {
+      throw result.reason === 'noSources'
+        ? new AppError('AI_NO_SOURCES', 'La IA no ha dado ninguna fuente comprobada')
+        : new AppError('AI_SONG_UNKNOWN', 'La IA no conoce la canción')
+    }
+    const fetchedAt = now().toISOString()
+    const saved = deps.repository.saveAiValues(
+      sheet.song.id,
+      result.values.map((value) => ({
+        ...value,
+        model: response.model,
+        aiUsageId: response.usageId,
+        fetchedAt
+      }))
+    )
+    if (!saved) throw new AppError('NOT_FOUND', 'Canción no encontrada')
+  }
+
+  async function runGeneration(
+    kind: AiGenerationKind,
+    sheet: SongSheet,
+    confirmedExpensive: boolean,
+    running: Pick<RunningGeneration, 'startedAt'>
+  ): Promise<SongSheet> {
+    const songId = sheet.song.id
+    // Se cede el turno para que `generations` ya tenga la promesa.
+    await Promise.resolve()
+    try {
+      await generateAndSave(kind, sheet, {
+        confirmedExpensive,
+        onStart: () => {
+          running.startedAt = now().toISOString()
+          notify(songId)
+        }
+      })
+    } catch (error) {
+      endGeneration(songId, kind)
+      // Solo si llegó a verse «generando» (y sin tapar el error original).
+      try {
+        if (running.startedAt !== null) notify(songId)
+      } catch (notifyError) {
+        logger.error('songs: no se pudo avisar del fin de la generación', notifyError)
+      }
+      throw error
+    }
+    endGeneration(songId, kind)
+    return sheetAfter(songId, true)
+  }
+
+  function endGeneration(songId: string, kind: AiGenerationKind): void {
+    const running = generations.get(songId)
+    running?.delete(kind)
+    if (running?.size === 0) generations.delete(songId)
+  }
+
   return {
     getSheet,
+
+    async generateWithAi(kind, songId, { confirmedExpensive = false } = {}) {
+      const running = generations.get(songId) ?? new Map<AiGenerationKind, RunningGeneration>()
+      const same = running.get(kind) ?? running.get('fill')
+      if (same) return same.promise
+
+      const sheet = getSheet(songId)
+      if (sheet.song.kind === 'original' || (kind === 'fill' && sheet.song.mbid !== null)) {
+        throw new AppError('AI_NOT_APPLICABLE', `La IA no puede generar ${kind} en esta canción`)
+      }
+      const state: Pick<RunningGeneration, 'startedAt'> = { startedAt: null }
+      const promise = runGeneration(kind, sheet, confirmedExpensive, state)
+      running.set(kind, Object.assign(state, { promise }))
+      generations.set(songId, running)
+      return promise
+    },
 
     fetchSheetFacts(songId) {
       const running = inFlight.get(songId)

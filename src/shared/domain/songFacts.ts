@@ -1,12 +1,13 @@
 import * as z from 'zod'
-import { MODES } from '../music/format/types'
+import { MODES, SECTION_TYPES } from '../music/format/types'
+import { PROGRESSION_MAX_LENGTH, parseProgression } from '../music/progression'
 
 /**
  * Valores de los datos musicales de la ficha (ADR 0002, `song_field_values.value`;
  * formato de `docs/musica/ficha.md` §2 y `docs/musica/terminologia.md` §4).
  *
- * Tonalidad, compás y tempo (H-021), letra y contexto (SONA-35). Acordes y
- * estructura se añadirán con sus historias (SONA-38).
+ * Tonalidad, compás y tempo (H-021), letra y contexto (SONA-35), acordes por
+ * secciones (SONA-38). La estructura se añadirá con su historia (SONA-40).
  *
  * **Importa zod**: el preload no puede importarlo como valor (regla de ESLint).
  *
@@ -147,12 +148,13 @@ export type LyricsValue = z.infer<typeof LyricsValueSchema>
 export const HttpsUrlSchema = z.url({ protocol: /^https$/ })
 
 /**
- * Texto de contexto de la canción («De qué trata»; Wikipedia en SONA-34). Las
+ * Texto de contexto de la canción («De qué trata», «Cómo se compuso» y
+ * «Curiosidades»; de Wikipedia, de la IA o de la autora). Las
  * fuentes enlazadas van en las citas del valor (`citations`), no aquí. Se
  * guarda en el idioma en que se obtuvo (`locale` del valor, ADR 0012 D9-D10).
  *
- * Los textos de la IA (SONA-40) podrán dejar a `null` el título del artículo,
- * la descripción y la licencia.
+ * Los textos de la IA y de la autora llevan a `null` el título del artículo, la
+ * descripción y la licencia. En «Curiosidades» de la IA hay una por línea.
  */
 export const ContextTextValueSchema = z.object({
   text: z.string().min(1),
@@ -165,3 +167,86 @@ export const ContextTextValueSchema = z.object({
   licenseUrl: HttpsUrlSchema.nullable()
 })
 export type ContextTextValue = z.infer<typeof ContextTextValueSchema>
+
+// --- Acordes por secciones (H-033) ------------------------------------------------
+
+/** Confianza de la IA en una sección o en un dato (`docs/musica/ficha.md` §4.3). */
+export const CONFIDENCE_LEVELS = ['high', 'medium', 'low'] as const
+export type ConfidenceLevel = (typeof CONFIDENCE_LEVELS)[number]
+
+/** Número que se guarda en `confidence` de un valor para cada nivel. */
+export const CONFIDENCE_VALUES: Readonly<Record<ConfidenceLevel, number>> = {
+  high: 0.9,
+  medium: 0.6,
+  low: 0.3
+}
+
+/** Nivel de un `confidence` guardado (también si es la media de varias secciones). */
+export function confidenceLevel(confidence: number): ConfidenceLevel {
+  if (confidence >= 0.75) return 'high'
+  return confidence >= 0.45 ? 'medium' : 'low'
+}
+
+/** Máximo de secciones de una canción (una suite larga ronda las 25). */
+export const MAX_CHORD_SECTIONS = 60
+
+/** Progresión con la gramática de `ficha.md` §3.2, con símbolos en ASCII americano. */
+export const ProgressionTextSchema = z
+  .string()
+  .min(1)
+  .max(PROGRESSION_MAX_LENGTH)
+  .refine((text) => parseProgression(text).ok, { message: 'Progresión no válida' })
+
+/**
+ * Una sección con sus acordes. Sin etiqueta: la pone el formateador
+ * (`sectionLabels`, ADR 0012 D9).
+ */
+export const ChordSectionSchema = z.object({
+  type: z.enum(SECTION_TYPES),
+  /** Aparición de ese tipo en la canción (1, 2…). La calcula `main` por el orden. */
+  occurrence: z.int().min(1),
+  /** Tonalidad de la sección, solo si difiere de la de la canción (modula); si no, `null`. */
+  key: KeyValueSchema.nullable(),
+  /** `null` si no se conocen los acordes de esta sección. */
+  progression: ProgressionTextSchema.nullable(),
+  /** Confianza de la IA, o `null` si lo ha escrito la autora. */
+  confidence: z.enum(CONFIDENCE_LEVELS).nullable()
+})
+export type ChordSection = z.infer<typeof ChordSectionSchema>
+
+/** Acordes de la canción, en el orden en que suenan las secciones. */
+export const ChordsValueSchema = z.object({
+  sections: z.array(ChordSectionSchema).min(1).max(MAX_CHORD_SECTIONS)
+})
+export type ChordsValue = z.infer<typeof ChordsValueSchema>
+
+/**
+ * Acordes que escribe la autora: reemplazan la lista entera. Sin `occurrence`
+ * (la calcula `main`) ni `confidence`. La progresión va ya en ASCII americano:
+ * la interfaz convierte lo tecleado con `parseProgressionInput`.
+ */
+export const ChordsInputSchema = z.strictObject({
+  sections: z
+    .array(
+      z.strictObject({
+        type: z.enum(SECTION_TYPES),
+        key: KeySignatureInputSchema.nullable(),
+        progression: ProgressionTextSchema.nullable()
+      })
+    )
+    .min(1)
+    .max(MAX_CHORD_SECTIONS)
+})
+export type ChordsInput = z.infer<typeof ChordsInputSchema>
+
+/** Numera las secciones de cada tipo por su orden (`occurrence`). */
+export function withOccurrences<S extends Pick<ChordSection, 'type'>>(
+  sections: readonly S[]
+): (S & Pick<ChordSection, 'occurrence'>)[] {
+  const seen = new Map<ChordSection['type'], number>()
+  return sections.map((section) => {
+    const occurrence = (seen.get(section.type) ?? 0) + 1
+    seen.set(section.type, occurrence)
+    return { ...section, occurrence }
+  })
+}

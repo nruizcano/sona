@@ -2,6 +2,8 @@ import type { AiSpend, AiSpendSettings } from '@shared/ai/spend'
 
 /** Datos de ejemplo del gasto de IA para los tests (SONA-31). */
 
+type Ai = Window['sona']['ai']
+
 /** Gasto de diciembre sin límite ni saldo cargado, con el tipo del BCE. */
 export const SPEND: AiSpend = {
   monthUsd: 1.62,
@@ -28,4 +30,14 @@ export const SPEND_SETTINGS: AiSpendSettings = {
   creditLoadedAt: null,
   manualUsdPerEur: null,
   manualSetAt: null
+}
+
+/** Canales de `ai` que lee la ficha de un cover (SONA-38): hay clave y no hay límite. */
+export function aiChannels(): Pick<Ai, 'getKeyStatus' | 'getSpend' | 'onSpendChanged'> {
+  return {
+    getKeyStatus: () =>
+      Promise.resolve({ ok: true, value: { configured: true, source: 'stored' } }),
+    getSpend: () => Promise.resolve({ ok: true, value: SPEND }),
+    onSpendChanged: () => () => undefined
+  }
 }

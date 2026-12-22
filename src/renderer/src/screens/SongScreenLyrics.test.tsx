@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { LYRICS_TEXT_MAX_LENGTH, type SongSheet } from '@shared/domain/songSheet'
+import { aiChannels } from '../test/aiSpend'
 import { expectNoAxeViolations } from '../test/axe'
 import { renderWithRouter } from '../test/router'
 import { createSonaMock, err, ok } from '../test/sonaMock'
@@ -9,6 +10,7 @@ import {
   done,
   failure,
   LRCLIB,
+  noAiCost,
   ORIGINAL_SHEET,
   SHEET_SONG_ID,
   sheetValue,
@@ -40,7 +42,10 @@ function stubSheet(sheet: SongSheet, overrides: Partial<Songs> = {}) {
     ...overrides
   }
   const list = () => Promise.resolve(ok({ songs: [] }))
-  vi.stubGlobal('sona', createSonaMock({ songs: { ...songs, list } }))
+  vi.stubGlobal(
+    'sona',
+    createSonaMock({ songs: { getAiCost: noAiCost, ...songs, list }, ai: aiChannels() })
+  )
   return {
     ...songs,
     emit: (next: SongSheet) => act(() => listeners.forEach((listener) => listener(next)))

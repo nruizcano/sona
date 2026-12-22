@@ -86,6 +86,22 @@ function addTokens(a: TokenCounts, b: TokenCounts): TokenCounts {
   }
 }
 
+/** Suma el uso de dos peticiones del mismo turno (`pause_turn`). */
+export function mergeUsage(a: UsageSummary, b: UsageSummary): UsageSummary {
+  const byModel = new Map<string, TokenCounts>()
+  for (const { model, ...tokens } of [...a.byModel, ...b.byModel]) {
+    byModel.set(model, addTokens(byModel.get(model) ?? ZERO_TOKENS, tokens))
+  }
+  return {
+    servedModel: b.servedModel,
+    fallbackUsed: a.fallbackUsed || b.fallbackUsed,
+    byModel: [...byModel].map(([model, tokens]) => ({ model, ...tokens })),
+    totals: addTokens(a.totals, b.totals),
+    webSearchRequests: a.webSearchRequests + b.webSearchRequests,
+    costUsd: a.costUsd + b.costUsd
+  }
+}
+
 /**
  * Resume el `usage` de una respuesta.
  * @param requestedModel modelo pedido (para las iteraciones que no traen modelo).

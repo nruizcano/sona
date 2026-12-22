@@ -22,6 +22,15 @@
  * 6. Aviso de "gasto cambiado" (`SpendService.onSpendChanged`, que
  *    `src/main/index.ts` conecta al evento IPC `ai:spendChanged`).
  *
+ * **Turno pausado** (`pause_turn`, solo con búsqueda web): se reenvía lo recibido
+ * tal cual hasta `MAX_TURN_CONTINUATIONS` veces. Es una sola llamada para quien la
+ * pide: una fila en `ai_usage` con la suma, y `content` con todos los bloques.
+ *
+ * **Búsqueda web y salida estructurada no se combinan**: con
+ * `output_config.format` la respuesta no trae citas (y la documentación no
+ * asegura que Sonnet 5.5 lo acepte). Las acciones con búsqueda piden texto con
+ * secciones (`taggedResponse.ts`).
+ *
  * Validación de la respuesta: se comprueba `stop_reason` antes de leer
  * `content` y la salida estructurada se valida con zod aquí (además de pedirla
  * con el JSON Schema que genera el helper del SDK).
@@ -41,6 +50,7 @@ import type {
 } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import type * as z from 'zod'
 import type { Locale } from '@shared/i18n/locales'
+import type { AiResponseFailureReason } from '@shared/ipc/errors'
 import type { AiUsageRecord, AiUsageRepository } from '../db/repositories/aiUsage'
 import { AppError } from '../ipc/errors'
 import { isSecretStoreError, type SecretStore } from '../secrets/store'
@@ -59,12 +69,14 @@ import { ANTHROPIC_API_BASE_URL } from './keyTester'
 import type { AiModelId } from './models'
 import { PRICING_VERSION, ZERO_TOKENS } from './pricing'
 import type { SpendService } from './spend'
-import { summarizeUsage, type UsageSummary } from './usage'
+import { mergeUsage, summarizeUsage, type UsageSummary } from './usage'
 
 /** Espera máxima por intento (las llamadas con búsqueda web pueden tardar). */
 export const GATEWAY_TIMEOUT_MS = 180_000
 /** Reintentos del SDK ante fallos temporales (429, 5xx, red). */
 export const GATEWAY_MAX_RETRIES = 2
+/** Veces que se continúa un turno que el servidor ha pausado (`pause_turn`). */
+export const MAX_TURN_CONTINUATIONS = 2
 
 // --- Peticiones y resultados --------------------------------------------------
 
@@ -89,6 +101,11 @@ interface AiRequestBase {
   /** La interfaz ya ha pedido confirmación de una acción cara (D1 paso 3). */
   confirmedExpensive?: boolean
   signal?: AbortSignal
+  /**
+   * Se llama una vez, justo antes de la primera petición a la API: ya hay
+   * clave, cabe en el límite y está confirmada. Para mostrar «generando».
+   */
+  onStart?: () => void
 }
 
 /** Petición con salida estructurada validada con zod (ADR 0008 D3). */
@@ -118,25 +135,13 @@ export interface AiResult<T> {
   estimate: CostEstimate
 }
 
-/** Por qué una respuesta cobrada no sirve. */
-export type AiResponseFailure =
-  /** El modelo (y su *fallback*) ha rechazado la petición. */
-  | 'refusal'
-  /** Se ha cortado por `max_tokens`: hay que subirlo en la acción. */
-  | 'max_tokens'
-  | 'context_window_exceeded'
-  /** El servidor ha pausado el turno (`pause_turn`). */
-  | 'incomplete'
-  /** Otro `stop_reason` que la pasarela no espera (p. ej. `tool_use`). */
-  | 'unexpected_stop'
-  /** La salida estructurada no es JSON o no cumple el esquema de zod. */
-  | 'invalid_output'
+/** Por qué una respuesta cobrada no sirve (`AI_RESPONSE_FAILURES`, contrato IPC). */
+export type AiResponseFailure = AiResponseFailureReason
 
 /**
  * Respuesta de Claude que se ha cobrado (y registrado) pero no se puede usar.
- * No es un código del contrato IPC todavía: hasta que una función de IA lo
- * traduzca, `dispatch` lo convierte en `INTERNAL`. El mensaje no lleva el
- * contenido de la respuesta.
+ * Quien llama la traduce a `AI_RESPONSE_UNUSABLE` (contrato IPC). El mensaje no
+ * lleva el contenido de la respuesta.
  */
 export class AiResponseError extends Error {
   readonly reason: AiResponseFailure
@@ -244,7 +249,14 @@ export function buildMessageParams(input: BuildParamsInput): MessageCreateParams
     ...(spec.webSearch
       ? {
           tools: [
-            { type: WEB_SEARCH_TOOL_TYPE, name: 'web_search', max_uses: spec.webSearch.maxUses }
+            {
+              type: WEB_SEARCH_TOOL_TYPE,
+              name: 'web_search',
+              max_uses: spec.webSearch.maxUses,
+              // Sin filtrado dinámico (ejecución de código): así `max_uses` limita
+              // también un turno pausado y no hay contenedor que mantener.
+              allowed_callers: ['direct']
+            }
           ]
         }
       : {}),
@@ -397,13 +409,39 @@ export function createAiGateway(deps: AiGatewayDeps): AiGateway {
     const base = { feature: request.feature, songId: request.songId ?? null, locale }
     const client = createClient(gatewayClientOptions(apiKey))
     let message: BetaMessage
-    reservedUsd += estimate.worstCaseUsd
-    try {
-      message = await client.beta.messages.create(
-        params,
+    /** Uso de las peticiones ya cobradas de este turno. */
+    let summary: UsageSummary | null = null
+    const blocks: BetaContentBlock[] = []
+    const send = async (body: MessageCreateParamsNonStreaming): Promise<BetaMessage> => {
+      const response = await client.beta.messages.create(
+        body,
         request.signal ? { signal: request.signal } : undefined
       )
+      const usage = summarizeUsage(response, model, logger)
+      summary = summary ? mergeUsage(summary, usage) : usage
+      blocks.push(...response.content)
+      return response
+    }
+    request.onStart?.()
+    reservedUsd += estimate.worstCaseUsd
+    try {
+      message = await send(params)
+      const messages = [...params.messages]
+      for (let n = 0; message.stop_reason === 'pause_turn' && n < MAX_TURN_CONTINUATIONS; n++) {
+        messages.push({ role: 'assistant', content: message.content })
+        message = await send({
+          ...params,
+          messages: [...messages],
+          ...(message.container ? { container: message.container.id } : {})
+        })
+      }
     } catch (error) {
+      // Falla al continuar un turno pausado: lo anterior ya se ha cobrado.
+      const billed = summary as UsageSummary | null
+      if (billed) {
+        record(usageRow(base, 'error', billed.servedModel, billed))
+        void spend.notifySpendChanged()
+      }
       if (request.signal?.aborted || error instanceof APIUserAbortError) {
         throw new AppError('CANCELLED', 'Llamada a Claude cancelada')
       }
@@ -414,7 +452,7 @@ export function createAiGateway(deps: AiGatewayDeps): AiGateway {
         `[ai] La llamada de ${request.feature} ha fallado (${code}): ${describeAnthropicError(error)}`
       )
       // La API ha respondido con un error: no se cobra, pero queda constancia (D1).
-      if (error instanceof APIError && typeof error.status === 'number') {
+      if (!billed && error instanceof APIError && typeof error.status === 'number') {
         record(usageRow(base, 'error', model, null))
       }
       throw new AppError(code, ANTHROPIC_ERROR_MESSAGES[code])
@@ -423,10 +461,10 @@ export function createAiGateway(deps: AiGatewayDeps): AiGateway {
     }
 
     // 5. Contabilidad (antes de mirar si la respuesta sirve: los tokens se cobran).
-    const summary = summarizeUsage(message, model, logger)
+    const total: UsageSummary = summary ?? summarizeUsage(message, model, logger)
     let failure = stopFailure(message.stop_reason)
     let value: unknown
-    const text = failure === null ? responseText(message.content) : ''
+    const text = failure === null ? responseText(blocks) : ''
     if (failure === null) {
       if (request.schema) {
         try {
@@ -441,7 +479,7 @@ export function createAiGateway(deps: AiGatewayDeps): AiGateway {
       }
     }
     const usageId = record(
-      usageRow(base, failure === null ? 'ok' : 'error', summary.servedModel, summary)
+      usageRow(base, failure === null ? 'ok' : 'error', total.servedModel, total)
     )
 
     // 6. Aviso de gasto cambiado (no bloquea la respuesta).
@@ -449,19 +487,19 @@ export function createAiGateway(deps: AiGatewayDeps): AiGateway {
 
     if (failure !== null) {
       logger.warn(
-        `[ai] Respuesta no utilizable de ${request.feature} (${failure}, stop_reason=${String(message.stop_reason)}, modelo=${summary.servedModel}, coste=${summary.costUsd.toFixed(4)} USD)`
+        `[ai] Respuesta no utilizable de ${request.feature} (${failure}, stop_reason=${String(message.stop_reason)}, modelo=${total.servedModel}, coste=${total.costUsd.toFixed(4)} USD)`
       )
-      throw new AiResponseError(failure, usageId, summary.costUsd)
+      throw new AiResponseError(failure, usageId, total.costUsd)
     }
 
     return {
       value,
       text,
-      content: message.content,
+      content: blocks,
       usageId,
-      model: summary.servedModel,
-      fallbackUsed: summary.fallbackUsed,
-      costUsd: summary.costUsd,
+      model: total.servedModel,
+      fallbackUsed: total.fallbackUsed,
+      costUsd: total.costUsd,
       locale,
       estimate
     }

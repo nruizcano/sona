@@ -1,6 +1,6 @@
 # 0002 — Modelo de dominio, persistencia y deshacer/rehacer
 Estado: aceptada
-Fecha: 2026-12-04 (propuesta y aceptación), 2026-12-08 (corrección: ruta de los stores en D6, SONA-49), 2026-12-10 (precisión: ficha de canción en D1, SONA-35), 2026-12-10 (precisión: corregir la ficha en D1, SONA-36), 2026-12-10 (precisión: la letra es editable en D1, SONA-37)
+Fecha: 2026-12-04 (propuesta y aceptación), 2026-12-08 (corrección: ruta de los stores en D6, SONA-49), 2026-12-10 (precisión: ficha de canción en D1, SONA-35), 2026-12-10 (precisión: corregir la ficha en D1, SONA-36), 2026-12-10 (precisión: la letra es editable en D1, SONA-37), 2026-12-22 (precisión: valores de la IA en D1, SONA-38)
 
 > Documento del agente `arquitecto`. Concreta y amplía la ADR 0001 (D3 modelo de partitura y D7 persistencia) con lo que han cerrado `producto` y la autora en `docs/producto/` (canción con varios arreglos, tomas en crudo, borradores, procedencia de cada dato).
 > Las ADRs 0003 (editor y render), 0004 (grabación y Ajustar pulso) y 0005 (importar/exportar) se apoyan en este modelo.
@@ -194,6 +194,8 @@ Notas:
 > - **`songs.updated_at`**: también cambia al editar, quitar la edición, verificar o desverificar y corregir la cabecera (son ediciones de la autora).
 > - **Idioma del texto de la autora:** el contexto (no la letra, `locale: null`, ver arriba) que escribe se guarda con el `locale` efectivo de la interfaz en ese momento, leído en `main` (ADR 0012 D2). Es una suposición razonable, no una traducción (ADR 0012 D10: lo que escribe la autora nunca se traduce). Sirve para el atributo `lang` del texto (WCAG 2.2, criterio 3.1.2). La interfaz **no** muestra "Generado en…" ni "Regenerar" en un valor `user`: eso es solo para la IA y las fuentes (ADR 0012 D9).
 > - **Licencia de un texto reescrito:** si la autora reescribe un contexto de Wikipedia, su versión se guarda **sin** licencia ni atribución (`license`, `licenseUrl`, `articleTitle` y `description` a `null`), y el original de Wikipedia, con su atribución CC BY-SA, queda como alternativa mientras la fuente lo siga dando. Es correcto para el uso de Sona: las condiciones de CC BY-SA 4.0 (atribución y *ShareAlike*, sección 3) solo se aplican al **compartir** el material o una adaptación con el público, y la ficha es de uso personal (ADR 0001, contexto y D5). Sona no puede saber si un texto de la autora es suyo o una adaptación, así que **si algún día se exporta o se comparte la ficha** (hoy no hay ninguna historia que lo haga; el PDF de la F3 es solo de la partitura), esa función debe citar las fuentes del contexto o pedir a la autora que lo confirme, y se revisa en su ADR.
+
+> **Precisión (2026-12-22, SONA-38): valores de la IA.** Sin migración. `chords`, `context.composition` y `context.trivia` entran en la ficha y son editables y verificables como los demás. `saveAiValues` aplica las reglas de guardar una fuente con la IA como un solo origen, sea cual sea el modelo: regenerar sustituye el valor anterior de la IA de ese dato, salvo el verificado o el elegido por la autora, y nunca toca los de las fuentes ni los `user`. La prioridad automática no cambia. `locale` se rellena en los textos y es `null` en los acordes y los datos básicos.
 
 ### D2. El documento de partitura (`src/shared/domain/score.ts`, propiedad compartida, revisión del `musicologo`)
 

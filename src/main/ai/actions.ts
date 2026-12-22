@@ -3,8 +3,7 @@
  * `ai_usage`, el modelo, el `max_tokens`, el esfuerzo, las herramientas del
  * servidor y si usa la caché de *prompts*.
  *
- * Aquí **no hay prompts**: los escribe cada función de IA en su ticket (contexto,
- * acordes…). Los valores son iniciales; los ajustará cada ticket con el uso
+ * Aquí **no hay prompts**: están en `prompts/` (contexto, acordes, rellenar). Los valores son iniciales; los ajustará cada ticket con el uso
  * real (el contador de `ai_usage` dirá cuánto gasta cada una).
  *
  * Reglas de la API para estos modelos (ticket SONA-30, no se pueden saltar):
@@ -71,14 +70,15 @@ export const AI_ACTIONS = {
     promptCache: true,
     typicalPromptChars: 6_000
   },
-  // Acordes por secciones (comparte con el contexto los datos de la canción).
+  // Acordes por secciones (H-033). `maxTokens` y esfuerzo medidos para que la
+  // estimación típica quede por debajo del umbral de acción cara (D4 y D5).
   'song.chords': {
     feature: 'song.chords',
     model: AI_MODELS.sonnet,
-    maxTokens: 8_000,
-    effort: 'high',
+    maxTokens: 7_000,
+    effort: 'medium',
     promptCache: true,
-    typicalPromptChars: 8_000
+    typicalPromptChars: 5_000
   },
   'song.structure': {
     feature: 'song.structure',
@@ -92,12 +92,13 @@ export const AI_ACTIONS = {
   'song.fill': {
     feature: 'song.fill',
     model: AI_MODELS.sonnet,
-    maxTokens: 8_000,
+    // Más que el contexto: incluye además los acordes y los datos básicos.
+    maxTokens: 12_000,
     effort: 'medium',
     webSearch: { maxUses: DEFAULT_WEB_SEARCH_MAX_USES },
     promptCache: false,
     alwaysExpensive: true,
-    typicalPromptChars: 3_000
+    typicalPromptChars: 7_000
   },
   // Normalizar o desambiguar metadatos: extracción con Haiku y esfuerzo bajo.
   normalize: {

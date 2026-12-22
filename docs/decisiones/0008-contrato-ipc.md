@@ -1,6 +1,6 @@
 # 0008 — Contrato IPC: esquemas con zod, sobre de resultado y errores tipados
 Estado: aceptada
-Fecha: 2026-12-04 (propuesta), 2026-12-05 (aceptación), 2026-12-10 (precisión: evento de hecho con el estado completo en D6, SONA-35), 2026-12-10 (corrección: el ejemplo de canal de D2 pasa de `songs:get`, que sale del contrato, a `songs:getSheet`, SONA-36), 2026-12-10 (precisión: uniones discriminadas de objetos estrictos en las entradas, D3, SONA-36), 2026-12-10 (precisión: discriminante anidado en `value` y normalizaciones que conservan el tipo, D3, SONA-37)
+Fecha: 2026-12-04 (propuesta), 2026-12-05 (aceptación), 2026-12-10 (precisión: evento de hecho con el estado completo en D6, SONA-35), 2026-12-10 (corrección: el ejemplo de canal de D2 pasa de `songs:get`, que sale del contrato, a `songs:getSheet`, SONA-36), 2026-12-10 (precisión: uniones discriminadas de objetos estrictos en las entradas, D3, SONA-36), 2026-12-10 (precisión: discriminante anidado en `value` y normalizaciones que conservan el tipo, D3, SONA-37), 2026-12-22 (precisión: generaciones con IA como estado de la ficha en D6, SONA-38)
 
 > Documento del agente `arquitecto`. Concreta el "contrato IPC tipado" de la ADR 0001 (D8) y la librería de esquemas que dejaron pendiente las ADRs 0002 (D5, `saveDocument`) y 0006 (D10, errores tipados y evento `ai.spendChanged`).
 > Versiones y descargas consultadas el 2026-12-04 con `npm view` y `api.npmjs.org` (última semana). Comportamiento de zod 4.6.7 comprobado con un script en una carpeta temporal (fuera del repo) ejecutado con el Node 24.23 de Electron 45.6.1.
@@ -298,6 +298,13 @@ Reglas:
 > - `main` lo emite tras **cada** cambio guardado o de estado visible: al empezar, tras cada paso guardado, al terminar, al fallar (vuelve a lo guardado) y tras cada acción de la autora que cambie el recurso. Si el recurso ya no existe, no emite.
 > - La promesa del `invoke` devuelve el estado final (igual que el último evento) o el error tipado.
 > - Sin cancelación mientras cada paso tenga su propio límite de tiempo (los clientes HTTP de las fuentes lo tienen). Si algún día hace falta, canal `<dominio>:cancel<Operación>` con el **id del recurso**, no un `operationId`.
+
+> **Precisión (2026-12-22, SONA-38): generar con IA en la ficha.** Se usa el evento de hecho, no `…Progress`: el resultado es el estado de la ficha y la autora puede salir y volver. `SongSheet.aiGenerations` lista las generaciones en marcha (`chords`, `context`, `fill`), como mucho una de cada tipo.
+>
+> - Una generación aparece cuando la llamada sale hacia la API, no antes: `NO_API_KEY`, `BUDGET_EXCEEDED` o `CONFIRMATION_REQUIRED` responden sin emitir ningún evento.
+> - Se emite `songs:sheetChanged` al empezar y al acabar, bien o mal. El motivo del fallo solo llega por la promesa del `invoke`: no se guarda en la ficha.
+> - Una petición igual a otra en marcha recibe la misma promesa. Con `fill` en marcha, también la reciben `chords` y `context`. Al revés no: `fill` con `chords` o `context` en marcha hace otra llamada, y la interfaz debe evitarlo.
+> - Sin cancelación: la pasarela limita la espera de cada petición.
 > - El tamaño del estado debe ser razonable para enviarlo varias veces por operación (la ficha con letra y contexto, decenas de KB: sin problema). Si no lo es, se usa `…Progress`.
 
 ### D7. Renderer (resumen para `front`)

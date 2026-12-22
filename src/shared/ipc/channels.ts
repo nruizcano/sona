@@ -52,6 +52,8 @@ export const IPC_CHANNELS = {
   // Ficha de canción (SONA-35, H-030 y H-031): leerla, consultar las fuentes
   // y elegir otro valor de un dato. Corregir la ficha (SONA-36, H-032): editar
   // un dato, quitar la edición, verificar un valor y corregir la cabecera.
+  // IA (SONA-38, H-033, H-035 y H-022 CA2): generar acordes o contexto,
+  // rellenar un cover introducido a mano y coste de IA de la ficha.
   songs: {
     createCover: 'songs:createCover',
     createOriginal: 'songs:createOriginal',
@@ -64,7 +66,11 @@ export const IPC_CHANNELS = {
     editFieldValue: 'songs:editFieldValue',
     removeFieldEdit: 'songs:removeFieldEdit',
     setFieldValueVerified: 'songs:setFieldValueVerified',
-    updateHeader: 'songs:updateHeader'
+    updateHeader: 'songs:updateHeader',
+    generateChords: 'songs:generateChords',
+    generateContext: 'songs:generateContext',
+    fillWithAi: 'songs:fillWithAi',
+    getAiCost: 'songs:getAiCost'
   },
   // Copias de seguridad en Ajustes (SONA-41, ADR 0017 D5). Sin rutas: cada
   // copia tiene un id opaco. `restore` reinicia Sona tras responder.
@@ -94,7 +100,8 @@ export const IPC_EVENTS = {
   },
   // La ficha de una canción ha cambiado (SONA-35): llega un valor de una
   // fuente, empieza o termina una consulta, o la autora elige, edita o
-  // verifica un valor o corrige la cabecera (SONA-36). Lleva la ficha completa.
+  // verifica un valor o corrige la cabecera (SONA-36), o empieza o termina una
+  // generación con IA (SONA-38). Lleva la ficha completa.
   songs: {
     sheetChanged: 'songs:sheetChanged'
   }

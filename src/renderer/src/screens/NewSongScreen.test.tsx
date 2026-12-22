@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CreateCoverInput, CreateOriginalInput, SongSummary } from '@shared/domain/song'
+import { aiChannels } from '../test/aiSpend'
 import { expectNoAxeViolations } from '../test/axe'
 import { renderWithRouter } from '../test/router'
 import { createSonaMock, err, ok } from '../test/sonaMock'
@@ -53,7 +54,10 @@ function stubSongs() {
   )
   vi.stubGlobal(
     'sona',
-    createSonaMock({ songs: { createCover, createOriginal, ...sheetChannels(getSheet) } })
+    createSonaMock({
+      songs: { createCover, createOriginal, ...sheetChannels(getSheet) },
+      ai: aiChannels()
+    })
   )
   return { createCover, createOriginal, getSheet }
 }
@@ -178,6 +182,7 @@ describe('P2 › Cover a mano (H-022)', () => {
     vi.stubGlobal(
       'sona',
       createSonaMock({
+        ai: aiChannels(),
         songs: {
           createCover,
           ...sheetChannels(() =>
@@ -229,6 +234,7 @@ describe('P2 › Cover a mano (H-022)', () => {
     vi.stubGlobal(
       'sona',
       createSonaMock({
+        ai: aiChannels(),
         songs: {
           createCover,
           ...sheetChannels(() => Promise.resolve(ok(sheetFromSummary(song))))

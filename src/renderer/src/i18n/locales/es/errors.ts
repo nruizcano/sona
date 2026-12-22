@@ -21,6 +21,22 @@ export const errors = {
     CREDIT_EXHAUSTED:
       'Tu cuenta de Anthropic se ha quedado sin saldo. Recarga créditos en la consola de Anthropic y vuelve a intentarlo. Mientras tanto, la IA está en pausa; el resto de Sona sigue funcionando.',
     PROVIDER_LIMIT: 'Has llegado al límite de gasto que fijaste en la consola de Anthropic.',
+    // IA en la ficha (SONA-38). Las tres primeras se han cobrado y no cambian lo guardado: se dice.
+    AI_SONG_UNKNOWN:
+      'La IA no conoce esta canción lo suficiente para darte datos fiables. Comprueba que el título y el artista estén bien escritos, o escribe los datos a mano. Esta consulta sí ha gastado un poco de saldo; lo que ya tenías no ha cambiado.',
+    AI_NO_SOURCES:
+      'La IA no ha encontrado fuentes que respalden lo que ha escrito, así que no se ha guardado. Puedes volver a intentarlo o escribirlo a mano. Esta consulta sí ha gastado un poco de saldo; lo que ya tenías no ha cambiado.',
+    AI_RESPONSE_UNUSABLE: {
+      refused:
+        'La IA no ha querido responder a esta petición, y si la repites lo más probable es que pase lo mismo. Puedes escribir los datos a mano. Esta consulta sí ha gastado un poco de saldo; lo que ya tenías no ha cambiado.',
+      cut: 'La respuesta de la IA era demasiado larga y ha llegado cortada, así que no se ha guardado. Puedes volver a intentarlo o escribir los datos a mano. Esta consulta sí ha gastado un poco de saldo; lo que ya tenías no ha cambiado.',
+      unfinished:
+        'La IA no ha terminado de buscar, así que no se ha guardado nada. Puedes volver a intentarlo dentro de un rato. Esta consulta sí ha gastado un poco de saldo; lo que ya tenías no ha cambiado.',
+      unreadable:
+        'La IA ha respondido de una forma que Sona no entiende, así que no se ha guardado nada. Puedes volver a intentarlo o escribir los datos a mano. Esta consulta sí ha gastado un poco de saldo; lo que ya tenías no ha cambiado.'
+    },
+    AI_NOT_APPLICABLE:
+      'La IA no puede hacer esto en esta canción. Puedes escribir los datos a mano.',
     ENCRYPTION_UNAVAILABLE:
       'El cifrado de Windows no está disponible, así que Sona no puede guardar ni leer tu clave de forma segura. Reinicia Sona y vuelve a intentarlo.',
     NETWORK_ERROR:

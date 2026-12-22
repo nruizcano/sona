@@ -1,6 +1,11 @@
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { SUPPORTED_LOCALES, type Locale } from '@shared/i18n/locales'
-import { IPC_ERROR_CODES, type IpcError, type IpcErrorCode } from '@shared/ipc/errors'
+import {
+  AI_RESPONSE_FAILURES,
+  IPC_ERROR_CODES,
+  type IpcError,
+  type IpcErrorCode
+} from '@shared/ipc/errors'
 import { getFormatters } from '../i18n/format'
 import { createTestI18n } from '../test/render'
 import { err } from '../test/sonaMock'
@@ -31,6 +36,10 @@ const examples = {
   }).error,
   CREDIT_EXHAUSTED: err('CREDIT_EXHAUSTED').error,
   PROVIDER_LIMIT: err('PROVIDER_LIMIT').error,
+  AI_SONG_UNKNOWN: err('AI_SONG_UNKNOWN').error,
+  AI_NO_SOURCES: err('AI_NO_SOURCES').error,
+  AI_RESPONSE_UNUSABLE: err('AI_RESPONSE_UNUSABLE', { reason: 'refusal' }).error,
+  AI_NOT_APPLICABLE: err('AI_NOT_APPLICABLE').error,
   ENCRYPTION_UNAVAILABLE: err('ENCRYPTION_UNAVAILABLE').error,
   NETWORK_ERROR: err('NETWORK_ERROR').error,
   SERVICE_UNAVAILABLE: err('SERVICE_UNAVAILABLE').error,
@@ -168,6 +177,19 @@ describe('ERROR_MESSAGES', () => {
     const result = message(examples.SONG_ALREADY_EXISTS, locale)
     expect(result.text).toBe(text)
     expect(result.action).toBeUndefined()
+  })
+
+  it.each([
+    ['es', /Esta consulta sí ha gastado un poco de saldo/],
+    ['en-GB', /This request did use a little of your credit/]
+  ] as const)('%s: los errores de la IA ya cobrados lo dicen, con cada motivo', (locale, paid) => {
+    expect(message(examples.AI_SONG_UNKNOWN, locale).text).toMatch(paid)
+    expect(message(examples.AI_NO_SOURCES, locale).text).toMatch(paid)
+    for (const reason of AI_RESPONSE_FAILURES) {
+      expect(message(err('AI_RESPONSE_UNUSABLE', { reason }).error, locale).text).toMatch(paid)
+    }
+    // No se ha llegado a llamar a la IA: no ha gastado nada.
+    expect(message(examples.AI_NOT_APPLICABLE, locale).text).not.toMatch(paid)
   })
 
   it('los textos en español aprobados no cambian', () => {

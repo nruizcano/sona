@@ -8,7 +8,7 @@
  * | `ai:getSettings` | `getSettings()` |
  * | `ai:setSettings` | `setSettings(patch)` |
  * | `ai:estimate` | `estimate({ feature, promptChars?, model? })` |
- * | `songs:getAiCost` (pendiente, con la ficha) | `getSongCost(songId)` |
+ * | `songs:getAiCost` (SONA-38) | `getSongCost(songId)` |
  * | evento `ai:spendChanged` | `onSpendChanged(listener)` |
  *
  * Los handlers están en `src/main/ipc/handlers/aiSpend.ts`.
@@ -18,7 +18,7 @@
  *
  * **Mes:** natural en UTC (coherente con la facturación de la consola).
  */
-import type { AiCostEstimate, AiSpend } from '@shared/ai/spend'
+import type { AiCostEstimate, AiSpend, SongAiCost } from '@shared/ai/spend'
 import type { Locale } from '@shared/i18n/locales'
 import type { AiUsageRepository } from '../db/repositories/aiUsage'
 import type { SettingsStore } from '../settings/store'
@@ -44,14 +44,7 @@ export const CALIBRATION_WINDOW = 50
 
 // `AiSpend`, `AiCostEstimate` y `AiSpendSettings` están en `@shared/ai/spend`
 // (contrato IPC de SONA-31).
-export type { AiCostEstimate, AiSpend }
-
-export interface SongAiCost {
-  totalUsd: number
-  totalEur: number
-  /** Llamadas correctas (`status = 'ok'`). */
-  calls: number
-}
+export type { AiCostEstimate, AiSpend, SongAiCost }
 
 export interface EstimateRequest {
   feature: AiFeature

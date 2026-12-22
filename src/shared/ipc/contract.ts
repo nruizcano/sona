@@ -5,7 +5,8 @@ import {
   AiEstimateInputSchema,
   AiSpendSchema,
   AiSpendSettingsPatchSchema,
-  AiSpendSettingsSchema
+  AiSpendSettingsSchema,
+  SongAiCostSchema
 } from '../ai/spend'
 import {
   BackupListSchema,
@@ -25,6 +26,7 @@ import {
 } from '../domain/song'
 import {
   EditFieldValueInputSchema,
+  GenerateWithAiInputSchema,
   RemoveFieldEditInputSchema,
   SelectFieldValueInputSchema,
   SetFieldValueVerifiedInputSchema,
@@ -62,6 +64,25 @@ export interface ChannelSpec {
 export interface EventSpec {
   readonly payload: z.ZodType
 }
+
+/** Errores de las peticiones a la IA desde la ficha (pasarela de la ADR 0006 y SONA-38). */
+const AI_GENERATION_ERRORS = [
+  'NOT_FOUND',
+  'NO_API_KEY',
+  'INVALID_API_KEY',
+  'ENCRYPTION_UNAVAILABLE',
+  'BUDGET_EXCEEDED',
+  'CONFIRMATION_REQUIRED',
+  'CREDIT_EXHAUSTED',
+  'PROVIDER_LIMIT',
+  'NETWORK_ERROR',
+  'SERVICE_UNAVAILABLE',
+  'RATE_LIMITED',
+  'AI_SONG_UNKNOWN',
+  'AI_NO_SOURCES',
+  'AI_RESPONSE_UNUSABLE',
+  'AI_NOT_APPLICABLE'
+] as const satisfies readonly IpcErrorCode[]
 
 export const ipcContract = {
   'app:getVersion': { input: z.void(), output: z.string(), errors: [] },
@@ -193,6 +214,37 @@ export const ipcContract = {
     output: SongSheetSchema,
     errors: ['NOT_FOUND']
   },
+  // IA en la ficha (SONA-38). Solo en covers. Pueden tardar minutos: mientras,
+  // `aiGenerations` de la ficha lo dice y se avisa con `songs:sheetChanged` al
+  // empezar y al acabar (bien o mal). Una segunda petición igual en ese tiempo no
+  // gasta otra vez: recibe el mismo resultado. Lo nuevo sustituye al valor
+  // anterior de la IA salvo que esté verificado o elegido por la autora; nunca
+  // toca lo editado por ella ni lo de las fuentes. Si fallan, no guardan nada.
+  //
+  // Acordes por secciones (H-033), con lo que el modelo sabe (sin búsqueda web).
+  'songs:generateChords': {
+    input: GenerateWithAiInputSchema,
+    output: SongSheetSchema,
+    errors: AI_GENERATION_ERRORS
+  },
+  // «De qué trata», «Cómo se compuso» y «Curiosidades» con búsqueda web (H-035).
+  // Acción cara. Un texto sin ninguna fuente comprobada no se guarda (puede
+  // faltar alguno de los tres); si no se salva ninguno, AI_NO_SOURCES.
+  'songs:generateContext': {
+    input: GenerateWithAiInputSchema,
+    output: SongSheetSchema,
+    errors: AI_GENERATION_ERRORS
+  },
+  // Rellenar un cover introducido a mano (H-022 CA2): tonalidad, tempo, compás,
+  // acordes y contexto en una sola llamada. Acción cara. Guarda lo que sea válido.
+  // En un cover de MusicBrainz (`song.mbid`), AI_NOT_APPLICABLE.
+  'songs:fillWithAi': {
+    input: GenerateWithAiInputSchema,
+    output: SongSheetSchema,
+    errors: AI_GENERATION_ERRORS
+  },
+  // Coste de IA de la ficha (ADR 0006 D5 y D10). Cambia con `ai:spendChanged`.
+  'songs:getAiCost': { input: SongIdInputSchema, output: SongAiCostSchema, errors: [] },
   // Copias de seguridad (SONA-41, ADR 0017 D5). Los tres tipos juntos, más reciente primero.
   'backups:list': { input: z.void(), output: BackupListSchema, errors: ['FILE_ACCESS_DENIED'] },
   // Valida la copia, deja el marcador y reinicia Sona justo después de responder;

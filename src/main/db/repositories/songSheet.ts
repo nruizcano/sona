@@ -16,6 +16,10 @@
  * - Nunca se tocan los valores de otras fuentes, de la IA ni de la autora.
  * - Una fuente que falla o que no da un dato no borra lo que dio antes.
  *
+ * **Guardar lo que genera la IA** (`saveAiValues`, SONA-38): las mismas reglas,
+ * con la IA como una sola «fuente» (sea cual sea el modelo). Regenerar un dato
+ * sustituye su valor anterior de la IA, salvo verificado o elegido por la autora.
+ *
  * **Valor elegido** (ADR 0002 D1, precisión SONA-35): si la autora eligió un
  * valor (`user_selected_at`), solo ella cambia la elección. Si no, tras
  * cualquier cambio en los valores de un dato se elige el mejor por prioridad
@@ -49,6 +53,7 @@ import * as z from 'zod'
 import { LibraryArrangementSchema, type LibraryArrangement } from '@shared/domain/library'
 import { normalizeForSearch } from '@shared/domain/song'
 import {
+  ChordsValueSchema,
   ContextTextValueSchema,
   KeyValueSchema,
   LyricsValueSchema,
@@ -77,8 +82,11 @@ import type { SonaDatabase } from '../client'
 import { arrangements, songFieldValues, songs } from '../schema'
 import { compareArrangements, toKey } from './songs'
 
-/** Ficha tal como está en la BD: sin el estado `fetching`, que lo pone el servicio. */
-export type StoredSongSheet = Omit<SongSheet, 'sourceFetch'> & {
+/**
+ * Ficha tal como está en la BD: sin el estado `fetching` ni las generaciones en
+ * marcha, que los pone el servicio.
+ */
+export type StoredSongSheet = Omit<SongSheet, 'sourceFetch' | 'aiGenerations'> & {
   sourceFetch: Exclude<SourceFetchState, { status: 'fetching' }>
 }
 
@@ -100,6 +108,20 @@ export interface SourceValueToSave {
   fetchedAt: string
   citations: Citation[] | null
   locale: (typeof SUPPORTED_LOCALES)[number] | null
+}
+
+/** Un valor generado por la IA listo para guardar. */
+export interface AiValueToSave {
+  field: SheetFieldName
+  value: unknown
+  /** Modelo que respondió (procedencia). */
+  model: string
+  /** Fila de `ai_usage` de la llamada, o `null` si no se pudo registrar. */
+  aiUsageId: string | null
+  confidence: number | null
+  fetchedAt: string
+  citations: Citation[] | null
+  locale: Locale | null
 }
 
 export type SelectFieldValueResult = 'selected' | 'unchanged' | 'notFound'
@@ -136,6 +158,8 @@ export interface SongSheetRepository {
    * `false` si la canción ya no existe (no guarda nada).
    */
   saveSourceValues(songId: string, values: readonly SourceValueToSave[]): boolean
+  /** Guarda lo generado por la IA (reglas arriba). `false` si la canción ya no existe. */
+  saveAiValues(songId: string, values: readonly AiValueToSave[]): boolean
   /** Fin de una consulta a las fuentes. `false` si la canción ya no existe. */
   finishSourceFetch(
     songId: string,
@@ -168,8 +192,11 @@ const FIELD_VALUE_SCHEMAS = {
   key: KeyValueSchema,
   tempo: TempoValueSchema,
   timeSignature: TimeSignatureValueSchema,
+  chords: ChordsValueSchema,
   lyrics: LyricsValueSchema,
-  'context.about': ContextTextValueSchema
+  'context.about': ContextTextValueSchema,
+  'context.composition': ContextTextValueSchema,
+  'context.trivia': ContextTextValueSchema
 } as const satisfies Record<SheetFieldName, z.ZodType>
 
 const SHEET_FIELD_NAMES = Object.keys(FIELD_VALUE_SCHEMAS) as SheetFieldName[]
@@ -363,6 +390,45 @@ export function createSongSheetRepository(
       .run()
   }
 
+  /**
+   * Guarda los valores de un mismo origen para un dato: conserva el idéntico
+   * (con la procedencia nueva), inserta los demás y borra los anteriores de ese
+   * origen que no estén verificados ni elegidos por la autora.
+   */
+  function replaceValues(
+    tx: Db,
+    songId: string,
+    field: SheetFieldName,
+    isSameOrigin: (row: ValueRow) => boolean,
+    values: readonly (Omit<
+      typeof songFieldValues.$inferInsert,
+      'id' | 'songId' | 'field' | 'isSelected'
+    > & { value: unknown })[]
+  ): void {
+    const existing = selectValues(tx, songId, field).filter(isSameOrigin)
+    const kept = new Set<string>()
+    for (const columns of values) {
+      const same = existing.find(
+        (row) => !kept.has(row.id) && canonicalJson(row.value) === canonicalJson(columns.value)
+      )
+      if (same) {
+        kept.add(same.id)
+        tx.update(songFieldValues).set(columns).where(eq(songFieldValues.id, same.id)).run()
+      } else {
+        const id = crypto.randomUUID()
+        kept.add(id)
+        tx.insert(songFieldValues)
+          .values({ ...columns, id, songId, field, isSelected: false })
+          .run()
+      }
+    }
+    for (const row of existing) {
+      if (kept.has(row.id) || row.verifiedAt !== null || row.userSelectedAt !== null) continue
+      tx.delete(songFieldValues).where(eq(songFieldValues.id, row.id)).run()
+    }
+    autoSelect(tx, songId, field)
+  }
+
   function toSheetSong(row: typeof songs.$inferSelect): SheetSong {
     return {
       id: row.id,
@@ -466,59 +532,44 @@ export function createSongSheetRepository(
         }
         for (const [field, fieldValues] of byField) {
           for (const sourceName of new Set(fieldValues.map((v) => v.sourceName))) {
-            const existing = selectValues(tx, songId, field).filter(
-              (row) => row.provenanceKind === 'source' && row.sourceName === sourceName
+            replaceValues(
+              tx,
+              songId,
+              field,
+              (row) => row.provenanceKind === 'source' && row.sourceName === sourceName,
+              fieldValues
+                .filter((v) => v.sourceName === sourceName)
+                .map((v) => ({
+                  value: v.value,
+                  provenanceKind: 'source',
+                  sourceName,
+                  sourceUrl: v.sourceUrl,
+                  fetchedAt: v.fetchedAt,
+                  citations: v.citations,
+                  confidence: null,
+                  locale: v.locale
+                }))
             )
-            const kept = new Set<string>()
-            for (const value of fieldValues.filter((v) => v.sourceName === sourceName)) {
-              const provenance = {
-                sourceUrl: value.sourceUrl,
-                fetchedAt: value.fetchedAt,
-                citations: value.citations,
-                locale: value.locale
-              }
-              const same = existing.find(
-                (row) =>
-                  !kept.has(row.id) && canonicalJson(row.value) === canonicalJson(value.value)
-              )
-              if (same) {
-                kept.add(same.id)
-                tx.update(songFieldValues)
-                  .set(provenance)
-                  .where(eq(songFieldValues.id, same.id))
-                  .run()
-              } else {
-                const id = crypto.randomUUID()
-                kept.add(id)
-                tx.insert(songFieldValues)
-                  .values({
-                    id,
-                    songId,
-                    field,
-                    value: value.value,
-                    provenanceKind: 'source',
-                    sourceName,
-                    confidence: null,
-                    isSelected: false,
-                    ...provenance
-                  })
-                  .run()
-              }
-            }
-            for (const row of existing) {
-              // Se conservan los verificados y los elegidos por la autora.
-              if (kept.has(row.id) || row.verifiedAt !== null || row.userSelectedAt !== null) {
-                continue
-              }
-              tx.delete(songFieldValues).where(eq(songFieldValues.id, row.id)).run()
-            }
           }
-          autoSelect(tx, songId, field)
           touched.add(field)
         }
         if (touched.has('key') || touched.has('tempo') || touched.has('timeSignature')) {
           syncSelectedColumns(tx, songId)
         }
+        return true
+      })
+    },
+
+    saveAiValues(songId, values) {
+      return db.transaction((tx) => {
+        if (!selectSong(tx, songId)) return false
+        for (const { field, ...value } of values) {
+          if (!FIELD_VALUE_SCHEMAS[field].safeParse(value.value).success) continue
+          replaceValues(tx, songId, field, (row) => row.provenanceKind === 'ai', [
+            { ...value, provenanceKind: 'ai', sourceName: null, sourceUrl: null }
+          ])
+        }
+        syncSelectedColumns(tx, songId)
         return true
       })
     },

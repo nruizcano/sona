@@ -6,13 +6,7 @@ import type {
   TempoValue,
   TimeSignatureValue
 } from '@shared/domain/songFacts'
-import {
-  CONTEXT_TEXT_MAX_LENGTH,
-  type EditableFieldInput,
-  type EditableSheetField,
-  LYRICS_TEXT_MAX_LENGTH
-} from '@shared/domain/songSheet'
-import { selectSheetEntry, useSongSheets } from '../stores/songSheetStore'
+import { CONTEXT_TEXT_MAX_LENGTH, LYRICS_TEXT_MAX_LENGTH } from '@shared/domain/songSheet'
 import { Checkbox } from '../ui/Checkbox'
 import { CONTROL_CLASSES, Field as FormField } from '../ui/Field'
 import { InlineEditForm } from './InlineEditForm'
@@ -27,6 +21,7 @@ import {
   parseBpm,
   validateContextText
 } from './songForm'
+import { useFieldSave, useFocusOnMount, type FieldEditorProps } from './useFieldSave'
 
 /**
  * Formularios para corregir un dato de la ficha (P3, SONA-36, H-032 CA1). Se
@@ -35,50 +30,6 @@ import {
  * cancelar. Los errores de validación van en su campo y se ven tras el primer
  * intento de guardar; el foco va al primer campo con error.
  */
-
-export interface FieldEditorProps<V> {
-  songId: string
-  /** Valor elegido del dato, o `null` si está vacío ("Añadir"). */
-  current: V | null
-  onClose: (saved: boolean) => void
-}
-
-/** Guardar y el estado del envío de un dato, compartido por los formularios. */
-function useFieldSave<F extends EditableSheetField>(
-  songId: string,
-  field: F,
-  onClose: (saved: boolean) => void
-) {
-  const { t } = useTranslation('song')
-  const { savingField, saveError } = useSongSheets(selectSheetEntry(songId))
-  const editField = useSongSheets((state) => state.editField)
-  const clearError = useSongSheets((state) => state.clearError)
-  const textId: (typeof FIELD_TEXT_ID)[EditableSheetField] = FIELD_TEXT_ID[field]
-  return {
-    formProps: {
-      label: t(`edit.editName.${textId}`),
-      saving: savingField === field,
-      error: saveError?.field === field ? saveError.error : undefined,
-      errorTitle: t('edit.saveError'),
-      onCancel: () => {
-        clearError(songId, 'saveError')
-        onClose(false)
-      }
-    },
-    save: async (value: EditableFieldInput<F>) => {
-      if (await editField(songId, field, value)) onClose(true)
-    }
-  }
-}
-
-/** Enfoca un control al montarse el formulario (al pasar a modo edición). */
-function useFocusOnMount<E extends HTMLElement>() {
-  const ref = useRef<E>(null)
-  useEffect(() => {
-    ref.current?.focus()
-  }, [])
-  return ref
-}
 
 /** Tonalidad: solo mayor y menor (las de la creación de composiciones). */
 export function KeyEditor({ songId, current, onClose }: FieldEditorProps<KeyValue>) {
@@ -175,10 +126,21 @@ export function TimeSignatureEditor({
   )
 }
 
-/** "De qué trata": texto libre con párrafos. Se guarda en el idioma de la interfaz (lo pone `main`). */
-export function AboutEditor({ songId, current, onClose }: FieldEditorProps<{ text: string }>) {
+/** Textos de contexto de la ficha. */
+export type ContextField = 'context.about' | 'context.composition' | 'context.trivia'
+
+/**
+ * Un texto de contexto: libre, con párrafos ("Curiosidades", una por línea).
+ * Se guarda en el idioma de la interfaz (lo pone `main`).
+ */
+export function ContextEditor({
+  songId,
+  field,
+  current,
+  onClose
+}: FieldEditorProps<{ text: string }> & { field: ContextField }) {
   const { t } = useTranslation('song')
-  const { formProps, save } = useFieldSave(songId, 'context.about', onClose)
+  const { formProps, save } = useFieldSave(songId, field, onClose)
   const [text, setText] = useState(current?.text ?? '')
   const [submitted, setSubmitted] = useState(false)
   const textRef = useFocusOnMount<HTMLTextAreaElement>()
@@ -195,9 +157,13 @@ export function AboutEditor({ songId, current, onClose }: FieldEditorProps<{ tex
       }}
     >
       <FormField
-        label={t('edit.about.label')}
-        description={t('edit.about.description')}
-        error={error && t(`edit.about.errors.${error}`, { max: CONTEXT_TEXT_MAX_LENGTH })}
+        label={t(`fields.${FIELD_TEXT_ID[field]}`)}
+        description={
+          field === 'context.trivia'
+            ? t('edit.contextText.triviaDescription')
+            : t('edit.contextText.description')
+        }
+        error={error && t(`edit.contextText.errors.${error}`, { max: CONTEXT_TEXT_MAX_LENGTH })}
       >
         {(control) => (
           <textarea

@@ -168,6 +168,18 @@ export const AiSpendSchema = z.object({
 })
 export type AiSpend = z.infer<typeof AiSpendSchema>
 
+// --- Coste por ficha (D5) -------------------------------------------------------
+
+/** Coste de IA de una canción (`songs:getAiCost`): «Coste de IA de esta ficha». */
+export const SongAiCostSchema = z.object({
+  /** Suma de todas sus llamadas, también las que se cobraron y no sirvieron. */
+  totalUsd: Amount,
+  totalEur: Amount,
+  /** Llamadas correctas. */
+  calls: z.int().nonnegative()
+})
+export type SongAiCost = z.infer<typeof SongAiCostSchema>
+
 // --- Estimación previa (D3 y D4) ----------------------------------------------
 
 /** Entrada de `ai:estimate`. */

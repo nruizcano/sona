@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SONG_TEXT_MAX_LENGTH } from '@shared/domain/song'
 import {
@@ -56,6 +56,12 @@ export interface KeySelectProps {
   value: string
   onChange: (value: string) => void
   ref?: Ref<HTMLSelectElement>
+  /** Etiqueta del campo (por defecto, "Tonalidad"). */
+  label?: string
+  /** Si se da, primera opción con valor vacío: no elegir ninguna tonalidad. */
+  noneLabel?: string
+  description?: ReactNode
+  className?: string
 }
 
 /**
@@ -63,16 +69,27 @@ export interface KeySelectProps {
  * agrupadas por modo. Cada opción se lee con la forma larga ("mi bemol mayor",
  * `terminologia.md` §1).
  */
-export function KeySelect({ value, onChange, ref }: KeySelectProps): React.JSX.Element {
+export function KeySelect({
+  value,
+  onChange,
+  ref,
+  label,
+  noneLabel,
+  description,
+  className
+}: KeySelectProps): React.JSX.Element {
   const { t } = useTranslation('newSong')
   const fmt = useMusicFormatter()
   return (
     <Select
       ref={ref}
-      label={t('fields.key.label')}
+      className={className}
+      label={label ?? t('fields.key.label')}
+      description={description}
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
+      {noneLabel && <option value="">{noneLabel}</option>}
       {KEY_SIGNATURE_MODES.map((mode) => (
         <optgroup key={mode} label={t(`fields.key.${mode}`)}>
           {KEY_CHOICES[mode].map((choice) => (

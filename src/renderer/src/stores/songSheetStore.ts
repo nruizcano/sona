@@ -2,12 +2,13 @@ import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import type { UpdateSongHeaderInput } from '@shared/domain/song'
 import type {
+  AiGenerationKind,
   EditableFieldInput,
   EditableSheetField,
   EditFieldValueInput,
   SongSheet
 } from '@shared/domain/songSheet'
-import type { IpcError } from '@shared/ipc/errors'
+import type { IpcError, IpcErrorDetailsMap } from '@shared/ipc/errors'
 import type { SonaApi } from '@shared/ipc/api'
 import { songsStore } from './songsStore'
 
@@ -18,6 +19,16 @@ export type SheetView =
   | { status: 'notFound' }
   /** `error` es `null` si la promesa se rechazó (fallo del puente). */
   | { status: 'error'; error: IpcError | null }
+
+/** Cómo ha terminado la última petición a la IA de un tipo. */
+export type AiResult = { status: 'done' } | { status: 'failed'; error: IpcError | null }
+
+/** Respuesta a `generateWithAi`. */
+export type AiRequestOutcome =
+  /** Ha terminado, bien o mal (`aiResults`), o ya había otra igual en marcha. */
+  | { status: 'settled' }
+  /** `main` pide confirmar el coste antes de llamar a la IA: no se ha gastado nada. */
+  | { status: 'confirmationRequired'; details: IpcErrorDetailsMap['CONFIRMATION_REQUIRED'] }
 
 /** Ficha de una canción y las peticiones que hay en marcha sobre ella. */
 export interface SheetEntry {
@@ -62,6 +73,17 @@ export interface SheetEntry {
    * precisión SONA-36). Lo ya consultado no se borra.
    */
   readonly suggestRefetch: boolean
+  /**
+   * Peticiones a la IA de esta ventana sin responder. Lo que está generando de
+   * verdad lo dice `sheet.aiGenerations` (también tras recargar la ventana).
+   */
+  readonly requestingAi: readonly AiGenerationKind[]
+  /**
+   * Resultado de la última petición de cada tipo. El motivo de un fallo solo
+   * llega por la promesa, así que se guarda aquí: si la autora ha salido de la
+   * ficha, lo ve al volver. Se descarta al salir después de haberlo visto.
+   */
+  readonly aiResults: Readonly<Partial<Record<AiGenerationKind, AiResult>>>
 }
 
 /** Errores de las acciones de la autora que la interfaz puede descartar (al cancelar o reabrir). */
@@ -83,7 +105,9 @@ export const EMPTY_SHEET_ENTRY: SheetEntry = {
   verifyError: undefined,
   savingHeader: false,
   headerError: undefined,
-  suggestRefetch: false
+  suggestRefetch: false,
+  requestingAi: [],
+  aiResults: {}
 }
 
 /**
@@ -133,6 +157,17 @@ export interface SongSheetState {
   readonly setVerified: (songId: string, valueId: string, verified: boolean) => Promise<boolean>
   /** Corrige la cabecera (título, artista, álbum y año; H-032 CA1). */
   readonly updateHeader: (input: UpdateSongHeaderInput) => Promise<boolean>
+  /**
+   * Pide a la IA acordes, contexto o rellenar la ficha (SONA-38). Una petición
+   * de cada tipo a la vez. Sigue aunque se cierre la ficha.
+   */
+  readonly generateWithAi: (
+    songId: string,
+    kind: AiGenerationKind,
+    confirmedExpensive: boolean
+  ) => Promise<AiRequestOutcome>
+  /** Anota un fallo previo a la petición (no se ha podido estimar el coste). */
+  readonly failAi: (songId: string, kind: AiGenerationKind, error: IpcError | null) => void
   /** Descarta el error de una acción (al cancelar un formulario o volver a abrirlo). */
   readonly clearError: (songId: string, error: SheetActionError) => void
 }
@@ -153,6 +188,30 @@ export interface SongSheetStoreDeps {
 const DEFAULT_DEPS: SongSheetStoreDeps = {
   sona: () => window.sona,
   onLibraryChanged: () => void songsStore.getState().refresh()
+}
+
+/** Canal de cada tipo de generación con IA. */
+const AI_CHANNELS = {
+  chords: 'generateChords',
+  context: 'generateContext',
+  fill: 'fillWithAi'
+} as const satisfies Record<AiGenerationKind, keyof SonaApi['songs']>
+
+/** Quita una clave de los resultados de la IA. */
+function withoutResult(
+  results: SheetEntry['aiResults'],
+  kind: AiGenerationKind
+): SheetEntry['aiResults'] {
+  return Object.fromEntries(Object.entries(results).filter(([key]) => key !== kind))
+}
+
+/** La IA ha respondido: la cuenta vuelve a tener saldo, así que esos fallos ya no valen. */
+function withoutCreditFailures(results: SheetEntry['aiResults']): SheetEntry['aiResults'] {
+  return Object.fromEntries(
+    Object.entries(results).filter(
+      ([, result]) => !(result.status === 'failed' && result.error?.code === 'CREDIT_EXHAUSTED')
+    )
+  )
 }
 
 /** Lo que la librería (P1) copia de la ficha: si cambia, hay que refrescarla. */
@@ -264,6 +323,28 @@ export function createSongSheetStore(deps: Partial<SongSheetStoreDeps> = {}): So
       }
     }
 
+    /** Cierra una petición a la IA en un solo cambio (así se anuncia una vez). */
+    function settleAi(songId: string, kind: AiGenerationKind, result: AiResult | null): void {
+      const { requestingAi, aiResults, view } = entry(songId)
+      const base = result?.status === 'done' ? withoutCreditFailures(aiResults) : aiResults
+      patch(songId, {
+        requestingAi: requestingAi.filter((other) => other !== kind),
+        aiResults: result ? { ...base, [kind]: result } : base,
+        // Con la ficha cerrada no llega el evento del final: ya no está en marcha.
+        ...(view.status === 'ready' && result
+          ? {
+              view: {
+                status: 'ready' as const,
+                sheet: {
+                  ...view.sheet,
+                  aiGenerations: view.sheet.aiGenerations.filter((other) => other.kind !== kind)
+                }
+              }
+            }
+          : {})
+      })
+    }
+
     return {
       entries: {},
 
@@ -283,6 +364,14 @@ export function createSongSheetStore(deps: Partial<SongSheetStoreDeps> = {}): So
             unsubscribe()
             unsubscribe = null
           }
+          // Los resultados ya vistos se descartan al salir; los que lleguen
+          // después esperan a que vuelva. Se comprueba al final del turno porque
+          // React (StrictMode) cierra y vuelve a abrir la pantalla al montarla.
+          queueMicrotask(() => {
+            if (!isOpen(songId) && Object.keys(entry(songId).aiResults).length > 0) {
+              patch(songId, { aiResults: {} })
+            }
+          })
         }
       },
 
@@ -407,6 +496,40 @@ export function createSongSheetStore(deps: Partial<SongSheetStoreDeps> = {}): So
           patch(songId, { suggestRefetch: true })
         }
         return saved
+      },
+
+      generateWithAi: async (songId, kind, confirmedExpensive) => {
+        const { requestingAi, aiResults } = entry(songId)
+        if (requestingAi.includes(kind)) return { status: 'settled' }
+        patch(songId, {
+          requestingAi: [...requestingAi, kind],
+          aiResults: withoutResult(aiResults, kind)
+        })
+        try {
+          const result = await sona().songs[AI_CHANNELS[kind]]({ songId, confirmedExpensive })
+          if (result.ok) {
+            applySheet(result.value)
+            settleAi(songId, kind, { status: 'done' })
+            return { status: 'settled' }
+          }
+          if (result.error.code === 'CONFIRMATION_REQUIRED') {
+            settleAi(songId, kind, null)
+            return { status: 'confirmationRequired', details: result.error.details }
+          }
+          settleAi(songId, kind, { status: 'failed', error: result.error })
+          if (result.error.code === 'NOT_FOUND') void get().load(songId)
+        } catch (error: unknown) {
+          // El preload no lanza por errores de la operación (ADR 0008 D5).
+          console.error(`[ipc] songs:${AI_CHANNELS[kind]} rechazada`, error)
+          settleAi(songId, kind, { status: 'failed', error: null })
+        }
+        return { status: 'settled' }
+      },
+
+      failAi: (songId, kind, error) => {
+        patch(songId, {
+          aiResults: { ...entry(songId).aiResults, [kind]: { status: 'failed', error } }
+        })
       },
 
       clearError: (songId, error) => {

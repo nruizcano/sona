@@ -79,6 +79,13 @@ export interface SheetFieldValuesProps<V> {
   /** Cómo se pinta un valor. */
   renderValue: (value: V) => ReactNode
   showSourceLink?: boolean
+  /** Explicación sobre los demás valores (por defecto, que las fuentes no coinciden). */
+  othersHint?: string
+  /**
+   * Qué describe los botones de cada valor: el propio valor o, si es largo
+   * (acordes, contexto), su procedencia, para que el lector no lo lea entero.
+   */
+  describeBy?: 'value' | 'provenance'
   /**
    * Dato editable (SONA-36): se ofrece "Marcar como verificado" en los valores
    * que no son de la autora. Sin él, solo se muestran.
@@ -216,6 +223,8 @@ export function SheetFieldValues<V>({
   values,
   renderValue,
   showSourceLink,
+  othersHint,
+  describeBy = 'value',
   editable
 }: SheetFieldValuesProps<V>): React.JSX.Element {
   const { t } = useTranslation('song')
@@ -235,6 +244,8 @@ export function SheetFieldValues<V>({
   const focusVerify = useRef<{ valueId: string; verified: boolean } | null>(null)
   const verifyButtonId = (valueId: string) => `${idPrefix}-verify-${valueId}`
   const valueTextId = (valueId: string) => `${idPrefix}-${valueId}`
+  const provenanceId = (valueId: string) => `${idPrefix}-provenance-${valueId}`
+  const describedBy = describeBy === 'value' ? valueTextId : provenanceId
 
   const selected = values.find((value) => value.isSelected) ?? values[0]
   const others = values.filter((value) => value !== selected)
@@ -279,17 +290,19 @@ export function SheetFieldValues<V>({
           <div id={valueTextId(selected.id)} className="wrap-break-word">
             {renderValue(selected.value)}
           </div>
-          <ValueProvenance
-            provenance={selected.provenance}
-            verifiedAt={selected.verifiedAt}
-            showSourceLink={showSourceLink}
-          />
+          <div id={provenanceId(selected.id)}>
+            <ValueProvenance
+              provenance={selected.provenance}
+              verifiedAt={selected.verifiedAt}
+              showSourceLink={showSourceLink}
+            />
+          </div>
         </div>
         {editable && (
           <ValueActions
             songId={songId}
             value={selected}
-            describedBy={valueTextId(selected.id)}
+            describedBy={describedBy(selected.id)}
             verifyButtonId={verifyButtonId(selected.id)}
             editable={editable}
             onVerifyStart={onVerifyStart}
@@ -302,24 +315,25 @@ export function SheetFieldValues<V>({
           <p id={othersId} className="font-strong">
             {t('value.others')}
           </p>
-          <p className="text-sm text-muted">{t('value.othersHint')}</p>
+          <p className="text-sm text-muted">{othersHint ?? t('value.othersHint')}</p>
           <ul aria-labelledby={othersId} className="flex flex-col gap-3">
             {others.map((value) => {
-              const textId = valueTextId(value.id)
               const failed = selectError?.valueId === value.id
               return (
                 <li key={value.id} className="flex flex-col gap-2">
-                  <div id={textId} className="wrap-break-word">
+                  <div id={valueTextId(value.id)} className="wrap-break-word">
                     {renderValue(value.value)}
                   </div>
-                  <ValueProvenance
-                    provenance={value.provenance}
-                    verifiedAt={value.verifiedAt}
-                    showSourceLink={showSourceLink}
-                  />
+                  <div id={provenanceId(value.id)}>
+                    <ValueProvenance
+                      provenance={value.provenance}
+                      verifiedAt={value.verifiedAt}
+                      showSourceLink={showSourceLink}
+                    />
+                  </div>
                   <div className="flex flex-wrap gap-control-gap">
                     <Button
-                      aria-describedby={textId}
+                      aria-describedby={describedBy(value.id)}
                       loading={selectingValueId === value.id}
                       aria-disabled={selectingValueId !== null || undefined}
                       onClick={() => {
@@ -333,7 +347,7 @@ export function SheetFieldValues<V>({
                     <ValueActions
                       songId={songId}
                       value={value}
-                      describedBy={textId}
+                      describedBy={describedBy(value.id)}
                       verifyButtonId={verifyButtonId(value.id)}
                       editable={editable}
                       onVerifyStart={onVerifyStart}

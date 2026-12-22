@@ -544,4 +544,101 @@ describe('songSheetStore', () => {
   it('la instancia por defecto vuelve a su estado inicial entre tests (setup.ts)', () => {
     expect(songSheetStore.getState().entries).toEqual({})
   })
+
+  describe('generar con IA (SONA-38)', () => {
+    const CHORDS_RUNNING = sheetWith(COVER_SHEET, {
+      sourceFetch: done(),
+      aiGenerations: [{ kind: 'chords', startedAt: '2026-12-22T10:00:00.000Z' }]
+    })
+    const FINISHED = sheetWith(COVER_SHEET, { sourceFetch: done() })
+
+    async function opened(overrides: Partial<Songs>) {
+      const fake = fakeSona({ getSheet: () => Promise.resolve(ok(FINISHED)), ...overrides })
+      const { store } = storeWith(fake)
+      const close = store.getState().open(SHEET_SONG_ID)
+      await flush()
+      return { fake, store, close, entry: () => store.getState().entries[SHEET_SONG_ID]! }
+    }
+
+    it('una petición de cada tipo a la vez, y guarda el resultado', async () => {
+      const answer = Promise.withResolvers<SheetResult>()
+      const generateChords = vi.fn<Songs['generateChords']>(() => answer.promise)
+      const { store, entry } = await opened({ generateChords })
+      const first = store.getState().generateWithAi(SHEET_SONG_ID, 'chords', false)
+      await store.getState().generateWithAi(SHEET_SONG_ID, 'chords', false)
+      expect(generateChords).toHaveBeenCalledExactlyOnceWith({
+        songId: SHEET_SONG_ID,
+        confirmedExpensive: false
+      })
+      expect(entry().requestingAi).toEqual(['chords'])
+
+      answer.resolve(ok(FINISHED))
+      await expect(first).resolves.toEqual({ status: 'settled' })
+      expect(entry().requestingAi).toEqual([])
+      expect(entry().aiResults).toEqual({ chords: { status: 'done' } })
+    })
+
+    it('CONFIRMATION_REQUIRED se devuelve y no cuenta como fallo', async () => {
+      const details = { typicalUsd: 0.1, worstCaseUsd: 0.3, typicalEur: 0.09, worstCaseEur: 0.28 }
+      const { store, entry } = await opened({
+        generateContext: () => Promise.resolve(err('CONFIRMATION_REQUIRED', details))
+      })
+      await expect(
+        store.getState().generateWithAi(SHEET_SONG_ID, 'context', false)
+      ).resolves.toEqual({ status: 'confirmationRequired', details })
+      expect(entry().aiResults).toEqual({})
+      expect(entry().requestingAi).toEqual([])
+    })
+
+    it('un fallo que llega con la ficha cerrada espera a que se vuelva y se descarta al salir', async () => {
+      const answer = Promise.withResolvers<Awaited<ReturnType<Songs['generateChords']>>>()
+      const { fake, store, close, entry } = await opened({ generateChords: () => answer.promise })
+      const request = store.getState().generateWithAi(SHEET_SONG_ID, 'chords', false)
+      fake.emit(CHORDS_RUNNING)
+      close()
+      answer.resolve(err('AI_SONG_UNKNOWN'))
+      await request
+      expect(entry().aiResults.chords).toMatchObject({ status: 'failed' })
+      // Ya no está en marcha, aunque el evento del final no se haya escuchado.
+      expect(entry().view).toMatchObject({ sheet: { aiGenerations: [] } })
+
+      const closeAgain = store.getState().open(SHEET_SONG_ID)
+      await flush()
+      expect(entry().aiResults.chords).toMatchObject({ status: 'failed' })
+      closeAgain()
+      await flush()
+      expect(entry().aiResults).toEqual({})
+    })
+
+    it('cerrar y reabrir en el mismo turno (StrictMode) no descarta el resultado', async () => {
+      const { store, close, entry } = await opened({
+        generateChords: () => Promise.resolve(err('AI_SONG_UNKNOWN'))
+      })
+      await store.getState().generateWithAi(SHEET_SONG_ID, 'chords', false)
+      close()
+      store.getState().open(SHEET_SONG_ID)
+      await flush()
+      expect(entry().aiResults.chords).toMatchObject({ status: 'failed' })
+    })
+
+    it('si la IA responde, los fallos por falta de saldo ya no valen', async () => {
+      const { store, entry } = await opened({
+        generateChords: () => Promise.resolve(err('CREDIT_EXHAUSTED')),
+        generateContext: () => Promise.resolve(ok(FINISHED))
+      })
+      await store.getState().generateWithAi(SHEET_SONG_ID, 'chords', false)
+      expect(entry().aiResults.chords).toMatchObject({ status: 'failed' })
+      await store.getState().generateWithAi(SHEET_SONG_ID, 'context', true)
+      expect(entry().aiResults).toEqual({ context: { status: 'done' } })
+    })
+
+    it('si el puente rechaza la promesa, queda el fallo sin código', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { store, entry } = await opened({
+        fillWithAi: () => Promise.reject(new Error('puente'))
+      })
+      await store.getState().generateWithAi(SHEET_SONG_ID, 'fill', true)
+      expect(entry().aiResults).toEqual({ fill: { status: 'failed', error: null } })
+    })
+  })
 })

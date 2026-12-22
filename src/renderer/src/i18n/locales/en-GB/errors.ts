@@ -16,6 +16,20 @@ export const errors = {
     CREDIT_EXHAUSTED:
       'Your Anthropic account has run out of credit. Top up your credit in the Anthropic console and try again. Until then, AI is paused; the rest of Sona keeps working.',
     PROVIDER_LIMIT: 'You have reached the spending limit you set in the Anthropic console.',
+    AI_SONG_UNKNOWN:
+      'The AI does not know this song well enough to give you reliable details. Check that the title and artist are spelt correctly, or enter the details yourself. This request did use a little of your credit; what you already had has not changed.',
+    AI_NO_SOURCES:
+      'The AI found no sources to back up what it wrote, so it was not saved. You can try again or write it yourself. This request did use a little of your credit; what you already had has not changed.',
+    AI_RESPONSE_UNUSABLE: {
+      refused:
+        'The AI declined to answer this request, and it will probably do the same if you repeat it. You can enter the details yourself. This request did use a little of your credit; what you already had has not changed.',
+      cut: 'The AI’s reply was too long and arrived cut off, so it was not saved. You can try again or enter the details yourself. This request did use a little of your credit; what you already had has not changed.',
+      unfinished:
+        'The AI did not finish searching, so nothing was saved. You can try again in a while. This request did use a little of your credit; what you already had has not changed.',
+      unreadable:
+        'The AI replied in a way that Sona does not understand, so nothing was saved. You can try again or enter the details yourself. This request did use a little of your credit; what you already had has not changed.'
+    },
+    AI_NOT_APPLICABLE: 'The AI cannot do this for this song. You can enter the details yourself.',
     ENCRYPTION_UNAVAILABLE:
       'Windows encryption is not available, so Sona cannot store or read your key securely. Restart Sona and try again.',
     NETWORK_ERROR: 'Could not connect. Check your internet connection and try again.',
