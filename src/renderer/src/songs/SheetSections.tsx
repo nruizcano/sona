@@ -407,7 +407,11 @@ function MusicalDataSection({ sheet }: { sheet: SongSheet }): React.JSX.Element 
   )
 }
 
-/** Acordes por secciones (H-033): los sugiere la IA o los escribe la autora. */
+/**
+ * Estructura y acordes (H-033 y H-036): la lista ordenada de secciones, con sus
+ * acordes si se conocen. Es un solo dato (`chords`). La sugiere la IA o la
+ * escribe la autora.
+ */
 function ChordsSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
   const { t } = useTranslation('song')
   const values = sheet.fields.chords
@@ -473,15 +477,6 @@ function MelodyRangeSection({ sheet }: { sheet: SongSheet }): React.JSX.Element 
         }}
       />
       <AiRangeNote isEmpty={values.length === 0} />
-    </SheetSection>
-  )
-}
-
-/** Sección que aún no tiene datos en M1 (estructura): solo el texto de vacío. */
-function NotYetSection({ title, text }: { title: string; text: string }): React.JSX.Element {
-  return (
-    <SheetSection title={title}>
-      <p className="text-muted">{text}</p>
     </SheetSection>
   )
 }
@@ -766,7 +761,6 @@ function ArrangementsSection({ sheet }: { sheet: SongSheet }): React.JSX.Element
  * vive aquí: quien la usa monta otra ficha con `key` al cambiar de canción.
  */
 export function SheetSections({ sheet }: { sheet: SongSheet }): React.JSX.Element {
-  const { t } = useTranslation('song')
   const original = selectedValue(sheet.fields.key)
   const [choice, setChoice] = useState(ORIGINAL_VIEW)
   const resolved = resolveKeyView(choice, original, sheet.arrangements)
@@ -788,7 +782,6 @@ export function SheetSections({ sheet }: { sheet: SongSheet }): React.JSX.Elemen
         onChange={setChoice}
       />
       <ChordsSection sheet={sheet} />
-      <NotYetSection title={t('sections.structure')} text={t('empty.structure')} />
       <MelodyRangeSection sheet={sheet} />
       <LyricsSection sheet={sheet} />
       <ContextSection sheet={sheet} />

@@ -205,7 +205,9 @@ export function ChordsEditor({
 
   const labels = fmt.sectionLabels(rows.map(({ type }) => ({ type })))
   const fields = rows.map((row) => readProgressionField(row.text, fmt))
-  const allEmpty = fields.every((field) => field.ok && field.progression === null)
+  // Varias secciones sin acordes ya son una estructura (H-036); una sola no dice nada.
+  const nothingToSave =
+    rows.length === 1 && fields[0]?.ok === true && fields[0].progression === null
 
   function errorText(index: number): string | null {
     const field = fields[index]
@@ -214,7 +216,7 @@ export function ChordsEditor({
       const { code, token, max } = field.error
       return t(`edit.chords.errors.${code}`, { token, max })
     }
-    return allEmpty && index === 0 ? t('edit.chords.errors.required') : null
+    return nothingToSave ? t('edit.chords.errors.required') : null
   }
 
   function update(id: number, changes: Partial<Row>): void {
@@ -259,7 +261,7 @@ export function ChordsEditor({
 
   function submit(): void {
     setSubmitted(true)
-    const invalid = allEmpty ? 0 : fields.findIndex((field) => !field.ok)
+    const invalid = nothingToSave ? 0 : fields.findIndex((field) => !field.ok)
     const invalidRow = rows[invalid]
     if (invalidRow) {
       focusControl(controlId(invalidRow.id, 'text'))

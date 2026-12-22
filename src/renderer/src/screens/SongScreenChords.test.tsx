@@ -57,7 +57,7 @@ async function openSheet(sheet: SongSheet, overrides: Partial<Songs> = {}) {
 }
 
 function chordsRegion(): HTMLElement {
-  return screen.getByRole('region', { name: 'Acordes' })
+  return screen.getByRole('region', { name: 'Estructura y acordes' })
 }
 function liveRegion(): HTMLElement {
   return within(screen.getByRole('main')).getAllByRole('status').at(-1)!
@@ -93,6 +93,30 @@ describe('P3 Acordes (H-033)', () => {
     expect(
       within(chordsRegion()).getByRole('button', { name: 'Marcar como verificado' })
     ).toHaveAccessibleDescription('IA, por verificar')
+    await expectNoAxeViolations(document.body, { region: true })
+  })
+
+  it('estructura sin acordes: lista las secciones y lo dice una sola vez (H-036)', async () => {
+    const [chords] = SHEET.fields.chords
+    await openSheet({
+      ...SHEET,
+      fields: {
+        ...SHEET.fields,
+        chords: [
+          {
+            ...chords!,
+            value: {
+              sections: chords!.value.sections.map((section) => ({ ...section, progression: null }))
+            }
+          }
+        ]
+      }
+    })
+    const region = within(chordsRegion())
+    expect(region.getAllByText('Aún no se conocen los acordes de estas secciones.')).toHaveLength(1)
+    expect(region.queryByText('Acordes no conocidos.')).not.toBeInTheDocument()
+    expect(region.getAllByRole('listitem')).toHaveLength(3)
+    expect(region.getByText('IA, por verificar')).toBeInTheDocument()
     await expectNoAxeViolations(document.body, { region: true })
   })
 
@@ -167,13 +191,32 @@ describe('P3 Acordes (H-033)', () => {
     await expectNoAxeViolations(document.body, { region: true })
   })
 
-  it('composición sin acordes: una sección vacía, y hay que escribir alguno', async () => {
+  it('composición sin acordes: una sola sección vacía no se guarda; varias, sí (H-036)', async () => {
     const { user, editFieldValue } = await openSheet(ORIGINAL_SHEET)
     await user.click(screen.getByRole('button', { name: 'Escribir los acordes' }))
     expect(screen.queryByRole('button', { name: /^Quitar/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
-    expect(field('Estrofa')).toHaveAccessibleDescription(/Escribe los acordes de alguna sección/)
+    expect(field('Estrofa')).toHaveAccessibleDescription(
+      /Escribe los acordes o añade más secciones/
+    )
     expect(editFieldValue).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Añadir sección' }))
+    await user.selectOptions(
+      within(row('Estrofa 2')).getByRole('combobox', { name: 'Tipo de sección' }),
+      'chorus'
+    )
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(editFieldValue).toHaveBeenCalledExactlyOnceWith({
+      songId: ORIGINAL_SHEET.song.id,
+      field: 'chords',
+      value: {
+        sections: [
+          { type: 'verse', key: null, progression: null },
+          { type: 'chorus', key: null, progression: null }
+        ]
+      }
+    })
   })
 
   it('si no se puede guardar, lo escrito sigue ahí', async () => {

@@ -165,7 +165,7 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
     const answer = Promise.withResolvers<SheetResult>()
     const generateChords = vi.fn<Songs['generateChords']>(() => answer.promise)
     const { user, emit } = await openSheet(SHEET, { songs: { generateChords } })
-    const chords = section('Acordes')
+    const chords = section('Estructura y acordes')
     const ask = within(chords).getByRole('button', { name: 'Sugerir acordes con IA' })
     expect(ask).toHaveAccessibleDescription(/Puede equivocarse.*gasta un poco de saldo/)
     expect(within(chords).getByRole('button', { name: 'Escribir los acordes' })).toBeVisible()
@@ -218,7 +218,7 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
     const { user } = await openSheet(WITH_CHORDS, { songs: { generateChords } })
     await user.click(button('Volver a sugerir los acordes con IA'))
 
-    const chords = section('Acordes')
+    const chords = section('Estructura y acordes')
     expect(
       await within(chords).findByText(/^No se han podido sugerir los acordes ni el ámbito/)
     ).toBeVisible()
@@ -235,7 +235,7 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
     )
     const { user } = await openSheet(SHEET, { songs: { generateChords } })
     await user.click(button('Sugerir acordes con IA'))
-    const chords = section('Acordes')
+    const chords = section('Estructura y acordes')
     expect(await within(chords).findByText('IA en pausa.')).toBeInTheDocument()
     expect(
       within(chords).getByRole('link', { name: /Recargar en la consola de Anthropic/ })
@@ -251,7 +251,9 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
     })
     await user.click(button('Sugerir acordes con IA'))
     expect(
-      await within(section('Acordes')).findByText('Algo ha fallado. Vuelve a intentarlo.')
+      await within(section('Estructura y acordes')).findByText(
+        'Algo ha fallado. Vuelve a intentarlo.'
+      )
     ).toBeInTheDocument()
     expect(fake.generateChords).not.toHaveBeenCalled()
   })
@@ -262,7 +264,7 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
     })
     await user.click(button('Sugerir acordes con IA'))
     expect(
-      await within(section('Acordes')).findByRole('link', { name: 'Ir a Ajustes' })
+      await within(section('Estructura y acordes')).findByRole('link', { name: 'Ir a Ajustes' })
     ).toHaveAttribute('href', '/settings/ai')
   })
 
@@ -309,7 +311,7 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
     expect(screen.queryByText(PAID)).not.toBeInTheDocument()
 
     await act(() => router.navigate(PATH))
-    expect(await within(section('Acordes')).findByText(PAID)).toBeInTheDocument()
+    expect(await within(section('Estructura y acordes')).findByText(PAID)).toBeInTheDocument()
     expect(liveRegion()).toBeEmptyDOMElement()
   })
 })
@@ -424,7 +426,7 @@ describe('P3 Rellenar la ficha con IA (H-022 CA2)', () => {
   it('en marcha: se ve en cada sección afectada y acordes y contexto quedan desactivados', async () => {
     const { user, fake } = await openSheet(running(MANUAL, 'fill'))
     expect(button('Rellenando la ficha…')).toHaveAttribute('aria-disabled', 'true')
-    for (const name of ['Datos musicales', 'Acordes', 'Contexto']) {
+    for (const name of ['Datos musicales', 'Estructura y acordes', 'Contexto']) {
       expect(section(name)).not.toHaveAttribute('aria-busy')
       expect(
         within(section(name)).getByText(/Estos datos llegarán cuando termine/)
@@ -472,7 +474,7 @@ describe('P3 IA no disponible', () => {
     }
     expect(fake.generateChords).not.toHaveBeenCalled()
     expect(
-      within(section('Acordes')).getByRole('link', { name: 'Ir a Ajustes › IA' })
+      within(section('Estructura y acordes')).getByRole('link', { name: 'Ir a Ajustes › IA' })
     ).toBeInTheDocument()
     expect(button('Escribir los acordes')).toBeEnabled()
     await expectNoAxeViolations(document.body, { region: true })
