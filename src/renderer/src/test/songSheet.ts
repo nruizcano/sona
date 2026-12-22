@@ -65,6 +65,7 @@ export const EMPTY_FIELDS: SongSheet['fields'] = {
   key: [],
   tempo: [],
   timeSignature: [],
+  melodyRange: [],
   chords: [],
   lyrics: [],
   'context.about': [],

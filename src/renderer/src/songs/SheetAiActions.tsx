@@ -190,6 +190,21 @@ export function AiFillProgress(): React.JSX.Element | null {
 }
 
 /**
+ * El ámbito lo propone la IA en la misma petición que los acordes, cuyo botón
+ * está en otra sección: aquí se dice que está en marcha o, si falta, dónde se pide.
+ */
+export function AiRangeNote({ isEmpty }: { isEmpty: boolean }): React.JSX.Element | null {
+  const { t } = useTranslation('song')
+  const ai = useSheetAi()
+  if (!ai) return null
+  if (ai.running.has('fill')) return <AiFillProgress />
+  if (ai.running.has('chords')) {
+    return <p className="text-sm text-muted">{t('ai.progress.range')}</p>
+  }
+  return isEmpty ? <p className="text-sm text-muted">{t('ai.rangeWithChords')}</p> : null
+}
+
+/**
  * Principio de la ficha de un cover: la IA en pausa por el límite (con su
  * enlace a Ajustes) y, si se introdujo a mano, "Rellenar la ficha con IA"
  * (H-022 CA2).

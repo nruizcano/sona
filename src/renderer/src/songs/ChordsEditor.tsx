@@ -9,6 +9,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from '../ui/icons'
 import { Select } from '../ui/Select'
 import { editableProgression, readProgressionField } from './chordsText'
 import { InlineEditForm } from './InlineEditForm'
+import { EditingOriginalNote } from './KeyViewSelector'
 import { useSheetAnnouncer } from './sheetAnnouncer'
 import { KeySelect } from './SongFactFields'
 import { decodeKeyChoice, encodeKeyChoice } from './songFacts'
@@ -157,7 +158,8 @@ function SectionRow({
  * Editor de los acordes (SONA-38, H-033): la lista de secciones entera, que se
  * reordena con botones (nada depende de arrastrar, WCAG 2.5.7). Lo escrito
  * vive en el formulario: si no se puede guardar, sigue ahí. Los errores salen
- * en su sección tras el primer intento de guardar.
+ * en su sección tras el primer intento de guardar. Se editan siempre los acordes
+ * originales, también con la vista transportada (SONA-39).
  */
 export function ChordsEditor({
   songId,
@@ -278,6 +280,7 @@ export function ChordsEditor({
   return (
     <InlineEditForm {...formProps} onSubmit={submit}>
       <div id={helpId} className="flex flex-col gap-1 text-sm text-muted">
+        <EditingOriginalNote />
         <p>{t('edit.chords.help')}</p>
         <p>{t('edit.chords.helpMore')}</p>
       </div>

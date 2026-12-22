@@ -30,9 +30,9 @@ export type SheetSectionId = (typeof SHEET_SECTIONS)[number]
 
 /**
  * Secciones que hoy llenan las fuentes, con sus datos y la fuente de la que
- * salen (`SHEET_SOURCE_FIELDS`). Los acordes no tienen fuente: los da la IA o
- * la autora (SONA-38). Estructura y ámbito llegan con sus historias; los
- * arreglos, con M2.
+ * salen (`SHEET_SOURCE_FIELDS`). Los acordes y el ámbito no tienen fuente: los
+ * da la IA o la autora (SONA-38, SONA-39). La estructura llega con su historia;
+ * los arreglos, con M2.
  */
 export const SOURCED_SECTIONS = {
   musicalData: { source: 'GetSongBPM', fields: ['key', 'tempo', 'timeSignature'] },
@@ -149,6 +149,7 @@ export const FIELD_TEXT_ID = {
   key: 'key',
   tempo: 'tempo',
   timeSignature: 'timeSignature',
+  melodyRange: 'melodyRange',
   chords: 'chords',
   lyrics: 'lyrics',
   'context.about': 'about',

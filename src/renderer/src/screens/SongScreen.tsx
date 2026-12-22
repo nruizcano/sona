@@ -232,14 +232,14 @@ function SourceFetchBar({ sheet, entry }: { sheet: SongSheet; entry: SheetEntry 
  */
 function SheetBody({ sheet, entry }: { sheet: SongSheet; entry: SheetEntry }): React.JSX.Element {
   const { song, fields } = sheet
-  if (song.kind !== 'cover') return <SheetSections sheet={sheet} />
+  if (song.kind !== 'cover') return <SheetSections key={song.id} sheet={sheet} />
   return (
     <SheetAiProvider sheet={sheet} entry={entry}>
       <SheetAiBar
         canFill={song.mbid === null}
         hasValues={AI_GENERATION_FIELDS.fill.some((field) => fields[field].length > 0)}
       />
-      <SheetSections sheet={sheet} />
+      <SheetSections key={song.id} sheet={sheet} />
       <SongAiCostLine songId={song.id} />
     </SheetAiProvider>
   )
