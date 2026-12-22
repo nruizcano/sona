@@ -7,6 +7,8 @@ export const library = {
   newSong: 'Nueva canción',
   loading: 'Cargando tus canciones…',
   songsLabel: 'Canciones',
+  /** Al volver de la ficha tras borrar la canción (SONA-50). */
+  deleted: 'Se ha borrado «{{title}}».',
   error: {
     title: 'No se ha podido cargar tu librería.',
     retry: 'Reintentar'

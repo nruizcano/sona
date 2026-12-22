@@ -2,11 +2,12 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useParams } from 'react-router'
 import { SongIdInputSchema } from '@shared/domain/song'
-import { AI_GENERATION_FIELDS, type SheetSong, type SongSheet } from '@shared/domain/songSheet'
+import { AI_GENERATION_FIELDS, type SongSheet } from '@shared/domain/songSheet'
 import { useFormatters } from '../i18n/format'
 import { useErrorMessage } from '../lib/errorMessages'
 import { paths } from '../router/paths'
 import { Page } from '../shell/Page'
+import { DeleteSong } from '../songs/DeleteSong'
 import { SheetAnnouncerContext, useSheetAnnouncer } from '../songs/sheetAnnouncer'
 import { SheetSections } from '../songs/SheetSections'
 import { SongHeaderEditor } from '../songs/SongHeaderEditor'
@@ -106,11 +107,12 @@ function SongHeader({
 }
 
 /**
- * Cabecera con "Editar" (SONA-36, H-032 CA1): el formulario sustituye a los
+ * Cabecera con "Borrar canción" (SONA-50) y "Editar" (SONA-36, H-032 CA1): el formulario sustituye a los
  * datos en su sitio, bajo el `<h1>` (que no cambia de elemento). El foco va
  * al título al abrir y vuelve a "Editar" al guardar o cancelar.
  */
-function EditableSongHeader({ song }: { song: SheetSong }): React.JSX.Element {
+function EditableSongHeader({ sheet }: { sheet: SongSheet }): React.JSX.Element {
+  const { song } = sheet
   const { t } = useTranslation('song')
   const announce = useSheetAnnouncer()
   const [editing, setEditing] = useState(false)
@@ -147,7 +149,7 @@ function EditableSongHeader({ song }: { song: SheetSong }): React.JSX.Element {
   }
   return (
     <SongHeader song={song}>
-      <div>
+      <div className="flex flex-wrap gap-control-gap">
         <Button ref={editButtonRef} variant="quiet" icon={Pencil} onClick={() => setEditing(true)}>
           {/* Se ve "Editar"; se oye qué se edita (contiene lo visible, WCAG 2.5.3). */}
           <span aria-hidden="true">{t('header.edit')}</span>
@@ -155,6 +157,7 @@ function EditableSongHeader({ song }: { song: SheetSong }): React.JSX.Element {
             {t(song.kind === 'cover' ? 'header.editName.cover' : 'header.editName.original')}
           </span>
         </Button>
+        <DeleteSong sheet={sheet} />
       </div>
     </SongHeader>
   )
@@ -361,7 +364,7 @@ export function SongScreen(): React.JSX.Element {
       return (
         <Page title={view.sheet.song.title} titleRef={titleRef} className="wrap-break-word">
           <SheetAnnouncerContext value={announce}>
-            <EditableSongHeader song={view.sheet.song} />
+            <EditableSongHeader sheet={view.sheet} />
             <SourceFetchBar sheet={view.sheet} entry={entry} />
             <SheetBody sheet={view.sheet} entry={entry} />
           </SheetAnnouncerContext>

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import type { Library } from '@shared/domain/library'
 import { LibraryFilterBar } from '../library/LibraryFilterBar'
 import {
@@ -9,6 +9,7 @@ import {
   filterLibrary,
   libraryKeyOptions
 } from '../library/libraryFilters'
+import { deletedTitleFrom } from '../library/libraryLocationState'
 import { LibrarySongItem } from '../library/LibrarySongItem'
 import { useErrorMessage } from '../lib/errorMessages'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
@@ -112,6 +113,43 @@ function FilteredSongList({ library }: { library: Library }): React.JSX.Element 
   )
 }
 
+/** Espera antes de llenar la región viva: si se monta ya con texto, no se anuncia. */
+const DELETED_NOTICE_DELAY_MS = 100
+
+/**
+ * Aviso de que se acaba de borrar una canción (SONA-50), con el título que llega
+ * por el estado de navegación. Se borra del historial al leerlo: al volver a la
+ * librería más tarde no sale otra vez.
+ */
+function DeletedNotice(): React.JSX.Element | null {
+  const { t } = useTranslation('library')
+  const { pathname, state } = useLocation() as { pathname: string; state: unknown }
+  const navigate = useNavigate()
+  const [title] = useState(() => deletedTitleFrom(state))
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    if (deletedTitleFrom(state) !== null) void navigate(pathname, { replace: true, state: null })
+  }, [navigate, pathname, state])
+
+  useEffect(() => {
+    if (title === null) return
+    const timer = setTimeout(() => setVisible(true), DELETED_NOTICE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [title])
+
+  if (title === null) return null
+  return (
+    <div role="status">
+      {visible && (
+        <Alert tone="success" live="off" className="wrap-break-word">
+          {t('deleted', { title })}
+        </Alert>
+      )}
+    </div>
+  )
+}
+
 /**
  * P1 Mi librería (SONA-25, H-010): canciones agrupadas con sus arreglos,
  * ordenadas por última edición, con búsqueda, filtros y orden (SONA-26, H-011).
@@ -171,6 +209,7 @@ export function LibraryScreen(): React.JSX.Element {
       titleRef={titleRef}
       actions={hasSongs ? <NewSongLink>{t('newSong')}</NewSongLink> : undefined}
     >
+      <DeletedNotice />
       {content}
     </Page>
   )

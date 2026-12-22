@@ -586,6 +586,8 @@ describe('P3 Ficha de canción (SONA-35)', () => {
       screen.getByRole('button', { name: 'Editar título, artista, álbum y año' })
     ).toHaveFocus()
     await user.tab()
+    expect(screen.getByRole('button', { name: 'Borrar canción' })).toHaveFocus()
+    await user.tab()
     expect(screen.getByRole('button', { name: 'Volver a consultar las fuentes' })).toHaveFocus()
     const key = screen.getByRole('group', { name: 'Tonalidad' })
     await user.tab()

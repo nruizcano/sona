@@ -23,6 +23,18 @@ export const song = {
     refetchSuggestion:
       'You have changed the title or the artist. Check the sources again to look for details with the new ones; what you already have is kept.'
   },
+  delete: {
+    action: 'Delete song',
+    title: 'Delete “{{title}}”?',
+    description:
+      'The song and all its details will be deleted, including anything you have written. This cannot be undone.',
+    withArrangements_one:
+      'The song, all its details and {{count, number}} arrangement will be deleted. This cannot be undone.',
+    withArrangements_other:
+      'The song, all its details and {{count, number}} arrangements will be deleted. This cannot be undone.',
+    confirm: 'Delete',
+    error: 'The song could not be deleted.'
+  },
   fetch: {
     never: 'The data sources have not been checked yet.',
     fetching: 'Checking the data sources…',
