@@ -126,7 +126,7 @@ describe('createGetSongBpmClient', () => {
 
     it('HTTP 401 → INVALID_API_KEY, y el error no contiene la clave', async () => {
       const { client } = setup([
-        route('/search/', () => jsonResponse({ error: 'Unauthorized' }, 401))
+        route('/search/', () => jsonResponse(fixture('getsongbpm-invalid-key.json'), 401))
       ])
       const error: unknown = await client.findSong(lookup).catch((caught: unknown) => caught)
       expect(error).toMatchObject({ code: 'INVALID_API_KEY' })
@@ -221,12 +221,21 @@ describe('parseGetSongBpmKey', () => {
     ['B♭', { tonic: 'Bb', mode: 'major' }],
     ['Db major', { tonic: 'Db', mode: 'major' }],
     ['F# minor', { tonic: 'F#', mode: 'minor' }],
-    ['C#/Db', { tonic: 'C#', mode: 'major' }]
+    ['C#/Db', { tonic: 'Db', mode: 'major' }],
+    // Escritura real de la fuente (siempre ♯) → armadura más sencilla.
+    ['A♯', { tonic: 'Bb', mode: 'major' }],
+    ['G♯', { tonic: 'Ab', mode: 'major' }],
+    ['D♯', { tonic: 'Eb', mode: 'major' }],
+    ['A♯m', { tonic: 'Bb', mode: 'minor' }],
+    ['G♯m', { tonic: 'G#', mode: 'minor' }],
+    // Empate a 6 alteraciones: se respeta la fuente.
+    ['F♯', { tonic: 'F#', mode: 'major' }],
+    ['D♯m', { tonic: 'D#', mode: 'minor' }]
   ])('%s', (raw, expected) => {
     expect(parseGetSongBpmKey(raw)).toEqual(expected)
   })
 
-  it.each([null, undefined, '', 'H', 'Cdorian', '2m'])('%s → null', (raw) => {
+  it.each([null, undefined, '', 'H', 'Cdorian', '2m', 'm'])('%s → null', (raw) => {
     expect(parseGetSongBpmKey(raw)).toBeNull()
   })
 })

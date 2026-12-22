@@ -10,34 +10,30 @@
  * «Acerca de», SONA-33) y base de datos CC BY 4.0. La procedencia de cada dato
  * guarda la página de la canción en getsongbpm.com.
  *
- * Estado de la verificación (2026-12-07). La página https://getsongbpm.com/api
- * devuelve 403 a las consultas automáticas; lo verificado sale de los extractos
- * de esa página que muestran los buscadores y de un cliente de terceros
- * (WebService::GetSongBPM, Perl):
- * - VERIFICADO: base `https://api.getsong.co/` (desde 2024-09; la antigua
- *   `api.getsongbpm.com` redirige), `GET /search/?type=both&lookup=song:<título> artist:<artista>`
- *   y `GET /song/?id=<id>`; clave por parámetro `api_key` **o** cabecera
- *   `X-API-KEY`; la respuesta de búsqueda va en `search` (lista) y la de la
- *   canción en `song`, con `tempo` (BPM), `time_sig` («4/4», beta), `key_of`
- *   («Em») y `open_key`; ejemplo oficial con `tempo: "220"` (texto).
- * - PENDIENTE DE COMPROBAR CON LA CLAVE REAL (marcado con `TODO(SONA-34)`):
- *   1. La forma exacta de cada elemento de `search` con `type=both` (aquí se
- *      espera `{ id, title, uri, artist: { name } }`).
- *   2. Cómo responde «sin resultados» (se aceptan `search: []` y
- *      `search: { error: '…' }`).
- *   3. Cómo responde una clave no válida (se aceptan HTTP 401/403 y un JSON
- *      `{ error: '…' }` con HTTP 200 que mencione la clave).
- *   4. El formato de `key_of` con alteraciones («C#m», «C♯m», «Db», «C#/Db»…:
- *      se aceptan todos) y si `tempo` llega como texto o número (los dos).
- *   5. Su límite de peticiones (no documentado en lo consultado): se usa una
- *      cola de 1 petición cada 0,5 s.
+ * Comprobado con la clave real (2026-12-22, SONA-34):
+ * - Base `https://api.getsong.co/`; `GET /search/?type=both&lookup=song:<título> artist:<artista>`
+ *   y `GET /song/?id=<id>`; clave en la cabecera `X-API-KEY`.
+ * - `search` es una lista de `{ id, title, uri, tempo, time_sig, key_of, artist: { name, … } }`.
+ *   Filtra por artista: con otro artista no devuelve la canción.
+ * - Sin resultados: HTTP 200 con `{ search: { error: 'no result' } }` (y
+ *   `{ song: { error: 'no result' } }` si el id no existe).
+ * - Clave no válida o ausente: HTTP 401 con `{ error: 'Invalid API Key, or inactive.' }`
+ *   o `{ error: 'API Key is missing.' }`.
+ * - `tempo` llega como número (la documentación lo muestra como texto: se
+ *   aceptan los dos) y puede faltar, igual que `time_sig`.
+ * - `key_of` se ha visto **siempre con sostenidos** («A♯» para si♭ mayor): se
+ *   reescribe con la armadura más sencilla (`parseGetSongBpmKey`).
+ * - No envía cabeceras de límite de peticiones. Se mantiene por prudencia una
+ *   cola de 1 petición cada 0,5 s.
  */
 import * as z from 'zod'
 import { normalizeForSearch } from '@shared/domain/song'
 import {
+  keyFifths,
   KeyValueSchema,
   TempoValueSchema,
   TimeSignatureValueSchema,
+  type KeySignatureMode,
   type KeyValue,
   type TempoValue,
   type TimeSignatureValue
@@ -50,7 +46,7 @@ import { createRateLimiter, type RateLimiter } from './rateLimiter'
 
 export const GETSONGBPM_API_URL = 'https://api.getsong.co/'
 export const GETSONGBPM_WEB_URL = 'https://getsongbpm.com/'
-/** TODO(SONA-34): límite no documentado; ajustar si la API lo indica. */
+/** La API no indica su límite; valor prudente. */
 export const GETSONGBPM_MIN_INTERVAL_MS = 500
 
 /** Datos musicales de una canción en GetSongBPM, en el vocabulario de la ficha. */
@@ -82,7 +78,7 @@ export interface GetSongBpmClient {
 
 const IdSchema = z.union([z.string().min(1), z.number().int()]).transform(String)
 const ArtistSchema = z.object({ name: z.string(), uri: z.string().nullish() })
-/** Error en el cuerpo de una respuesta HTTP 200. TODO(SONA-34): forma sin confirmar. */
+/** Error en el cuerpo de una respuesta HTTP 200 (`{ error: 'no result' }`). */
 const BodyErrorSchema = z.object({ error: z.string() })
 
 const SearchItemSchema = z.object({
@@ -116,10 +112,33 @@ export const SongResponseSchema = z.object({
 
 // --- Conversión ---------------------------------------------------------------
 
+/** Tónicas con dos escrituras habituales: sostenido → bemol. */
+const FLAT_SPELLING: Readonly<Record<string, string>> = {
+  'C#': 'Db',
+  'D#': 'Eb',
+  'F#': 'Gb',
+  'G#': 'Ab',
+  'A#': 'Bb'
+}
+
+/**
+ * GetSongBPM escribe las tónicas con sostenidos. Se pasa a bemol solo si así la
+ * armadura tiene menos alteraciones: la♯ mayor (10 ♯) → si♭ mayor (2 ♭). En un
+ * empate (fa♯ mayor, re♯ menor: 6 y 6) se respeta la fuente.
+ */
+function simplestTonic(tonic: string, mode: KeySignatureMode): string {
+  const flat = FLAT_SPELLING[tonic]
+  if (flat === undefined) return tonic
+  const sharpFifths = keyFifths(tonic, mode)
+  const flatFifths = keyFifths(flat, mode)
+  if (sharpFifths === null || flatFifths === null) return tonic
+  return Math.abs(flatFifths) < Math.abs(sharpFifths) ? flat : tonic
+}
+
 /**
  * `key_of` → tonalidad de la ficha (tónica en ASCII + modo). Acepta `Em`,
  * `C#m`, `C♯m`, `Db`, `D♭ major`, `F# minor` y enarmónicos `C#/Db` (se toma el
- * primero). `null` si no se entiende.
+ * primero), y la escribe con la armadura más sencilla. `null` si no se entiende.
  */
 export function parseGetSongBpmKey(raw: string | null | undefined): KeyValue | null {
   if (!raw) return null
@@ -135,7 +154,10 @@ export function parseGetSongBpmKey(raw: string | null | undefined): KeyValue | n
         ? 'minor'
         : null
   if (mode === null) return null
-  const parsed = KeyValueSchema.safeParse({ tonic: letter.toUpperCase() + accidental, mode })
+  const parsed = KeyValueSchema.safeParse({
+    tonic: simplestTonic(letter.toUpperCase() + accidental, mode),
+    mode
+  })
   return parsed.success ? parsed.data : null
 }
 
@@ -176,7 +198,7 @@ export function pickBestMatch(
   )
 }
 
-/** ¿El texto de error del cuerpo habla de la clave? TODO(SONA-34): comprobar el texto real. */
+/** ¿El texto de error del cuerpo habla de la clave? (Lo normal es un HTTP 401.) */
 const mentionsApiKey = (message: string): boolean => /api.?key|apikey|\bkey\b/i.test(message)
 
 function bodyError(message: string): SourceError {
@@ -219,7 +241,7 @@ export function createGetSongBpmClient(deps: GetSongBpmClientDeps): GetSongBpmCl
     fetch: deps.fetch,
     userAgent: deps.userAgent,
     limiter,
-    // TODO(SONA-34): confirmar con la clave real qué estado devuelve una clave no válida.
+    // Clave no válida o ausente: 401. El 403 se acepta por prudencia.
     authFailureStatuses: [401, 403]
   })
 

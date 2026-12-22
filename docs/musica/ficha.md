@@ -30,6 +30,7 @@ Distinciones que la ficha debe hacer explícitas:
 ```
 - `mode`: `major` | `minor` (MVP). Modos (`dorian`, `mixolydian`…) como valor permitido para la ficha (texto informativo), aunque la armadura se derive de mayor o menor.
 - Presentación: "Mi♭ mayor (E♭)", "Do♯ menor (C#m)".
+- **Escritura de las fuentes:** GetSongBPM da las tónicas con sostenidos ("A♯" para si♭ mayor). Al leerlas se elige la enarmónica con menos alteraciones en la armadura (la♯ mayor → si♭ mayor, sol♯ mayor → la♭ mayor). Si empatan (fa♯/sol♭ mayor, re♯/mi♭ menor), se respeta la fuente (SONA-34).
 
 ## 3. Formato de acordes y estructura
 
