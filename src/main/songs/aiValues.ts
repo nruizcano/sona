@@ -4,6 +4,7 @@
  * descarta sin tirar los demás.
  */
 import type { BetaContentBlock } from '@anthropic-ai/sdk/resources/beta/messages/messages'
+import { Note } from 'tonal'
 import * as z from 'zod'
 import type { Citation, SheetFieldName } from '@shared/domain/songSheet'
 import {
@@ -12,6 +13,7 @@ import {
   KeySignatureInputSchema,
   KeyValueSchema,
   MAX_CHORD_SECTIONS,
+  MelodyRangeValueSchema,
   TempoValueSchema,
   TimeSignatureValueSchema,
   withOccurrences,
@@ -19,7 +21,8 @@ import {
   type ChordsValue,
   type ConfidenceLevel,
   type ContextTextValue,
-  type KeyValue
+  type KeyValue,
+  type MelodyRangeValue
 } from '@shared/domain/songFacts'
 import type { Locale } from '@shared/i18n/locales'
 import { hasChords, parseProgressionInput, stringifyProgression } from '@shared/music'
@@ -60,7 +63,15 @@ export const AiChordsSchema = z.object({
       progression: z.string().nullable(),
       confidence: z.enum(CONFIDENCE_LEVELS)
     })
-  )
+  ),
+  /** Ámbito de la melodía (H-037), o `null` si no lo sabe. Notas como «A3». */
+  melodyRange: z
+    .object({
+      lowest: z.string(),
+      highest: z.string(),
+      confidence: z.enum(CONFIDENCE_LEVELS)
+    })
+    .nullable()
 })
 export type AiChords = z.infer<typeof AiChordsSchema>
 
@@ -128,9 +139,58 @@ function toChords(sections: readonly RawSection[], songKey: KeyValue | null): Ai
   }
 }
 
+// --- Ámbito de la melodía (H-037) -------------------------------------------------------
+
+/**
+ * Ámbito más ancho que se acepta de la IA: tres octavas. Una melodía vocal suele
+ * caber en dos (a partir de ahí `ficha.md` §6.1 ya avisa) y las más extensas del
+ * pop rondan las dos y media; más de tres delata una octava equivocada o que se
+ * han mezclado coros o instrumentos. Solo limita a la IA, no a la autora.
+ */
+export const MAX_AI_RANGE_SEMITONES = 36
+
+/** «A3», «Bb4», «F♯5» (octava científica, C4 = do central) → MIDI, o `null`. */
+function readPitch(text: string): number | null {
+  const name = text.trim().replaceAll('♯', '#').replaceAll('♭', 'b')
+  return /^[A-G](?:#{1,2}|b{1,2})?\d$/.test(name) ? Note.midi(name) : null
+}
+
+/** `null` si una nota no se lee o está fuera del piano, si el orden está invertido o si es absurdo. */
+function readMelodyRange(lowest: string, highest: string): MelodyRangeValue | null {
+  const range = parsedOrNull(MelodyRangeValueSchema, {
+    lowest: readPitch(lowest),
+    highest: readPitch(highest)
+  })
+  return range && range.highest - range.lowest <= MAX_AI_RANGE_SEMITONES ? range : null
+}
+
+/** «A3 - E5», el formato de «rellenar». */
+function readMelodyRangeText(text: string): MelodyRangeValue | null {
+  const [lowest = '', highest = '', ...rest] = text.split(/[-–—]/)
+  return rest.length === 0 ? readMelodyRange(lowest, highest) : null
+}
+
+/**
+ * Acordes y ámbito, cada uno por su lado: se guarda lo que haya. `unknownSong` si
+ * la IA dice que no conoce la canción (aunque dé algún dato) o si no queda ninguno.
+ */
 export function chordsValues(response: AiChords, songKey: KeyValue | null): AiValuesResult {
-  const chords = response.status === 'known' ? toChords(response.sections, songKey) : null
-  return chords ? { ok: true, values: [chords] } : { ok: false, reason: 'unknownSong' }
+  if (response.status === 'unknown') return { ok: false, reason: 'unknownSong' }
+  const values: AiFieldValue[] = []
+  const chords = toChords(response.sections, songKey)
+  if (chords) values.push(chords)
+  const { melodyRange } = response
+  const range = melodyRange && readMelodyRange(melodyRange.lowest, melodyRange.highest)
+  if (range) {
+    values.push({
+      field: 'melodyRange',
+      value: range,
+      confidence: CONFIDENCE_VALUES[melodyRange.confidence],
+      citations: null,
+      locale: null
+    })
+  }
+  return values.length > 0 ? { ok: true, values } : { ok: false, reason: 'unknownSong' }
 }
 
 // --- Contexto -------------------------------------------------------------------------
@@ -274,6 +334,7 @@ export function fillValues(
     ...key,
     ...readFact(response, 'tempo', 'tempo', readTempo),
     ...readFact(response, 'time', 'timeSignature', readTimeSignature),
+    ...readFact(response, 'range', 'melodyRange', readMelodyRangeText),
     ...(chords ? [chords] : []),
     ...context.values
   ]

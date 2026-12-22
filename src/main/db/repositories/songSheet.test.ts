@@ -135,6 +135,7 @@ describe('createSongSheetRepository (SONA-35)', () => {
           key: [],
           tempo: [],
           timeSignature: [],
+          melodyRange: [],
           chords: [],
           lyrics: [],
           'context.about': [],
@@ -215,6 +216,17 @@ describe('createSongSheetRepository (SONA-35)', () => {
       insertValue(id, { field: 'tempo', value: { bpm: 90 }, provenanceKind: 'ai', model: null })
       expect(sheet(id).fields.key).toEqual([])
       expect(sheet(id).fields.tempo).toEqual([])
+    })
+
+    it('ámbito de la melodía (H-037): lo devuelve, y omite uno invertido o fuera del piano', () => {
+      const [valid, inverted, outside] = [createCover(), createCover2(), createCover2()]
+      const range = (songId: string, value: unknown) => {
+        insertValue(songId, { field: 'melodyRange', value, provenanceKind: 'user' })
+        return sheet(songId).fields.melodyRange.map((v) => v.value)
+      }
+      expect(range(valid, { lowest: 57, highest: 76 })).toEqual([{ lowest: 57, highest: 76 }])
+      expect(range(inverted, { lowest: 76, highest: 57 })).toEqual([])
+      expect(range(outside, { lowest: 20, highest: 57 })).toEqual([])
     })
   })
 

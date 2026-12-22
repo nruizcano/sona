@@ -138,6 +138,41 @@ export const LyricsValueSchema = z
   })
 export type LyricsValue = z.infer<typeof LyricsValueSchema>
 
+// --- Ámbito de la melodía (H-037) -------------------------------------------------
+
+/** Notas admitidas en el ámbito: las del piano de 88 teclas (la0 – do8), en MIDI. */
+export const MIN_RANGE_MIDI = 21
+export const MAX_RANGE_MIDI = 108
+
+const RangeMidiSchema = z.int().min(MIN_RANGE_MIDI).max(MAX_RANGE_MIDI)
+const melodyRangeShape = {
+  /** Nota más grave (MIDI). */
+  lowest: RangeMidiSchema,
+  /** Nota más aguda (MIDI). Igual que `lowest` si la melodía tiene una sola nota. */
+  highest: RangeMidiSchema
+}
+const isOrderedRange = (range: { lowest: number; highest: number }): boolean =>
+  range.lowest <= range.highest
+const orderedRangeIssue = {
+  message: 'La nota más grave está por encima de la más aguda',
+  path: ['highest']
+}
+
+/**
+ * Ámbito de la melodía vocal en la **tonalidad original** y en **sonido real**
+ * (`docs/musica/ficha.md` §6.1). En MIDI, sin ortografía: el nombre de cada nota
+ * lo decide la tonalidad en que se ve la ficha.
+ */
+export const MelodyRangeValueSchema = z
+  .object(melodyRangeShape)
+  .refine(isOrderedRange, orderedRangeIssue)
+export type MelodyRangeValue = z.infer<typeof MelodyRangeValueSchema>
+
+export const MelodyRangeInputSchema = z
+  .strictObject(melodyRangeShape)
+  .refine(isOrderedRange, orderedRangeIssue)
+export type MelodyRangeInput = z.infer<typeof MelodyRangeInputSchema>
+
 // --- Contexto (H-035) -----------------------------------------------------------
 
 /**

@@ -195,6 +195,14 @@ const SHEET: SongSheet = {
     ],
     tempo: [{ ...SHEET_KEY_VALUE, value: { bpm: 72 }, provenance: { kind: 'user' } }],
     timeSignature: [],
+    melodyRange: [
+      {
+        ...SHEET_KEY_VALUE,
+        value: { lowest: 57, highest: 76 },
+        provenance: { kind: 'ai', model: 'claude-sonnet-5-5' },
+        confidence: 0.3
+      }
+    ],
     chords: [
       {
         ...SHEET_KEY_VALUE,
@@ -275,6 +283,7 @@ const SHEET_ORIGINAL: SongSheet = {
     key: [],
     tempo: [],
     timeSignature: [],
+    melodyRange: [],
     chords: [],
     lyrics: [],
     'context.about': [],
@@ -422,6 +431,15 @@ const SHEET_INVALID: unknown[] = [
   },
   { ...SHEET, fields: { ...SHEET.fields, key: [{ ...SHEET_KEY_VALUE, locale: 'en-US' }] } },
   { ...SHEET, fields: { ...SHEET.fields, key: [{ ...SHEET_KEY_VALUE, confidence: 2 }] } },
+  // Ámbito de la melodía invertido o fuera del piano (H-037).
+  ...[
+    { lowest: 76, highest: 57 },
+    { lowest: 20, highest: 57 },
+    { lowest: 57, highest: 109 }
+  ].map((value) => ({
+    ...SHEET,
+    fields: { ...SHEET.fields, melodyRange: [{ ...SHEET_KEY_VALUE, value }] }
+  })),
   // Falta un dato.
   { ...SHEET, fields: { key: [], tempo: [], timeSignature: [], lyrics: [] } },
   { ...SHEET, song: { ...SHEET.song, musicBrainzUrl: 'ftp://musicbrainz.org/x' } },
@@ -1066,6 +1084,9 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       { songId: SONG_ID, field: 'tempo', value: { bpm: 20 } },
       { songId: SONG_ID, field: 'tempo', value: { bpm: 400 } },
       { songId: SONG_ID, field: 'timeSignature', value: { beats: 6, beatType: 8 } },
+      { songId: SONG_ID, field: 'melodyRange', value: { lowest: 57, highest: 76 } },
+      { songId: SONG_ID, field: 'melodyRange', value: { lowest: 21, highest: 108 } },
+      { songId: SONG_ID, field: 'melodyRange', value: { lowest: 60, highest: 60 } },
       { songId: SONG_ID, field: 'context.about', value: { text: 'Trata de…\n\nOtro párrafo.' } },
       { songId: SONG_ID, field: 'context.about', value: { text: 'x'.repeat(20_000) } },
       { songId: SONG_ID, field: 'context.composition', value: { text: 'La escribió en…' } },
@@ -1159,6 +1180,15 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       { songId: SONG_ID, field: 'key', value: { tonic: 'Mib', mode: 'major' } },
       { songId: SONG_ID, field: 'timeSignature', value: { beats: 4, beatType: 3 } },
       { songId: SONG_ID, field: 'timeSignature', value: { beats: 0, beatType: 4 } },
+      ...[
+        { lowest: 76, highest: 57 },
+        { lowest: 20, highest: 57 },
+        { lowest: 57, highest: 109 },
+        { lowest: 57.5, highest: 76 },
+        { lowest: 'A3', highest: 'E5' },
+        { lowest: 57 },
+        { lowest: 57, highest: 76, confidence: 'low' }
+      ].map((value) => ({ songId: SONG_ID, field: 'melodyRange', value })),
       { songId: SONG_ID, field: 'context.about', value: { text: '   ' } },
       { songId: SONG_ID, field: 'context.about', value: { text: 'x'.repeat(20_001) } },
       { songId: SONG_ID, field: 'context.about', value: { text: 'nulo\u0000' } },
@@ -1179,6 +1209,7 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       { songId: SONG_ID, field: 'key' },
       { songId: SONG_ID, field: 'lyrics' },
       { songId: SONG_ID, field: 'chords' },
+      { songId: SONG_ID, field: 'melodyRange' },
       { songId: SONG_ID, field: 'context.about' },
       { songId: SONG_ID, field: 'context.trivia' }
     ],

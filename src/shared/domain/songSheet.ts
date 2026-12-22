@@ -10,6 +10,8 @@ import {
   KeySignatureInputSchema,
   KeyValueSchema,
   LyricsValueSchema,
+  MelodyRangeInputSchema,
+  MelodyRangeValueSchema,
   TempoInputSchema,
   TempoValueSchema,
   TimeSignatureInputSchema,
@@ -33,6 +35,7 @@ export const SONG_FIELDS = [
   'key',
   'tempo',
   'timeSignature',
+  'melodyRange',
   'chords',
   'structure',
   'lyrics',
@@ -157,6 +160,7 @@ export const SheetFieldsSchema = z.object({
   key: sheetFieldSchema(KeyValueSchema),
   tempo: sheetFieldSchema(TempoValueSchema),
   timeSignature: sheetFieldSchema(TimeSignatureValueSchema),
+  melodyRange: sheetFieldSchema(MelodyRangeValueSchema),
   chords: sheetFieldSchema(ChordsValueSchema),
   lyrics: sheetFieldSchema(LyricsValueSchema),
   'context.about': sheetFieldSchema(ContextTextValueSchema),
@@ -248,7 +252,8 @@ export type SourceFetchState = z.infer<typeof SourceFetchStateSchema>
 
 /**
  * Lo que se puede pedir a la IA en la ficha de un cover, cada cosa con su canal:
- * - `chords` (`songs:generateChords`): acordes por secciones (H-033).
+ * - `chords` (`songs:generateChords`): acordes por secciones (H-033) y ámbito de
+ *   la melodía (H-037), en la misma llamada.
  * - `context` (`songs:generateContext`): los tres textos de contexto (H-035).
  * - `fill` (`songs:fillWithAi`): todo lo anterior más tonalidad, tempo y compás,
  *   solo en covers introducidos a mano (H-022 CA2).
@@ -258,12 +263,13 @@ export type AiGenerationKind = (typeof AI_GENERATION_KINDS)[number]
 
 /** Datos que puede rellenar cada generación (para saber qué secciones están «generando»). */
 export const AI_GENERATION_FIELDS = {
-  chords: ['chords'],
+  chords: ['chords', 'melodyRange'],
   context: ['context.about', 'context.composition', 'context.trivia'],
   fill: [
     'key',
     'tempo',
     'timeSignature',
+    'melodyRange',
     'chords',
     'context.about',
     'context.composition',
@@ -397,6 +403,7 @@ export const EDITABLE_FIELD_INPUT_SCHEMAS = {
   key: KeySignatureInputSchema,
   tempo: TempoInputSchema,
   timeSignature: TimeSignatureInputSchema,
+  melodyRange: MelodyRangeInputSchema,
   chords: ChordsInputSchema,
   lyrics: LyricsInputSchema,
   'context.about': ContextTextInputSchema,
@@ -436,6 +443,7 @@ export const EditFieldValueInputSchema = z.discriminatedUnion('field', [
   editFieldValueOption('key'),
   editFieldValueOption('tempo'),
   editFieldValueOption('timeSignature'),
+  editFieldValueOption('melodyRange'),
   editFieldValueOption('chords'),
   editFieldValueOption('lyrics'),
   editFieldValueOption('context.about'),

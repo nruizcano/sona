@@ -339,6 +339,7 @@ describe('SonaApi', () => {
       | 'key'
       | 'tempo'
       | 'timeSignature'
+      | 'melodyRange'
       | 'chords'
       | 'lyrics'
       | 'context.about'
@@ -389,6 +390,7 @@ describe('SonaApi', () => {
           field: 'lyrics'
           value: { instrumental: false; text: string } | { instrumental: true }
         }
+      | { songId: string; field: 'melodyRange'; value: { lowest: number; highest: number } }
       | { songId: string; field: 'chords'; value: ChordsInput }
       | { songId: string; field: 'context.about'; value: { text: string } }
       | { songId: string; field: 'context.composition'; value: { text: string } }

@@ -12,7 +12,7 @@ export {
 } from './formatter'
 export { parseChordInput, parsePitchInput } from './parse'
 export { InvalidChordSymbolError, NO_CHORD, isValidChordSymbol } from './chord'
-export { ACCIDENTAL_GLYPHS, midiOf } from './pitch'
+export { ACCIDENTAL_GLYPHS, accidentalGlyphsToAscii, midiOf } from './pitch'
 export { MUSIC_TERMS, type MusicTermId, type MusicTerms } from './terms'
 export {
   COUNT_UNITS,

@@ -64,6 +64,7 @@ export const enGB = {
     takes_other: '{{count}} takes'
   },
   range: '{{low}} – {{high}} ({{span}})',
+  rangeLong: 'from {{low}} to {{high}} ({{span}})',
   semitones: {
     n1: 'a semitone',
     n2: 'two semitones',

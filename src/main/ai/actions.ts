@@ -70,7 +70,7 @@ export const AI_ACTIONS = {
     promptCache: true,
     typicalPromptChars: 6_000
   },
-  // Acordes por secciones (H-033). `maxTokens` y esfuerzo medidos para que la
+  // Acordes por secciones (H-033) y ámbito (H-037). `maxTokens` y esfuerzo medidos para que la
   // estimación típica quede por debajo del umbral de acción cara (D4 y D5).
   'song.chords': {
     feature: 'song.chords',
@@ -78,7 +78,7 @@ export const AI_ACTIONS = {
     maxTokens: 7_000,
     effort: 'medium',
     promptCache: true,
-    typicalPromptChars: 5_000
+    typicalPromptChars: 6_000
   },
   'song.structure': {
     feature: 'song.structure',
