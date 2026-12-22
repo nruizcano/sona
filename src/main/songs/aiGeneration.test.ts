@@ -227,6 +227,24 @@ describe('acordes (H-033)', () => {
     expect(next.fields.chords.map(({ value }) => value.sections[0]?.progression)).toEqual(['| F |'])
   })
 
+  it('borrar la canción conserva el gasto, también si la IA aún no había respondido (SONA-50)', async () => {
+    const id = createCover()
+    create.mockResolvedValueOnce(chordsMessage([section('| F |')]))
+    await service.generateWithAi('chords', id)
+    let respond: (response: BetaMessage) => void = () => undefined
+    create.mockReturnValueOnce(new Promise((resolve) => (respond = resolve)))
+    const pending = service.generateWithAi('chords', id)
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2))
+    expect(songs.deleteSong(id)).toBe(true)
+    respond(chordsMessage([section('| C |')]))
+    await expectError(pending, 'NOT_FOUND')
+
+    const usage = connection.db.select().from(aiUsage).all()
+    expect(usage.map(({ songId }) => songId)).toEqual([null, null])
+    expect(usage.every(({ costUsd }) => costUsd > 0)).toBe(true)
+    expect(values()).toEqual([])
+  })
+
   it('una sola sección sin acordes no dice nada: AI_SONG_UNKNOWN', async () => {
     create.mockResolvedValueOnce(chordsMessage([section(null)]))
     await expectError(service.generateWithAi('chords', createCover()), 'AI_SONG_UNKNOWN')

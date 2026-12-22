@@ -58,6 +58,12 @@ export interface SongsRepository {
   getSummary(id: string): SongSummary | undefined
   /** Librería (H-010): todas las canciones con sus arreglos, ya ordenadas (CA4). */
   listLibrary(): Library
+  /**
+   * Borra la canción y, en cascada (claves foráneas), su ficha, sus arreglos y
+   * las tomas de estos. Las filas de `ai_usage` se quedan sin canción: el gasto
+   * no se pierde. `false` si no existía.
+   */
+  deleteSong(id: string): boolean
 }
 
 /** Resultado de `createCoverFromRecording`. */
@@ -219,6 +225,10 @@ export function createSongsRepository(
   return {
     getSummary,
     listLibrary,
+
+    deleteSong(id) {
+      return db.delete(songs).where(eq(songs.id, id)).run().changes > 0
+    },
 
     findSongIdsByMbids(mbids) {
       const found = new Map<string, string>()

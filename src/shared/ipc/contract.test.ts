@@ -1272,6 +1272,12 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
   'songs:generateChords': generateWithAi(),
   'songs:generateContext': generateWithAi(),
   'songs:fillWithAi': generateWithAi(),
+  'songs:delete': {
+    validInputs: [{ id: SONG_ID }],
+    invalidInputs: [undefined, {}, { id: 'abc' }, { songId: SONG_ID }],
+    validOutputs: [null],
+    invalidOutputs: [undefined, {}, true]
+  },
   'songs:getAiCost': {
     validInputs: [{ id: SONG_ID }],
     invalidInputs: [undefined, {}, { id: 'abc' }, { songId: SONG_ID }],

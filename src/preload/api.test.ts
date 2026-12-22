@@ -130,6 +130,13 @@ describe('createSonaApi: songs (SONA-24)', () => {
     ])
   })
 
+  it('delete (SONA-50) envía el id', async () => {
+    const transport = fakeTransport()
+    const id = '0b6f8a52-3c1d-4e2f-9a7b-5c4d3e2f1a0b'
+    await createSonaApi(transport).songs.delete({ id })
+    expect(transport.invoke.mock.calls).toEqual([['songs:delete', { id }]])
+  })
+
   it('editFieldValue y removeFieldEdit de la letra (SONA-37) envían la entrada tal cual (main normaliza)', async () => {
     const transport = fakeTransport()
     const api = createSonaApi(transport)

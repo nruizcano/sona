@@ -989,6 +989,14 @@ describe('corregir la ficha (SONA-36, H-032)', () => {
     expect(refetched.ok && refetched.value.fields.tempo[0]?.verifiedAt).toBe(NOW.toISOString())
   })
 
+  it('songs:delete borra la canción; si no existe, NOT_FOUND (SONA-50)', async () => {
+    const { all, id } = await setup()
+    expect(await dispatch('songs:delete', [{ id }], all, strict)).toEqual({ ok: true, value: null })
+    const missing = { ok: false, error: { code: 'NOT_FOUND', message: 'Canción no encontrada' } }
+    expect(await dispatch('songs:getSheet', [{ id }], all, strict)).toEqual(missing)
+    expect(await dispatch('songs:delete', [{ id }], all, strict)).toEqual(missing)
+  })
+
   it('songs:updateHeader corrige la cabecera; artista que no encaja → INVALID_INPUT en artist', async () => {
     const { all, events, id } = await setup()
     const result = await dispatch(

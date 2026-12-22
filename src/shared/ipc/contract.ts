@@ -214,6 +214,10 @@ export const ipcContract = {
     output: SongSheetSchema,
     errors: ['NOT_FOUND']
   },
+  // Borrar una canción con su ficha y sus arreglos (SONA-50). No se puede
+  // deshacer: la confirmación la pide la interfaz. El gasto de IA se conserva,
+  // sin canción. No emite eventos. Bien → `null`.
+  'songs:delete': { input: SongIdInputSchema, output: z.null(), errors: ['NOT_FOUND'] },
   // IA en la ficha (SONA-38). Solo en covers. Pueden tardar minutos: mientras,
   // `aiGenerations` de la ficha lo dice y se avisa con `songs:sheetChanged` al
   // empezar y al acabar (bien o mal). Una segunda petición igual en ese tiempo no

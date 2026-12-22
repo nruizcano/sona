@@ -52,6 +52,7 @@ export const IPC_CHANNELS = {
   // Ficha de canción (SONA-35, H-030 y H-031): leerla, consultar las fuentes
   // y elegir otro valor de un dato. Corregir la ficha (SONA-36, H-032): editar
   // un dato, quitar la edición, verificar un valor y corregir la cabecera.
+  // Borrar una canción entera (SONA-50).
   // IA (SONA-38, H-033, H-035 y H-022 CA2): generar acordes o contexto,
   // rellenar un cover introducido a mano y coste de IA de la ficha.
   songs: {
@@ -67,6 +68,7 @@ export const IPC_CHANNELS = {
     removeFieldEdit: 'songs:removeFieldEdit',
     setFieldValueVerified: 'songs:setFieldValueVerified',
     updateHeader: 'songs:updateHeader',
+    delete: 'songs:delete',
     generateChords: 'songs:generateChords',
     generateContext: 'songs:generateContext',
     fillWithAi: 'songs:fillWithAi',

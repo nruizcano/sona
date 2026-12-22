@@ -106,6 +106,7 @@ describe('SonaApi', () => {
       | 'removeFieldEdit'
       | 'setFieldValueVerified'
       | 'updateHeader'
+      | 'delete'
       | 'generateChords'
       | 'generateContext'
       | 'fillWithAi'
