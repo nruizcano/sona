@@ -43,7 +43,7 @@ import {
   type SongSheet,
   type SourceFailure
 } from '@shared/domain/songSheet'
-import { withOccurrences, type KeyValue } from '@shared/domain/songFacts'
+import { withOccurrences } from '@shared/domain/songFacts'
 import type { Locale, NoteNaming } from '@shared/i18n/locales'
 import { AiResponseError, type AiGateway, type AiResult } from '../ai/gateway'
 import { chordsPrompt, chordsSystemPrompt } from '../ai/prompts/chords'
@@ -62,7 +62,8 @@ import {
   chordsValues,
   contextValues,
   fillValues,
-  type AiValuesResult
+  type AiValuesResult,
+  type SheetFacts
 } from './aiValues'
 import type { SongSourcesService, SourceFailure as ServiceFailure } from '../sources/service'
 
@@ -284,7 +285,13 @@ export function createSongSheetService(deps: SongSheetServiceDeps): SongSheetSer
     options: { confirmedExpensive: boolean; onStart: () => void }
   ): Promise<{ response: AiResult<unknown>; result: AiValuesResult | null }> {
     const data = toPromptSongData(sheet)
-    const songKey: KeyValue | null = sheet.fields.key.find((v) => v.isSelected)?.value ?? null
+    const facts: SheetFacts = {
+      songKey: sheet.fields.key.find((v) => v.isSelected)?.value ?? null,
+      hasAiChords: sheet.fields.chords.some(
+        ({ provenance, value }) =>
+          provenance.kind === 'ai' && value.sections.some((s) => s.progression !== null)
+      )
+    }
     const noteNaming = deps.getNoteNaming()
     const base = { songId: sheet.song.id, ...options }
     switch (kind) {
@@ -296,7 +303,7 @@ export function createSongSheetService(deps: SongSheetServiceDeps): SongSheetSer
           prompt: chordsPrompt(data),
           schema: AiChordsSchema
         })
-        return { response, result: chordsValues(response.value, songKey) }
+        return { response, result: chordsValues(response.value, facts) }
       }
       case 'context': {
         const response = await deps.ai.run({
@@ -314,7 +321,7 @@ export function createSongSheetService(deps: SongSheetServiceDeps): SongSheetSer
           system: (locale) => fillSystemPrompt(locale, noteNaming),
           prompt: fillPrompt(data)
         })
-        return { response, result: fillValues(response.content, response.locale, songKey) }
+        return { response, result: fillValues(response.content, response.locale, facts) }
       }
     }
   }

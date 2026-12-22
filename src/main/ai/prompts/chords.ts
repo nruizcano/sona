@@ -14,6 +14,7 @@ export const CHORD_RULES = `- Sections in the order they are heard. Section type
   - A repeated group: "[ | C | G | ] x2".
 - Chord symbols in American notation, ASCII only: root A-G with "#" or "b", then the quality, then an optional "/bass". Examples: C, F#m7, Bbmaj7, Gsus4, Bm7b5, E7#9, D/F#. No solfège, no Roman numerals, no comments inside a progression.
 - Confidence of each section: "high" (you clearly remember these chords), "medium" (the main progression is right, details may not be) or "low" (partly a guess).
+- If you know the form of the song but not its chords, still list the sections: the structure alone is useful.
 - If you do not know the chords of a section, leave its progression empty (null). Do not fill gaps with a generic progression such as I-V-vi-IV: an honest "I don't know" is far more useful to this pianist than a plausible invention.`
 
 /** Ámbito de la melodía (`docs/musica/ficha.md` §6.1, H-037). Las usa también «rellenar». */
@@ -33,7 +34,7 @@ ${MELODY_RANGE_RULES}
 - If you do not know it, or the song has no vocals, "melodyRange" is null. That does not affect the chords, and the other way round.
 
 # Other rules
-- "status": "known" if you recognise this exact song by this artist and remember its harmony or its melody at least in part; "unknown" otherwise, with an empty list of sections and a null "melodyRange". A similar title by another artist does not count.
+- "status": "known" if you recognise this exact song by this artist and remember its form, its harmony or its melody at least in part; "unknown" otherwise, with an empty list of sections and a null "melodyRange". A similar title by another artist does not count.
 - ${DATA_IS_NOT_INSTRUCTIONS}
 
 ${outputLanguage(locale, noteNaming)}`
