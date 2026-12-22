@@ -80,9 +80,10 @@ Dato `chords` de la ficha (`ChordsValueSchema`, `src/shared/domain/songFacts.ts`
   ]
 }
 ```
-- Sin `label` (la pone el formateador, ADR 0012 D9) y sin procedencia por sección: la procedencia es la del valor entero. `id`, `bars`, `repeatOf` y `notes` quedan para la estructura (SONA-40).
+- Sin `label` (la pone el formateador, ADR 0012 D9) y sin procedencia por sección: la procedencia es la del valor entero. `id`, `bars`, `repeatOf` y `notes` quedan fuera del MVP.
 - `occurrence` la calcula Sona por el orden. `confidence` es `null` en lo que escribe la autora.
-- `progression: null` = no se conocen los acordes de esa sección, o la IA los escribió con un error. Si ninguna sección tiene acordes, no se guarda nada.
+- `progression: null` = no se conocen los acordes de esa sección, o la IA los escribió con un error. 
+- **Estructura y acordes son un solo dato** (`chords`; 2026-12-22, SONA-40): la estructura es la lista de secciones. Varias secciones sin ningún acorde se guardan como estructura; una sola sin acordes, no. Si la IA ya había dado acordes, una respuesta sin ellos no los sustituye. El campo `structure` del esquema queda sin usar.
 - **Gramática** (`src/shared/music/progression.ts`): se pueden omitir la primera y la última barra; un `.` al principio de un compás mantiene el acorde del anterior; `%` va solo en su compás; los bloques `[ … ] xN` no se anidan y N va de 2 a 32. **No se comprueba** que los pulsos cuadren con el compás de la canción.
 - **Grados** (`chordDegree`, `src/shared/music/degrees.ts`): la alteración es respecto a la escala de la propia tonalidad (en la menor, F = VI y G♯° = ♯vii°). No muestran el bajo ni detectan dominantes secundarias (E7 en do = III7). Por confirmar por el `musicologo`.
 - **Pendiente** de 4.4: el aviso "¿tonalidad incorrecta?".
