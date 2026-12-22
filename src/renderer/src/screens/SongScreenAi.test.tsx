@@ -185,7 +185,9 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
     expect(ask).toHaveAttribute('aria-disabled', 'true')
     expect(ask).toHaveFocus()
     expect(ask).toHaveAccessibleDescription(/un par de minutos.*puedes seguir usando Sona/)
-    expect(liveRegion()).toHaveTextContent('La IA está buscando los acordes.')
+    expect(liveRegion()).toHaveTextContent(
+      'La IA está buscando los acordes y el ámbito de la melodía.'
+    )
     // El resto de la ficha sigue utilizable, también el contexto.
     expect(button('Añadir tonalidad')).toBeEnabled()
     expect(button('Generar el contexto con IA')).not.toHaveAttribute('aria-disabled')
@@ -198,7 +200,9 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
     })
     expect(chords).not.toHaveAttribute('aria-busy')
     expect(within(chords).getByText('IA, por verificar')).toBeInTheDocument()
-    expect(liveRegion()).toHaveTextContent('Ya están los acordes sugeridos por la IA.')
+    expect(liveRegion()).toHaveTextContent(
+      'La IA ha terminado de buscar los acordes y el ámbito de la melodía.'
+    )
     expect(ask).toHaveFocus()
     expect(ask).toHaveTextContent('Volver a sugerir los acordes con IA')
     // Regenerar: se dice qué no cambia.
@@ -215,7 +219,9 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
     await user.click(button('Volver a sugerir los acordes con IA'))
 
     const chords = section('Acordes')
-    expect(await within(chords).findByText('No se han podido sugerir los acordes.')).toBeVisible()
+    expect(
+      await within(chords).findByText(/^No se han podido sugerir los acordes ni el ámbito/)
+    ).toBeVisible()
     expect(within(chords).getByText(PAID)).toBeInTheDocument()
     expect(within(chords).getByText('Estrofa')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -283,7 +289,9 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
       answer.resolve(ok(WITH_CHORDS))
       await answer.promise
     })
-    expect(liveRegion()).toHaveTextContent('Ya están los acordes sugeridos por la IA.')
+    expect(liveRegion()).toHaveTextContent(
+      'La IA ha terminado de buscar los acordes y el ámbito de la melodía.'
+    )
   })
 
   it('si falla cuando ya no está en la ficha, no salta nada; al volver lo ve en su sección', async () => {

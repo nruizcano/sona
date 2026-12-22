@@ -269,6 +269,9 @@ describe('ámbito e intervalos', () => {
   it('ámbito {57, 76}', () => {
     expect(es.range(a3, e5)).toBe('la3 – mi5 (una 12.ª)')
     expect(en.range(a3, e5)).toBe('A3 – E5 (a 12th)')
+    // Lectura en voz alta: sin guion y con la forma larga de las notas.
+    expect(es.range(a3, e5, 'long')).toBe('de la 3 a mi 5 (una 12.ª)')
+    expect(en.range(a3, e5, 'long')).toBe('from A 3 to E 5 (a 12th)')
   })
 
   it('artículo inglés delante de 11th y 18th', () => {

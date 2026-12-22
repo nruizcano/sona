@@ -20,3 +20,15 @@ export {
   type ProgressionErrorCode,
   type ProgressionResult
 } from './progression'
+export { sameMode, spellInKey } from './spelling'
+export {
+  keysOfMode,
+  transposeChord,
+  transposeChords,
+  transposeKey,
+  transposeProgression,
+  transposeRange,
+  transpositionBetween,
+  transpositionSemitones,
+  type Transposition
+} from './transpose'

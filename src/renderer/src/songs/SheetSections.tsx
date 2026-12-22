@@ -7,6 +7,7 @@ import type {
   ContextTextValue,
   KeyValue,
   LyricsValue,
+  MelodyRangeValue,
   TimeSignatureValue
 } from '@shared/domain/songFacts'
 import type {
@@ -30,7 +31,16 @@ import type { IconComponent } from '../ui/Icon'
 import { ClipboardPaste, Pencil, Plus } from '../ui/icons'
 import { ChordsEditor } from './ChordsEditor'
 import { ChordsView } from './ChordsView'
-import { AiFillProgress, AiSectionAction } from './SheetAiActions'
+import {
+  ORIGINAL_VIEW,
+  resolveKeyView,
+  SheetKeyViewContext,
+  type KeyView,
+  type SheetKeyView
+} from './keyView'
+import { KeyViewSelector, TransposedNote } from './KeyViewSelector'
+import { MelodyRangeEditor, MelodyRangeHints, MelodyRangeText } from './MelodyRange'
+import { AiFillProgress, AiRangeNote, AiSectionAction } from './SheetAiActions'
 import { useSheetAnnouncer } from './sheetAnnouncer'
 import {
   ContextEditor,
@@ -158,6 +168,9 @@ interface FieldProps<V> {
   describeBy?: 'value' | 'provenance'
   /** Dato editable (con `label`): botón "Editar" (o "Añadir" si está vacío) y formulario en el sitio. */
   edit?: FieldEdit
+  /** Texto antes y después de los valores. No se ven al editar. */
+  beforeValues?: ReactNode
+  afterValues?: ReactNode
 }
 
 /** Pinta el formulario de un dato (`FieldEdit.renderEditor`). */
@@ -190,7 +203,9 @@ function Field<V>({
   othersHint,
   describeBy,
   edit,
-  headingHidden = false
+  headingHidden = false,
+  beforeValues,
+  afterValues
 }: FieldProps<V>): React.JSX.Element {
   const { t } = useTranslation('song')
   const announce = useSheetAnnouncer()
@@ -261,25 +276,29 @@ function Field<V>({
       {edit && editing ? (
         <FieldEditorSlot render={edit.renderEditor} onClose={close} />
       ) : hasValues ? (
-        <SheetFieldValues
-          songId={songId}
-          values={values}
-          renderValue={renderValue}
-          showSourceLink={showSourceLink}
-          othersHint={othersHint}
-          describeBy={describeBy}
-          editable={
-            edit && label
-              ? {
-                  field: edit.field,
-                  label,
-                  canRemoveEdit: edit.canRemoveEdit,
-                  // El botón "Editar" sigue montado: recibe el foco en seguida.
-                  onEditRemoved: () => editButtonRef.current?.focus()
-                }
-              : undefined
-          }
-        />
+        <>
+          {beforeValues}
+          <SheetFieldValues
+            songId={songId}
+            values={values}
+            renderValue={renderValue}
+            showSourceLink={showSourceLink}
+            othersHint={othersHint}
+            describeBy={describeBy}
+            editable={
+              edit && label
+                ? {
+                    field: edit.field,
+                    label,
+                    canRemoveEdit: edit.canRemoveEdit,
+                    // El botón "Editar" sigue montado: recibe el foco en seguida.
+                    onEditRemoved: () => editButtonRef.current?.focus()
+                  }
+                : undefined
+            }
+          />
+          {afterValues}
+        </>
       ) : (
         <>
           <EmptyValue pending={pending} source={source ?? null}>
@@ -400,6 +419,7 @@ function ChordsSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
         headingHidden
         values={values}
         renderValue={(value: ChordsValue) => <ChordsView value={value} />}
+        beforeValues={<TransposedNote />}
         empty={t('empty.chords')}
         othersHint={t('value.othersHintNeutral')}
         describeBy="provenance"
@@ -412,12 +432,52 @@ function ChordsSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
           )
         }}
       />
-      <AiSectionAction kind="chords" values={values} />
+      {/* La misma petición propone también el ámbito (H-037). */}
+      <AiSectionAction kind="chords" values={[...values, ...sheet.fields.melodyRange]} />
     </SheetSection>
   )
 }
 
-/** Secciones que aún no tienen datos en M1 (estructura, ámbito): solo el texto de vacío. */
+/**
+ * Ámbito de la melodía (H-037): lo sugiere la IA junto con los acordes o lo
+ * escribe la autora. Se ve en la tonalidad de «Ver en».
+ */
+function MelodyRangeSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
+  const { t } = useTranslation('song')
+  const values = sheet.fields.melodyRange
+  const selected = selectedValue(values)
+  return (
+    <SheetSection title={t('sections.range')}>
+      <Field
+        songId={sheet.song.id}
+        label={t('sections.range')}
+        headingHidden
+        values={values}
+        renderValue={(value: MelodyRangeValue) => <MelodyRangeText value={value} />}
+        empty={t('empty.range')}
+        othersHint={t('value.othersHintNeutral')}
+        beforeValues={
+          <>
+            <TransposedNote />
+            <p className="text-sm text-muted">{t('range.realPitch')}</p>
+          </>
+        }
+        afterValues={selected && <MelodyRangeHints value={selected} />}
+        edit={{
+          field: 'melodyRange',
+          canRemoveEdit: sheet.song.kind === 'cover',
+          namedAddIcon: Pencil,
+          renderEditor: (close) => (
+            <MelodyRangeEditor songId={sheet.song.id} current={selected} onClose={close} />
+          )
+        }}
+      />
+      <AiRangeNote isEmpty={values.length === 0} />
+    </SheetSection>
+  )
+}
+
+/** Sección que aún no tiene datos en M1 (estructura): solo el texto de vacío. */
 function NotYetSection({ title, text }: { title: string; text: string }): React.JSX.Element {
   return (
     <SheetSection title={title}>
@@ -702,19 +762,37 @@ function ArrangementsSection({ sheet }: { sheet: SongSheet }): React.JSX.Element
 /**
  * Todas las secciones de la ficha, en el orden de P3 y siempre visibles
  * (H-030 CA1), cada una con su estado: consultando su fuente, con datos,
- * vacía o con el fallo de su fuente (CA2).
+ * vacía o con el fallo de su fuente (CA2). La tonalidad de «Ver en» (H-038)
+ * vive aquí: quien la usa monta otra ficha con `key` al cambiar de canción.
  */
 export function SheetSections({ sheet }: { sheet: SongSheet }): React.JSX.Element {
   const { t } = useTranslation('song')
+  const original = selectedValue(sheet.fields.key)
+  const [choice, setChoice] = useState(ORIGINAL_VIEW)
+  const resolved = resolveKeyView(choice, original, sheet.arrangements)
+  // La elección ya no vale (otra tonalidad original, arreglo borrado): se
+  // olvida, para que no reaparezca sola más tarde.
+  if (!resolved) setChoice(ORIGINAL_VIEW)
+  const view: KeyView = resolved ?? { status: 'original' }
+  const keyView: SheetKeyView = {
+    original,
+    transposition: view.status === 'transposed' ? view.transposition : null
+  }
   return (
-    <>
+    <SheetKeyViewContext value={keyView}>
       <MusicalDataSection sheet={sheet} />
+      <KeyViewSelector
+        arrangements={sheet.arrangements}
+        choice={choice}
+        view={view}
+        onChange={setChoice}
+      />
       <ChordsSection sheet={sheet} />
       <NotYetSection title={t('sections.structure')} text={t('empty.structure')} />
-      <NotYetSection title={t('sections.range')} text={t('empty.range')} />
+      <MelodyRangeSection sheet={sheet} />
       <LyricsSection sheet={sheet} />
       <ContextSection sheet={sheet} />
       <ArrangementsSection sheet={sheet} />
-    </>
+    </SheetKeyViewContext>
   )
 }

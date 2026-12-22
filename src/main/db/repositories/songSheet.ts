@@ -57,6 +57,7 @@ import {
   ContextTextValueSchema,
   KeyValueSchema,
   LyricsValueSchema,
+  MelodyRangeValueSchema,
   TempoValueSchema,
   TimeSignatureValueSchema
 } from '@shared/domain/songFacts'
@@ -192,6 +193,7 @@ const FIELD_VALUE_SCHEMAS = {
   key: KeyValueSchema,
   tempo: TempoValueSchema,
   timeSignature: TimeSignatureValueSchema,
+  melodyRange: MelodyRangeValueSchema,
   chords: ChordsValueSchema,
   lyrics: LyricsValueSchema,
   'context.about': ContextTextValueSchema,

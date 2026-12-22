@@ -36,6 +36,7 @@ export const SONG_FIELDS = [
   'key',
   'tempo',
   'timeSignature',
+  'melodyRange',
   'chords',
   'structure',
   'lyrics',

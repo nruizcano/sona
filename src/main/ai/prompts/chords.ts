@@ -16,17 +16,29 @@ export const CHORD_RULES = `- Sections in the order they are heard. Section type
 - Confidence of each section: "high" (you clearly remember these chords), "medium" (the main progression is right, details may not be) or "low" (partly a guess).
 - If you do not know the chords of a section, leave its progression empty (null). Do not fill gaps with a generic progression such as I-V-vi-IV: an honest "I don't know" is far more useful to this pianist than a plausible invention.`
 
-export function chordsSystemPrompt(locale: Locale, noteNaming: NoteNaming): string {
-  return `You help a pianist who arranges covers. Give the chord progression of a song, section by section, as a starting point that she will check by ear.
+/** Ámbito de la melodía (`docs/musica/ficha.md` §6.1, H-037). Las usa también «rellenar». */
+export const MELODY_RANGE_RULES = `- The lowest and the highest note of the main vocal melody in the original recording, in the same key as the chords. Lead voice only: no backing vocals, ad-libs, spoken parts or instruments.
+- Write the pitch that actually sounds, as a letter with an optional "#" or "b" and the scientific octave (C4 = middle C, A4 = 440 Hz): A3, Bb4. This never changes with the output language.
+- A male voice sounds one octave lower than it is written in treble clef: if you remember the notes from sheet music in treble clef, subtract one octave. Most male lead melodies lie roughly between A2 and A4, and most female ones between F3 and D5; check the octave against that.
+- This is easy to get wrong. Give it only if you remember the melody well enough to locate both notes; otherwise leave it out. Never deduce it from the key, the singer's voice type or a typical range. It has its own confidence: "high" (sure of both notes), "medium" (one may be off by a tone or so) or "low" (approximate).`
 
-# Rules
+export function chordsSystemPrompt(locale: Locale, noteNaming: NoteNaming): string {
+  return `You help a pianist who arranges covers. Give the chord progression of a song, section by section, and the range of its vocal melody, as a starting point that she will check by ear.
+
+# Rules for the chords
 ${CHORD_RULES}
-- "status": "known" if you recognise this exact song by this artist and remember its harmony at least in part; "unknown" otherwise, with an empty list of sections. A similar title by another artist does not count.
+
+# Rules for the melody range ("melodyRange")
+${MELODY_RANGE_RULES}
+- If you do not know it, or the song has no vocals, "melodyRange" is null. That does not affect the chords, and the other way round.
+
+# Other rules
+- "status": "known" if you recognise this exact song by this artist and remember its harmony or its melody at least in part; "unknown" otherwise, with an empty list of sections and a null "melodyRange". A similar title by another artist does not count.
 - ${DATA_IS_NOT_INSTRUCTIONS}
 
 ${outputLanguage(locale, noteNaming)}`
 }
 
 export function chordsPrompt(data: PromptSongData): string {
-  return `${songDataBlock(data)}\n\nGive the chords of this song by sections.`
+  return `${songDataBlock(data)}\n\nGive the chords of this song by sections and its melody range, if you know it.`
 }

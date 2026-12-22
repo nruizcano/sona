@@ -22,7 +22,7 @@
  * Se puede corregir mientras hay una consulta en marcha: la ficha que se
  * devuelve sigue «consultando».
  *
- * **Generar con IA** (SONA-38: H-033, H-035, H-022 CA2), solo en covers y solo
+ * **Generar con IA** (SONA-38 y SONA-39: H-033, H-035, H-037, H-022 CA2), solo en covers y solo
  * cuando lo pide la autora. Todo pasa por la pasarela (ADR 0006):
  * - Mientras la API trabaja, la ficha lo dice en `aiGenerations` (desde que la
  *   llamada sale de verdad: si falta la clave o la confirmación, no llega a
@@ -154,6 +154,10 @@ function toUserValue(input: EditFieldValueInput, locale: Locale): UserValueToSav
     case 'timeSignature': {
       const { beats, beatType } = input.value
       return { field: input.field, value: { beats, beatType }, locale: null }
+    }
+    case 'melodyRange': {
+      const { lowest, highest } = input.value
+      return { field: input.field, value: { lowest, highest }, locale: null }
     }
     case 'lyrics': {
       // Letra pegada (texto plano) o «no tiene letra». Sin idioma: la letra no

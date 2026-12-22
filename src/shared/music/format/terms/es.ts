@@ -70,6 +70,8 @@ export const es = {
     takes_other: '{{count}} tomas'
   },
   range: '{{low}} – {{high}} ({{span}})',
+  /** El ámbito leído en voz alta: sin el guion, que cada lector lee a su manera. */
+  rangeLong: 'de {{low}} a {{high}} ({{span}})',
   /** Ámbito entre dos notas de la misma letra y octava (do4–do♯4). */
   semitones: {
     n1: 'un semitono',

@@ -54,12 +54,15 @@ export const song = {
     headerSaved: 'Datos de la canción guardados.',
     // Generar con IA (SONA-38). Si falla, se anuncia el título del fallo y su motivo.
     aiStarted: {
-      chords: 'La IA está buscando los acordes. Puede tardar un par de minutos.',
+      chords:
+        'La IA está buscando los acordes y el ámbito de la melodía. Puede tardar un par de minutos.',
       context: 'La IA está preparando el contexto. Puede tardar un par de minutos.',
       fill: 'La IA está rellenando la ficha. Puede tardar un par de minutos.'
     },
     aiDone: {
-      chords: 'Ya están los acordes sugeridos por la IA.',
+      // Neutro: puede traer solo los acordes o solo el ámbito.
+      chords:
+        'La IA ha terminado de buscar los acordes y el ámbito de la melodía. Revisa la ficha para ver qué ha encontrado.',
       context: 'Ya está el contexto generado por la IA.',
       fill: 'La IA ha terminado de rellenar la ficha.'
     },
@@ -125,6 +128,7 @@ export const song = {
       key: 'Editar tonalidad',
       tempo: 'Editar tempo',
       timeSignature: 'Editar compás',
+      melodyRange: 'Editar ámbito de la melodía',
       lyrics: 'Editar letra',
       chords: 'Editar acordes',
       about: 'Editar «De qué trata»',
@@ -139,6 +143,7 @@ export const song = {
       lyrics: 'Pegar la letra',
       // También visible tal cual.
       chords: 'Escribir los acordes',
+      melodyRange: 'Escribir el ámbito',
       about: 'Añadir «De qué trata»',
       composition: 'Añadir «Cómo se compuso»',
       trivia: 'Añadir «Curiosidades»'
@@ -197,6 +202,22 @@ export const song = {
           'Después de ] escribe cuántas veces se toca, de x2 a x{{max}}. Por ejemplo: [ | C | G | ] x2'
       }
     },
+    // Ámbito de la melodía (SONA-39, H-037). Las notas van en el sistema elegido (la3 o A3).
+    melodyRange: {
+      help: 'Escribe las notas de la melodía tal como suenan en la tonalidad original, cada una con su número de octava. El do central del piano es {{middleC}}.',
+      lowest: 'Nota más grave',
+      highest: 'Nota más aguda',
+      example: 'Por ejemplo: {{note}}',
+      errors: {
+        required: 'Escribe esta nota con su número de octava. Por ejemplo: {{example}}.',
+        invalid:
+          'Sona no entiende esta nota. Escribe su nombre y su número de octava. Por ejemplo: {{example}}.',
+        octave: 'Falta el número de octava. Por ejemplo: {{example}}.',
+        outOfRange: 'Esta nota no está en el piano. Escribe una entre {{min}} y {{max}}.',
+        order:
+          'Esta nota está por debajo de la más grave. Comprueba que no estén al revés y que las octavas sean correctas.'
+      }
+    },
     // Letra pegada por la autora (SONA-37, H-034 CA1). Es de uso personal: no se comparte.
     lyrics: {
       label: 'Letra',
@@ -234,10 +255,43 @@ export const song = {
         'Generado en inglés. Si lo quieres en el idioma de Sona, vuelve a generar el contexto.'
     }
   },
+  // «Ver en» (SONA-39, H-038): solo cambia cómo se ven los acordes y el ámbito.
+  keyView: {
+    label: 'Ver en',
+    description:
+      'Cambia solo cómo ves los acordes y el ámbito de la melodía. Los datos guardados siguen en la tonalidad original.',
+    noKey:
+      'Para ver los acordes y el ámbito en otra tonalidad, añade antes la tonalidad original en «Datos musicales».',
+    unavailable: 'Sin tonalidad original',
+    original: 'Original ({{key}})',
+    arrangement: '{{name}} ({{key}})',
+    arrangementWithoutKey: '{{name}} (sin tonalidad)',
+    otherKeys: 'Otras tonalidades',
+    transposed: 'Vista en {{view}}; original en {{original}}.',
+    differentMode:
+      '«{{name}}» está en {{key}} y la canción, en {{original}}. Sona solo transporta de mayor a mayor o de menor a menor, así que ves la tonalidad original.',
+    back: 'Volver a la original',
+    // Solo se anuncia (lectores de pantalla).
+    backToOriginal: 'Vista en la tonalidad original, {{original}}.',
+    section: 'Transportado a {{key}}.',
+    editingOriginal:
+      'Estás viendo la ficha en {{view}}, pero aquí se edita siempre en la tonalidad original, {{original}}.'
+  },
+  range: {
+    realPitch: 'Son las notas que se oyen al cantar la melodía.',
+    // Orientativos, no errores (`ficha.md` §6.1).
+    hints: {
+      title: 'Para tu mano derecha.',
+      low: 'La melodía baja de {{note}}, a la zona de la mano izquierda.',
+      high: 'La melodía sube por encima de {{note}}; valora tocarla una octava más abajo.',
+      wide: 'La melodía abarca más de dos octavas, así que tendrás que desplazar la mano.'
+    }
+  },
   // Acordes por secciones (H-033).
   chords: {
     list: 'Acordes por secciones',
     unknown: 'Acordes no conocidos.',
+    notTransposed: 'Sona no ha podido transportar estos acordes: los ves en la tonalidad original.',
     // La sección modula: su tonalidad no es la de la canción.
     key: 'Tonalidad de esta sección: {{key}}',
     confidence: {
@@ -276,23 +330,28 @@ export const song = {
     },
     hint: {
       chords:
-        'La IA propone los acordes de cada sección. Puede equivocarse: compruébalos con tu oído. Cada vez gasta un poco de saldo.',
+        'La IA propone los acordes de cada sección y el ámbito de la melodía. Puede equivocarse: compruébalo con tu oído. Cada vez gasta un poco de saldo.',
       context:
         'La IA busca en internet y prepara los tres textos a la vez: de qué trata, cómo se compuso y curiosidades, con sus fuentes. Cada vez gasta un poco de saldo.',
-      fill: 'La IA busca la tonalidad, el tempo, el compás, los acordes y el contexto, todo a la vez. Cada vez gasta un poco de saldo.'
+      fill: 'La IA busca la tonalidad, el tempo, el compás, los acordes, el ámbito de la melodía y el contexto, todo a la vez. Cada vez gasta un poco de saldo.'
     },
     // Tras la pista, si ya hay algún dato.
     keeps:
       'Lo nuevo sustituye a lo anterior de la IA. No cambia nada de lo que tú hayas editado, elegido o verificado.',
     progress: {
       chords:
-        'La IA está buscando los acordes. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
+        'La IA está buscando los acordes y el ámbito de la melodía. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
       context:
         'La IA está buscando en internet y preparando los tres textos. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
       fill: 'La IA está rellenando la ficha. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
+      // En la sección del ámbito, mientras se piden los acordes.
+      range: 'La IA está buscando el ámbito a la vez que los acordes.',
       // En cada sección que se está rellenando.
       section: 'La IA está rellenando la ficha. Estos datos llegarán cuando termine.'
     },
+    // En el ámbito vacío: su botón está en la sección de acordes.
+    rangeWithChords:
+      'La IA lo propone a la vez que los acordes: usa el botón de IA de la sección «Acordes».',
     // Por qué un botón de IA no se puede usar ahora (además de la clave que falta).
     unavailable: {
       others: 'Podrás rellenar la ficha cuando la IA termine con los acordes o el contexto.',
@@ -302,12 +361,12 @@ export const song = {
         'No se ha podido comprobar si hay una clave de la API de Claude. Sal de la ficha y vuelve a abrirla para intentarlo otra vez.'
     },
     confirm: {
-      chords: { title: '¿Sugerir los acordes con IA?', action: 'Sugerir' },
+      chords: { title: '¿Sugerir los acordes y el ámbito con IA?', action: 'Sugerir' },
       context: { title: '¿Generar el contexto con IA?', action: 'Generar' },
       fill: { title: '¿Rellenar la ficha con IA?', action: 'Rellenar' }
     },
     failed: {
-      chords: 'No se han podido sugerir los acordes.',
+      chords: 'No se han podido sugerir los acordes ni el ámbito de la melodía.',
       context: 'No se ha podido generar el contexto.',
       fill: 'No se ha podido rellenar la ficha.'
     },

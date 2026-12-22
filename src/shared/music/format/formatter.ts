@@ -51,8 +51,9 @@ export interface MusicFormatter {
    * Ámbito: "la3 – mi5 (una 12.ª)" / "A3 – E5 (a 12th)". Octavas exactas con
    * palabra ("do4 – do5 (una octava)"); una sola nota, solo la nota ("do4");
    * misma letra y octava, en semitonos ("do4 – do♯4 (un semitono)").
+   * En `long`, para lectores de pantalla: "de la 3 a mi 5 (una 12.ª)".
    */
-  range(low: PitchSpelling, high: PitchSpelling): string
+  range(low: PitchSpelling, high: PitchSpelling, context?: 'inline' | 'long'): string
   /**
    * Intervalo por su ortografía: "quinta justa" / "perfect 5th". Hasta la
    * decimocuarta, por su nombre; después, "dos octavas" o el intervalo simple
@@ -321,8 +322,12 @@ export function createMusicFormatter(options: MusicFormatOptions): MusicFormatte
   const exactOctaves = (n: number): number | null =>
     n > 1 && (n - 1) % 7 === 0 ? (n - 1) / 7 : null
 
-  function range(low: PitchSpelling, high: PitchSpelling): string {
-    const lowText = pitch(low, { context: 'inline' })
+  function range(
+    low: PitchSpelling,
+    high: PitchSpelling,
+    context: 'inline' | 'long' = 'inline'
+  ): string {
+    const lowText = pitch(low, { context })
     const n = intervalNumber(low, high)
     // Una sola nota: no hay intervalo (terminologia.md §5.5).
     if (n === 1 && low.alter === high.alter) return lowText
@@ -335,7 +340,8 @@ export function createMusicFormatter(options: MusicFormatOptions): MusicFormatte
     } else {
       span = RANGE_SPAN[locale](n)
     }
-    return fill(terms.range, { low: lowText, high: pitch(high, { context: 'inline' }), span })
+    const template = context === 'long' ? terms.rangeLong : terms.range
+    return fill(template, { low: lowText, high: pitch(high, { context }), span })
   }
 
   function interval(from: PitchSpelling, to: PitchSpelling): string {

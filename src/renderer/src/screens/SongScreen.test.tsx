@@ -464,7 +464,7 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     expect(paragraph.closest('[lang]')).toHaveAttribute('lang', 'en-GB')
   })
 
-  it('secciones sin datos aún; estructura, ámbito y arreglos, sin botones', async () => {
+  it('secciones sin datos aún; estructura y arreglos, sin botones', async () => {
     stubSheet(FULL_SHEET)
     renderWithRouter(PATH)
     await screen.findByRole('heading', { level: 1, name: 'Yesterday' })
@@ -482,7 +482,7 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     expect(
       within(arrangements).getByText('Aún no hay arreglos de esta canción.')
     ).toBeInTheDocument()
-    for (const name of ['Estructura', 'Ámbito de la melodía', 'Arreglos de esta canción']) {
+    for (const name of ['Estructura', 'Arreglos de esta canción']) {
       expect(within(section(name)).queryByRole('button')).not.toBeInTheDocument()
     }
   })

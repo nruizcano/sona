@@ -52,8 +52,13 @@ function message(content: unknown[], stopReason = 'end_turn'): BetaMessage {
     usage: { input_tokens: 1_000, output_tokens: 1_000 }
   } as unknown as BetaMessage
 }
-const chordsMessage = (sections: unknown[], status = 'known') =>
-  message([textBlock(JSON.stringify({ status, sections }))])
+const chordsMessage = (sections: unknown[], status = 'known', melodyRange: unknown = null) =>
+  message([textBlock(JSON.stringify({ status, sections, melodyRange }))])
+const range = (lowest: string, highest: string, confidence = 'low') => ({
+  lowest,
+  highest,
+  confidence
+})
 const section = (progression: string | null, overrides: object = {}) => ({
   type: 'verse',
   occurrence: 1,
@@ -235,6 +240,116 @@ describe('acordes (H-033)', () => {
   })
 })
 
+describe('ámbito de la melodía (H-037)', () => {
+  const generate = (id: string, sections: unknown[], melodyRange: unknown) => {
+    create.mockResolvedValueOnce(chordsMessage(sections, 'known', melodyRange))
+    return service.generateWithAi('chords', id)
+  }
+
+  it('llega con los acordes en una sola llamada, en MIDI y con su propia confianza', async () => {
+    const { fields } = await generate(createCover(), [section('| F |')], range('A3', 'E5'))
+    expect(create).toHaveBeenCalledOnce()
+    expect(fields.chords).toMatchObject([{ confidence: 0.9 }])
+    expect(fields.melodyRange).toEqual([
+      expect.objectContaining({
+        value: { lowest: 57, highest: 76 },
+        provenance: { kind: 'ai', model: AI_MODELS.sonnet },
+        confidence: 0.3,
+        citations: null,
+        locale: null,
+        isSelected: true,
+        verifiedAt: null
+      })
+    ])
+    expect(new Set(values().map((row) => row.aiUsageId)).size).toBe(1)
+  })
+
+  it.each([
+    ['C4', 'C4', 60, 60],
+    ['Bb2', 'F#4', 46, 66],
+    ['B♭2', ' F♯4 ', 46, 66],
+    // La octava va con la letra: Cb4 es si3 y B#3 es do4.
+    ['Cb4', 'B#4', 59, 72],
+    ['A0', 'A3', 21, 57],
+    // Tres octavas justas.
+    ['C3', 'C6', 48, 84]
+  ])('%s – %s → %i – %i', async (lowest, highest, low, high) => {
+    const { fields } = await generate(createCover(), [], range(lowest, highest))
+    expect(fields.melodyRange[0]?.value).toEqual({ lowest: low, highest: high })
+  })
+
+  it.each([
+    ['en solfeo', 'la3', 'mi5'],
+    ['sin octava', 'A', 'E'],
+    ['vacío', '', 'E5'],
+    ['fuera del piano por abajo', 'G0', 'C3'],
+    ['fuera del piano por arriba', 'C7', 'D8'],
+    ['invertido', 'E5', 'A3'],
+    ['de más de tres octavas', 'C3', 'C#6']
+  ])('un ámbito %s se descarta sin tirar los acordes', async (_case, lowest, highest) => {
+    const { fields } = await generate(createCover(), [section('| F |')], range(lowest, highest))
+    expect(fields.melodyRange).toEqual([])
+    expect(fields.chords).toHaveLength(1)
+  })
+
+  it('sin acordes se guarda igual, y los acordes que había se conservan', async () => {
+    const id = createCover()
+    await generate(id, [section('| F |')], null)
+    const { fields } = await generate(id, [section(null)], range('A3', 'E5'))
+    expect(fields.melodyRange).toHaveLength(1)
+    expect(fields.chords).toHaveLength(1)
+  })
+
+  it.each([
+    ['no queda ningún dato', 'known', range('E5', 'A3')],
+    ['dice que no la conoce, aunque dé un ámbito', 'unknown', range('A3', 'E5')]
+  ])('AI_SONG_UNKNOWN si %s', async (_case, status, melodyRange) => {
+    create.mockResolvedValue(chordsMessage([], status, melodyRange))
+    await expectError(service.generateWithAi('chords', createCover()), 'AI_SONG_UNKNOWN')
+    expect(values()).toEqual([])
+  })
+
+  it('regenerar sustituye el de la IA, pero no el verificado, el elegido ni el de la autora', async () => {
+    const id = createCover()
+    const highest = (sheet: SongSheet) => sheet.fields.melodyRange.map(({ value }) => value.highest)
+
+    await generate(id, [], range('A3', 'C5'))
+    const second = await generate(id, [], range('A3', 'D5'))
+    expect(highest(second)).toEqual([74])
+    // Si esta vez no lo sabe, el anterior se conserva.
+    expect(highest(await generate(id, [section('| F |')], null))).toEqual([74])
+
+    service.setFieldValueVerified(id, second.fields.melodyRange[0]?.id ?? '', true)
+    const third = await generate(id, [], range('A3', 'E5'))
+    expect(highest(third)).toEqual([74, 76])
+
+    // Elegido a mano: también se queda.
+    service.selectFieldValue(id, third.fields.melodyRange[1]?.id ?? '')
+    expect(highest(await generate(id, [], range('A3', 'F5')))).toEqual([76, 74, 77])
+
+    const edited = service.editFieldValue({
+      songId: id,
+      field: 'melodyRange',
+      // Más ancho que el máximo de la IA: a la autora no se le limita.
+      value: { lowest: 40, highest: 90 }
+    })
+    expect(edited.fields.melodyRange[0]).toMatchObject({
+      value: { lowest: 40, highest: 90 },
+      provenance: { kind: 'user' },
+      confidence: null,
+      locale: null,
+      isSelected: true
+    })
+    const last = await generate(id, [], range('A3', 'G5'))
+    // El 76 ya no era el elegido ni estaba verificado: se sustituye.
+    expect(highest(last)).toEqual([90, 74, 79])
+    expect(service.removeFieldEdit(id, 'melodyRange').fields.melodyRange[0]).toMatchObject({
+      value: { highest: 74 },
+      isSelected: true
+    })
+  })
+})
+
 describe('contexto (H-035)', () => {
   const about = (text: string) => `<about confidence="high">${text}</about>`
 
@@ -342,6 +457,28 @@ describe('rellenar (H-022 CA2)', () => {
     expect(fields['context.about']).toHaveLength(1)
     // Las columnas copiadas de la librería siguen al valor elegido.
     expect(songs.listLibrary().songs[0]?.key).toEqual({ tonic: 'F', mode: 'major' })
+  })
+
+  it.each([
+    ['A3 - E5', [{ value: { lowest: 57, highest: 76 }, confidence: 0.6, citations: null }]],
+    ['Bb2–F#4', [{ value: { lowest: 46, highest: 66 } }]],
+    ['A3', []],
+    ['A3 - C4 - E5', []],
+    ['E5 - A3', []],
+    ['C2 - C6', []],
+    ['unknown', []]
+  ])('ámbito «%s» (H-037), sin fuente obligatoria', async (text, expected) => {
+    create.mockResolvedValue(
+      message([
+        textBlock(
+          `<status>known</status><time confidence="low">4/4</time><range confidence="medium">${text}</range>`
+        )
+      ])
+    )
+    const { fields } = await service.generateWithAi('fill', createCover(), expensive)
+    expect(fields.melodyRange).toMatchObject(expected)
+    expect(fields.melodyRange).toHaveLength(expected.length)
+    expect(fields.timeSignature).toHaveLength(1)
   })
 
   it('no se ofrece en composiciones ni, rellenar, en covers de MusicBrainz', async () => {
