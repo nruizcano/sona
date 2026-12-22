@@ -21,6 +21,7 @@ export interface SongsHandlersDeps {
     | 'createCoverFromRecording'
     | 'findSongIdsByMbids'
     | 'listLibrary'
+    | 'deleteSong'
   >
   /** Fuentes externas (SONA-34): aquí solo la búsqueda en MusicBrainz. */
   sources: Pick<SongSourcesService, 'searchRecordings'>
@@ -43,6 +44,7 @@ type SongsChannels =
   | 'songs:removeFieldEdit'
   | 'songs:setFieldValueVerified'
   | 'songs:updateHeader'
+  | 'songs:delete'
   | 'songs:generateChords'
   | 'songs:generateContext'
   | 'songs:fillWithAi'
@@ -131,6 +133,11 @@ export function createSongsHandlers(deps: SongsHandlersDeps): Pick<IpcHandlers, 
     'songs:setFieldValueVerified': ({ songId, valueId, verified }) =>
       deps.sheet.setFieldValueVerified(songId, valueId, verified),
     'songs:updateHeader': (input) => deps.sheet.updateHeader(input),
+
+    'songs:delete': ({ id }) => {
+      if (!deps.repository.deleteSong(id)) throw new AppError('NOT_FOUND', 'Canción no encontrada')
+      return null
+    },
 
     'songs:generateChords': ({ songId, ...options }) =>
       deps.sheet.generateWithAi('chords', songId, options),

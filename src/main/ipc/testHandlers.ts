@@ -35,6 +35,7 @@ export function failingHandlers(overrides: Partial<IpcHandlers> = {}): IpcHandle
     'songs:removeFieldEdit': fail('songs:removeFieldEdit'),
     'songs:setFieldValueVerified': fail('songs:setFieldValueVerified'),
     'songs:updateHeader': fail('songs:updateHeader'),
+    'songs:delete': fail('songs:delete'),
     'songs:generateChords': fail('songs:generateChords'),
     'songs:generateContext': fail('songs:generateContext'),
     'songs:fillWithAi': fail('songs:fillWithAi'),

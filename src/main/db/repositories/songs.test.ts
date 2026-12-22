@@ -29,6 +29,14 @@ const RECORDING: CreateCoverFromRecordingInput = {
   durationMs: 354_000
 }
 
+/** Lo mínimo de un arreglo, aparte de su canción y su nombre. */
+const ARRANGEMENT_DEFAULTS = {
+  document: { schemaVersion: 1, measures: [] },
+  schemaVersion: 1,
+  createdAt: NOW.toISOString(),
+  updatedAt: NOW.toISOString()
+}
+
 let connection: DatabaseConnection
 let repository: SongsRepository
 beforeEach(() => {
@@ -40,6 +48,34 @@ afterEach(() => {
 })
 
 describe('createSongsRepository', () => {
+  describe('deleteSong (SONA-50)', () => {
+    it('borra la canción con su ficha, sus arreglos y sus tomas; las demás no cambian', () => {
+      const { id } = repository.createOriginal(ORIGINAL)
+      const other = repository.createOriginal({ ...ORIGINAL, title: 'Otra' })
+      connection.db
+        .insert(arrangements)
+        .values([
+          { songId: id, name: 'Sencillo', origin: 'created', ...ARRANGEMENT_DEFAULTS },
+          { songId: other.id, name: 'Avanzado', origin: 'created', ...ARRANGEMENT_DEFAULTS }
+        ])
+        .run()
+      expect(repository.deleteSong(id)).toBe(true)
+      expect(repository.listLibrary().songs.map((song) => song.id)).toEqual([other.id])
+      expect(connection.db.select().from(arrangements).all()).toMatchObject([{ name: 'Avanzado' }])
+      const values = connection.db.select().from(songFieldValues).all()
+      expect(values).toHaveLength(3)
+      expect(values.every(({ songId }) => songId === other.id)).toBe(true)
+    })
+
+    it('se puede volver a añadir la misma grabación, y una que no existe da false', () => {
+      const created = repository.createCoverFromRecording(RECORDING)
+      if (created.status !== 'created') throw new Error('no se ha creado')
+      expect(repository.deleteSong(created.song.id)).toBe(true)
+      expect(repository.deleteSong(created.song.id)).toBe(false)
+      expect(repository.createCoverFromRecording(RECORDING).status).toBe('created')
+    })
+  })
+
   describe('createCover (H-022)', () => {
     it('crea un cover con título y artista, sin MBID ni datos musicales', () => {
       const song = repository.createCover({ title: 'Canción de Cuna', artist: 'Ñandú Café' })

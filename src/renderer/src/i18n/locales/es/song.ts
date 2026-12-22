@@ -29,6 +29,21 @@ export const song = {
     refetchSuggestion:
       'Has cambiado el título o el artista. Vuelve a consultar las fuentes para buscar los datos con los nuevos; lo que ya tienes se conserva.'
   },
+  // Borrar la canción (SONA-50).
+  delete: {
+    action: 'Borrar canción',
+    title: '¿Borrar «{{title}}»?',
+    description:
+      'Se borrará la canción con toda su ficha, también lo que hayas escrito tú. No se puede deshacer.',
+    withArrangements_one:
+      'Se borrarán la canción, toda su ficha y {{count, number}} arreglo. No se puede deshacer.',
+    withArrangements_many:
+      'Se borrarán la canción, toda su ficha y {{count, number}} de arreglos. No se puede deshacer.',
+    withArrangements_other:
+      'Se borrarán la canción, toda su ficha y {{count, number}} arreglos. No se puede deshacer.',
+    confirm: 'Borrar',
+    error: 'No se ha podido borrar la canción.'
+  },
   // Estado de la consulta a las fuentes (solo covers).
   fetch: {
     never: 'Aún no se han consultado las fuentes de datos.',

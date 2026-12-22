@@ -60,7 +60,7 @@ flowchart LR
   - "Nuevo arreglo de esta canción".
   - Duplicar un arreglo (M2).
   - Renombrar un arreglo.
-  - Borrar un arreglo o una canción. Borrar una canción borra sus arreglos, previa confirmación con el número de arreglos que se borrarán.
+  - Borrar un arreglo o una canción. Borrar una canción borra sus arreglos, previa confirmación con el número de arreglos que se borrarán. En M1, la canción se borra desde su ficha (SONA-50); el arreglo suelto, cuando se puedan crear (M2, SONA-27).
 - **Estados:**
   - Vacía: mensaje de bienvenida y "Crea tu primera canción".
   - Sin resultados, con "Limpiar filtros".
