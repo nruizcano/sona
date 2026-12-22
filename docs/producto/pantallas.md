@@ -98,7 +98,7 @@ flowchart LR
   - **Cabecera:** título, artista, álbum, año y duración.
   - **Datos musicales:** tonalidad, tempo y compás (los originales de la canción), cada uno con su procedencia. Si las fuentes no coinciden, se muestran todas.
   - **Acordes:** progresión sugerida, por secciones si es posible ("IA, por verificar").
-  - **Estructura** (deseable en M1).
+  - **Estructura y acordes** van en una sola sección (SONA-40): la lista de secciones, con sus acordes si se conocen.
   - **Ámbito de la melodía:** nota más grave y más aguda, con su procedencia.
   - **Selector "Ver en"**: la tonalidad original, la de cada arreglo de la canción u otra. Transporta los acordes y el ámbito solo en la vista, con un aviso visible ("Vista en Re mayor; original en Fa mayor").
   - **Letra:** o "No encontrada: pégala aquí".

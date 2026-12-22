@@ -73,8 +73,7 @@ export const song = {
   },
   sections: {
     musicalData: 'Datos musicales',
-    chords: 'Acordes',
-    structure: 'Estructura',
+    chords: 'Estructura y acordes',
     range: 'Ámbito de la melodía',
     lyrics: 'Letra',
     context: 'Contexto',
@@ -90,8 +89,7 @@ export const song = {
   },
   empty: {
     field: 'Sin datos.',
-    chords: 'Aún no hay acordes de esta canción.',
-    structure: 'Aún no hay estructura de esta canción.',
+    chords: 'Aún no hay secciones ni acordes de esta canción.',
     range: 'Aún no se conoce el ámbito de la melodía.',
     lyrics: 'Aún no hay letra de esta canción.',
     about: 'Aún no hay un texto sobre de qué trata.',
@@ -185,7 +183,8 @@ export const song = {
       add: 'Añadir sección',
       maxSections: 'Has llegado al máximo de {{max}} secciones.',
       errors: {
-        required: 'Escribe los acordes de alguna sección, o cancela para dejarlo todo como estaba.',
+        required:
+          'Escribe los acordes o añade más secciones, o cancela para dejarlo todo como estaba.',
         empty: 'Aquí no hay ningún acorde. Escribe alguno o deja el campo vacío.',
         tooLong:
           'Esta sección es demasiado larga (el máximo son {{max, number}} caracteres). Divídela en dos.',
@@ -291,6 +290,8 @@ export const song = {
   chords: {
     list: 'Acordes por secciones',
     unknown: 'Acordes no conocidos.',
+    // Hay secciones, pero ninguna tiene acordes: se dice una vez, antes de la lista.
+    structureOnly: 'Aún no se conocen los acordes de estas secciones.',
     notTransposed: 'Sona no ha podido transportar estos acordes: los ves en la tonalidad original.',
     // La sección modula: su tonalidad no es la de la canción.
     key: 'Tonalidad de esta sección: {{key}}',
@@ -330,7 +331,7 @@ export const song = {
     },
     hint: {
       chords:
-        'La IA propone los acordes de cada sección y el ámbito de la melodía. Puede equivocarse: compruébalo con tu oído. Cada vez gasta un poco de saldo.',
+        'La IA propone las secciones de la canción con sus acordes y el ámbito de la melodía. Puede equivocarse: compruébalo con tu oído. Cada vez gasta un poco de saldo.',
       context:
         'La IA busca en internet y prepara los tres textos a la vez: de qué trata, cómo se compuso y curiosidades, con sus fuentes. Cada vez gasta un poco de saldo.',
       fill: 'La IA busca la tonalidad, el tempo, el compás, los acordes, el ámbito de la melodía y el contexto, todo a la vez. Cada vez gasta un poco de saldo.'
@@ -351,7 +352,7 @@ export const song = {
     },
     // En el ámbito vacío: su botón está en la sección de acordes.
     rangeWithChords:
-      'La IA lo propone a la vez que los acordes: usa el botón de IA de la sección «Acordes».',
+      'La IA lo propone a la vez que los acordes: usa el botón de IA de la sección «Estructura y acordes».',
     // Por qué un botón de IA no se puede usar ahora (además de la clave que falta).
     unavailable: {
       others: 'Podrás rellenar la ficha cuando la IA termine con los acordes o el contexto.',

@@ -210,6 +210,28 @@ describe('acordes (H-033)', () => {
     expect(service.getSheet(id).fields.chords).toHaveLength(1)
   })
 
+  it('varias secciones sin acordes se guardan como estructura (H-036), con la confianza de todas', async () => {
+    const id = createCover()
+    const only = chordsMessage([section(null), section('| Hm |')])
+    create.mockResolvedValueOnce(only)
+    const { fields } = await service.generateWithAi('chords', id)
+    expect(fields.chords[0]?.value.sections).toMatchObject([
+      { occurrence: 1, progression: null },
+      { occurrence: 2, progression: null }
+    ])
+    expect(fields.chords[0]?.confidence).toBeGreaterThan(0)
+
+    // Unos acordes de verdad sí sustituyen a la estructura sola.
+    create.mockResolvedValueOnce(chordsMessage([section('| F |')]))
+    const next = await service.generateWithAi('chords', id)
+    expect(next.fields.chords.map(({ value }) => value.sections[0]?.progression)).toEqual(['| F |'])
+  })
+
+  it('una sola sección sin acordes no dice nada: AI_SONG_UNKNOWN', async () => {
+    create.mockResolvedValueOnce(chordsMessage([section(null)]))
+    await expectError(service.generateWithAi('chords', createCover()), 'AI_SONG_UNKNOWN')
+  })
+
   it('regenerar sustituye el valor de la IA, pero no el verificado ni el de la autora', async () => {
     const id = createCover()
     const generate = (progression: string) => {

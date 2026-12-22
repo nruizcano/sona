@@ -75,6 +75,14 @@ export const AiChordsSchema = z.object({
 })
 export type AiChords = z.infer<typeof AiChordsSchema>
 
+/** Lo que ya sabe la ficha y hace falta para leer los acordes. */
+export interface SheetFacts {
+  /** Tonalidad elegida, o `null`. */
+  songKey: KeyValue | null
+  /** La IA ya dio acordes para esta canción. */
+  hasAiChords: boolean
+}
+
 type RawSection = Omit<AiChords['sections'][number], 'occurrence'>
 
 /** La IA escribe en cifrado americano; se toleran ♯ y ♭. */
@@ -106,11 +114,18 @@ function readProgression(text: string | null): { text: string; hasChords: boolea
 }
 
 /**
- * Secciones de la IA → valor de `chords`, o `null` si ninguna tiene acordes. Una
- * sección cuya progresión no se puede leer se conserva con `progression: null`:
- * la sección existe, sus acordes no se saben.
+ * Secciones de la IA → valor de `chords`, o `null` si no aportan nada. Una sección
+ * cuya progresión no se puede leer se conserva con `progression: null`: la
+ * sección existe, sus acordes no se saben.
+ *
+ * Sin ningún acorde, varias secciones valen como estructura (H-036), salvo que
+ * la IA ya hubiera dado acordes (`hasAiChords`): no se cambian por una lista sin
+ * ellos.
  */
-function toChords(sections: readonly RawSection[], songKey: KeyValue | null): AiFieldValue | null {
+function toChords(
+  sections: readonly RawSection[],
+  { songKey, hasAiChords }: SheetFacts
+): AiFieldValue | null {
   let anyChord = false
   const read = sections.slice(0, MAX_CHORD_SECTIONS).map((section) => {
     const progression = readProgression(section.progression)
@@ -124,11 +139,11 @@ function toChords(sections: readonly RawSection[], songKey: KeyValue | null): Ai
       confidence: section.confidence
     } satisfies Omit<ChordSection, 'occurrence'>
   })
-  if (!anyChord) return null
+  if (!anyChord && (hasAiChords || read.length < 2)) return null
   // La aparición se calcula: no puede contradecir el orden de la lista.
   const value: ChordsValue = { sections: withOccurrences(read) }
-  // Confianza del conjunto: la media de las secciones con acordes.
-  const levels = read.filter((s) => s.progression !== null).map((s) => s.confidence)
+  // Confianza del conjunto: la media de las secciones con acordes (o de todas, si no hay).
+  const levels = read.filter((s) => !anyChord || s.progression !== null).map((s) => s.confidence)
   const mean = levels.reduce((sum, level) => sum + CONFIDENCE_VALUES[level], 0) / levels.length
   return {
     field: 'chords',
@@ -174,10 +189,10 @@ function readMelodyRangeText(text: string): MelodyRangeValue | null {
  * Acordes y ámbito, cada uno por su lado: se guarda lo que haya. `unknownSong` si
  * la IA dice que no conoce la canción (aunque dé algún dato) o si no queda ninguno.
  */
-export function chordsValues(response: AiChords, songKey: KeyValue | null): AiValuesResult {
+export function chordsValues(response: AiChords, facts: SheetFacts): AiValuesResult {
   if (response.status === 'unknown') return { ok: false, reason: 'unknownSong' }
   const values: AiFieldValue[] = []
-  const chords = toChords(response.sections, songKey)
+  const chords = toChords(response.sections, facts)
   if (chords) values.push(chords)
   const { melodyRange } = response
   const range = melodyRange && readMelodyRange(melodyRange.lowest, melodyRange.highest)
@@ -320,15 +335,15 @@ function readChordSections(response: TaggedResponse): RawSection[] {
 export function fillValues(
   content: readonly BetaContentBlock[],
   locale: Locale,
-  sheetKey: KeyValue | null
+  facts: SheetFacts
 ): AiValuesResult | null {
   const response = readTaggedResponse(content)
   if (isUnknown(response)) return { ok: false, reason: 'unknownSong' }
   const key = readFact(response, 'key', 'key', readKey)
-  const chords = toChords(
-    readChordSections(response),
-    sheetKey ?? (key[0]?.value as KeyValue | undefined) ?? null
-  )
+  const chords = toChords(readChordSections(response), {
+    ...facts,
+    songKey: facts.songKey ?? (key[0]?.value as KeyValue | undefined) ?? null
+  })
   const context = readContext(response, locale)
   const values = [
     ...key,

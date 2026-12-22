@@ -118,8 +118,7 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     // Todas las secciones, en orden, aunque estén vacías (CA1).
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Datos musicales',
-      'Acordes',
-      'Estructura',
+      'Estructura y acordes',
       'Ámbito de la melodía',
       'Letra',
       'Contexto',
@@ -464,16 +463,15 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     expect(paragraph.closest('[lang]')).toHaveAttribute('lang', 'en-GB')
   })
 
-  it('secciones sin datos aún; estructura y arreglos, sin botones', async () => {
+  it('secciones sin datos aún; arreglos, sin botones', async () => {
     stubSheet(FULL_SHEET)
     renderWithRouter(PATH)
     await screen.findByRole('heading', { level: 1, name: 'Yesterday' })
 
     expect(
-      within(section('Acordes')).getByText('Aún no hay acordes de esta canción.')
-    ).toBeInTheDocument()
-    expect(
-      within(section('Estructura')).getByText('Aún no hay estructura de esta canción.')
+      within(section('Estructura y acordes')).getByText(
+        'Aún no hay secciones ni acordes de esta canción.'
+      )
     ).toBeInTheDocument()
     expect(
       within(section('Ámbito de la melodía')).getByText('Aún no se conoce el ámbito de la melodía.')
@@ -482,9 +480,7 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     expect(
       within(arrangements).getByText('Aún no hay arreglos de esta canción.')
     ).toBeInTheDocument()
-    for (const name of ['Estructura', 'Arreglos de esta canción']) {
-      expect(within(section(name)).queryByRole('button')).not.toBeInTheDocument()
-    }
+    expect(within(arrangements).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('lista los arreglos de la canción (H-030 CA4)', async () => {
@@ -560,8 +556,7 @@ describe('P3 Ficha de canción (SONA-35)', () => {
 
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Musical details',
-      'Chords',
-      'Structure',
+      'Structure and chords',
       'Melody range',
       'Lyrics',
       'Background',

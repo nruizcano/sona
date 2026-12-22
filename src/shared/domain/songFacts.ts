@@ -7,7 +7,7 @@ import { PROGRESSION_MAX_LENGTH, parseProgression } from '../music/progression'
  * formato de `docs/musica/ficha.md` §2 y `docs/musica/terminologia.md` §4).
  *
  * Tonalidad, compás y tempo (H-021), letra y contexto (SONA-35), acordes por
- * secciones (SONA-38). La estructura se añadirá con su historia (SONA-40).
+ * secciones (SONA-38). La estructura es esa misma lista (SONA-40).
  *
  * **Importa zod**: el preload no puede importarlo como valor (regla de ESLint).
  *

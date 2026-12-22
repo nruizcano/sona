@@ -153,8 +153,8 @@ export type ChordsSheetValue = z.infer<typeof ChordsSheetValueSchema>
 
 /**
  * Datos de la ficha que ya tienen forma (SONA-35; acordes y el resto del
- * contexto, SONA-38). La estructura se añadirá como clave nueva con su historia
- * (SONA-40): añadir claves no rompe a quien lee.
+ * contexto, SONA-38). La estructura no tiene clave propia: es la lista de
+ * secciones de `chords` (SONA-40).
  */
 export const SheetFieldsSchema = z.object({
   key: sheetFieldSchema(KeyValueSchema),
@@ -396,8 +396,7 @@ export type LyricsInput = z.infer<typeof LyricsInputSchema>
 /**
  * Datos de la ficha que la autora puede editar (H-032 CA1) y el esquema de lo
  * que introduce en cada uno: los mismos que al crear una composición (H-021).
- * Estructura y ámbito se añadirán aquí con sus historias, sin cambiar la forma
- * del canal.
+ * Los que falten se añadirán aquí con sus historias, sin cambiar la forma del canal.
  */
 export const EDITABLE_FIELD_INPUT_SCHEMAS = {
   key: KeySignatureInputSchema,

@@ -61,8 +61,7 @@ export const song = {
   },
   sections: {
     musicalData: 'Musical details',
-    chords: 'Chords',
-    structure: 'Structure',
+    chords: 'Structure and chords',
     range: 'Melody range',
     lyrics: 'Lyrics',
     context: 'Background',
@@ -78,8 +77,7 @@ export const song = {
   },
   empty: {
     field: 'No details.',
-    chords: 'There are no chords for this song yet.',
-    structure: 'There is no structure for this song yet.',
+    chords: 'There are no sections or chords for this song yet.',
     range: 'The melody range is not known yet.',
     lyrics: 'There are no lyrics for this song yet.',
     about: 'There is no text about what it is about yet.',
@@ -161,8 +159,7 @@ export const song = {
       add: 'Add section',
       maxSections: 'You have reached the maximum of {{max}} sections.',
       errors: {
-        required:
-          'Enter the chords of at least one section, or cancel to leave everything as it was.',
+        required: 'Enter the chords or add more sections, or cancel to leave everything as it was.',
         empty: 'There are no chords here. Enter some or leave the field empty.',
         tooLong:
           'This section is too long (the maximum is {{max, number}} characters). Split it in two.',
@@ -258,6 +255,7 @@ export const song = {
   chords: {
     list: 'Chords by section',
     unknown: 'Chords not known.',
+    structureOnly: 'The chords of these sections are not known yet.',
     notTransposed:
       'Sona could not transpose these chords: you are seeing them in the original key.',
     key: 'Key of this section: {{key}}',
@@ -293,7 +291,7 @@ export const song = {
     },
     hint: {
       chords:
-        'The AI suggests the chords of each section and the melody range. It can be wrong: check by ear. Each request uses a little of your credit.',
+        'The AI suggests the sections of the song with their chords and the melody range. It can be wrong: check by ear. Each request uses a little of your credit.',
       context:
         'The AI searches the web and prepares the three texts together: what it is about, how it was written and trivia, with their sources. Each request uses a little of your credit.',
       fill: 'The AI looks for the key, the tempo, the time signature, the chords, the melody range and the background, all together. Each request uses a little of your credit.'
@@ -310,7 +308,7 @@ export const song = {
       section: 'The AI is filling in the song details. These will arrive when it finishes.'
     },
     rangeWithChords:
-      'The AI suggests it together with the chords: use the AI button in the “Chords” section.',
+      'The AI suggests it together with the chords: use the AI button in the “Structure and chords” section.',
     unavailable: {
       others:
         'You can fill in the details once the AI has finished with the chords or the background.',

@@ -43,10 +43,13 @@ function ProgressionText({ text }: { text: string }): React.JSX.Element {
 
 function SectionItem({
   section,
-  label
+  label,
+  showUnknown
 }: {
   section: ChordSection
   label: string
+  /** Decir que no se conocen sus acordes (si no se conoce ninguno, se dice una vez). */
+  showUnknown: boolean
 }): React.JSX.Element {
   const { t } = useTranslation('song')
   const fmt = useMusicFormatter()
@@ -63,7 +66,7 @@ function SectionItem({
         </p>
       )}
       {progression === null ? (
-        <p className="text-muted">{t('chords.unknown')}</p>
+        showUnknown && <p className="text-muted">{t('chords.unknown')}</p>
       ) : (
         <ProgressionText text={progression} />
       )}
@@ -83,11 +86,20 @@ export function ChordsView({ value }: { value: ChordsValue }): React.JSX.Element
   const { transposition } = useSheetKeyView()
   const { sections } = transposition ? transposeChords(value, transposition) : value
   const labels = fmt.sectionLabels(sections.map(({ type }) => ({ type })))
+  const structureOnly = sections.every(({ progression }) => progression === null)
   return (
-    <ol aria-label={t('chords.list')} className="flex flex-col gap-4">
-      {sections.map((section, index) => (
-        <SectionItem key={index} section={section} label={labels[index] ?? ''} />
-      ))}
-    </ol>
+    <div className="flex flex-col gap-4">
+      {structureOnly && <p className="text-muted">{t('chords.structureOnly')}</p>}
+      <ol aria-label={t('chords.list')} className="flex flex-col gap-4">
+        {sections.map((section, index) => (
+          <SectionItem
+            key={index}
+            section={section}
+            label={labels[index] ?? ''}
+            showUnknown={!structureOnly}
+          />
+        ))}
+      </ol>
+    </div>
   )
 }

@@ -96,7 +96,7 @@ async function openSheet(sheet: SongSheet, options: RenderWithProvidersOptions =
 }
 
 const section = (name: string): HTMLElement => screen.getByRole('region', { name })
-const chords = (): HTMLElement => section('Acordes')
+const chords = (): HTMLElement => section('Estructura y acordes')
 const range = (): HTMLElement => section('Ámbito de la melodía')
 const selector = (): HTMLElement => screen.getByRole('combobox', { name: 'Ver en' })
 /** El aviso que se ve (la región viva dice lo mismo). */
