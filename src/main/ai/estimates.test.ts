@@ -39,11 +39,21 @@ describe('estimateCost', () => {
       expensiveThresholdUsd: DEFAULT_EXPENSIVE_THRESHOLD_USD
     })
     const input = 1_300 * 2
-    expect(estimate.typicalUsd).toBeCloseTo((input + 4_800 * 10) / MILLION, 12)
-    expect(estimate.worstCaseUsd).toBeCloseTo((input + 8_000 * 10) / MILLION, 12)
+    expect(estimate.typicalUsd).toBeCloseTo((input + chords.maxTokens * 0.6 * 10) / MILLION, 12)
+    expect(estimate.worstCaseUsd).toBeCloseTo((input + chords.maxTokens * 10) / MILLION, 12)
     expect(estimate.calibrated).toBe(false)
     // 0,05 USD o más es cara (H-073 CA3).
     expect(estimate.expensive).toBe(estimate.typicalUsd >= 0.05)
+  })
+
+  it('los acordes no son una acción cara mientras no se recalibren (D4 y D5)', () => {
+    const estimate = estimateCost({
+      spec: chords,
+      model: chords.model,
+      promptChars: chords.typicalPromptChars,
+      expensiveThresholdUsd: DEFAULT_EXPENSIVE_THRESHOLD_USD
+    })
+    expect(estimate.expensive).toBe(false)
   })
 
   it('búsqueda web: max_uses × 0,01 USD + max_uses × 8.000 tokens, y siempre cara (D4)', () => {

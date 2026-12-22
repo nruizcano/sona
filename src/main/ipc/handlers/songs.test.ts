@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AiGateway } from '../../ai/gateway'
 import type { DatabaseConnection } from '../../db/client'
+import { AppError } from '../errors'
 import type { SongSheet } from '@shared/domain/songSheet'
 import { createSongSheetRepository } from '../../db/repositories/songSheet'
 import { createSongsRepository } from '../../db/repositories/songs'
@@ -47,10 +49,14 @@ const noFacts: Pick<SongSourcesService, 'fetchSongFacts'> = {
   fetchSongFacts: () => Promise.reject(new Error('consulta no prevista en el test'))
 }
 
+/** Coste de una ficha (doble del servicio del gasto). */
+const getSongCost = () => Promise.resolve({ totalUsd: 0.12, totalEur: 0.11, calls: 2 })
+
 function handlers(
   sources: Sources = noSources,
   facts: Pick<SongSourcesService, 'fetchSongFacts'> = noFacts,
-  onSheetChanged: (sheet: SongSheet) => void = () => undefined
+  onSheetChanged: (sheet: SongSheet) => void = () => undefined,
+  ai: AiGateway = { run: () => Promise.reject(new Error('IA no prevista en el test')) }
 ) {
   const repository = createSongsRepository(connection.db, { now: () => NOW })
   const sheet = createSongSheetService({
@@ -58,9 +64,13 @@ function handlers(
     sources: facts,
     onSheetChanged,
     getLocale: () => 'es',
+    ai,
+    getNoteNaming: () => 'solfege',
     now: () => NOW
   })
-  return failingHandlers(createSongsHandlers({ repository, sources, sheet }))
+  return failingHandlers(
+    createSongsHandlers({ repository, sources, sheet, spend: { getSongCost } })
+  )
 }
 
 const MBID = 'b1a9c0e9-d987-4042-ae91-78d6a3267d69'
@@ -100,6 +110,45 @@ const RECORDING_INPUT = {
   year: 1975,
   durationMs: 354_000
 }
+
+describe('handlers de la IA de la ficha (SONA-38)', () => {
+  it.each([
+    ['songs:generateChords', 'song.chords'],
+    ['songs:generateContext', 'song.context'],
+    ['songs:fillWithAi', 'song.fill']
+  ] as const)(
+    '%s pide %s con la confirmación y conserva el error tipado de la pasarela',
+    async (channel, feature) => {
+      const details = { typicalUsd: 0.1, worstCaseUsd: 0.2, typicalEur: 0.09, worstCaseEur: 0.18 }
+      const run = vi.fn(() =>
+        Promise.reject(new AppError('CONFIRMATION_REQUIRED', 'cara', details))
+      )
+      const all = handlers(noSources, noFacts, () => undefined, { run })
+      const song = await dispatch(
+        'songs:createCover',
+        [{ title: 'Yesterday', artist: 'The Beatles' }],
+        all,
+        strict
+      )
+      if (!song.ok) throw new Error('songs:createCover ha fallado')
+      const result = await dispatch(
+        channel,
+        [{ songId: song.value.id, confirmedExpensive: false }],
+        all,
+        strict
+      )
+      expect(result).toMatchObject({ ok: false, error: { code: 'CONFIRMATION_REQUIRED', details } })
+      expect(run).toHaveBeenCalledWith(
+        expect.objectContaining({ feature, songId: song.value.id, confirmedExpensive: false })
+      )
+    }
+  )
+
+  it('songs:getAiCost devuelve el coste de la ficha', async () => {
+    const result = await dispatch('songs:getAiCost', [{ id: MISSING_ID }], handlers(), strict)
+    expect(result).toEqual({ ok: true, value: { totalUsd: 0.12, totalEur: 0.11, calls: 2 } })
+  })
+})
 
 describe('handlers de songs (SONA-24 y SONA-25)', () => {
   it('songs:createCover recorta los textos, guarda y devuelve la ficha mínima', async () => {
@@ -731,7 +780,8 @@ describe('corregir la ficha (SONA-36, H-032)', () => {
     const { all, events, id } = await setup()
     for (const [input, path] of [
       [{ songId: id, field: 'mood', value: { bpm: 70 } }, 'field'],
-      [{ songId: id, field: 'chords', value: { text: 'secreta' } }, 'field'],
+      [{ songId: id, field: 'structure', value: { text: 'secreta' } }, 'field'],
+      [{ songId: id, field: 'chords', value: { text: 'secreta' } }, 'value'],
       [{ songId: id, field: 'lyrics', value: { text: 'secreta' } }, 'value'],
       [{ songId: id, field: 'lyrics', value: { instrumental: false, text: '\n ' } }, 'value'],
       [{ songId: id, field: 'lyrics', value: { instrumental: true, text: 'secreta' } }, 'value'],

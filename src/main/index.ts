@@ -194,11 +194,14 @@ if (!app.requestSingleInstanceLock()) {
     const songSheet = createSongSheetService({
       repository: createSongSheetRepository(storage.database.db),
       sources: songSources,
+      // Acordes, contexto y rellenar la ficha (SONA-38).
+      ai: ai.gateway,
       onSheetChanged: (sheet) => {
         emit('songs:sheetChanged', sheet)
       },
       // Idioma de los textos que escribe la autora (contexto, SONA-36).
-      getLocale: () => i18n.service.getEffectiveLocale()
+      getLocale: () => i18n.service.getEffectiveLocale(),
+      getNoteNaming: () => i18n.service.getPreferences().noteNaming
     })
 
     registerIpcHandlers(
@@ -213,7 +216,8 @@ if (!app.requestSingleInstanceLock()) {
         songs: {
           repository: createSongsRepository(storage.database.db),
           sources: songSources,
-          sheet: songSheet
+          sheet: songSheet,
+          spend: ai.spend
         },
         // Copias de seguridad en Ajustes (ADR 0017). Restaurar reinicia Sona:
         // `quit` (no `exit`) para que `will-quit` cierre la BD limpiamente.

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SongSheetSchema, type SongSheet } from '@shared/domain/songSheet'
+import { SHEET_SOURCE_FIELDS, SongSheetSchema, type SongSheet } from '@shared/domain/songSheet'
 import type { DatabaseConnection } from '../db/client'
 import { createSongSheetRepository, type SongSheetRepository } from '../db/repositories/songSheet'
 import { createSongsRepository, type SongsRepository } from '../db/repositories/songs'
@@ -18,6 +18,12 @@ import { createSongSheetService, type SongSheetService } from './sheetService'
 const CREATED = new Date('2026-12-07T10:00:00.000Z')
 const NOW = new Date('2026-12-09T12:00:00.000Z')
 const FETCHED_AT = '2026-12-09T11:59:00.000Z'
+
+/** La IA no se usa aquí (sus tests, en `aiGeneration.test.ts`). */
+const NO_AI = {
+  ai: { run: () => Promise.reject(new Error('IA no prevista en el test')) },
+  getNoteNaming: () => 'solfege' as const
+}
 
 /** Promesa que el test resuelve o rechaza cuando quiere (simula una fuente lenta). */
 function deferred<T>() {
@@ -121,6 +127,7 @@ function setup(
       events.push(sheet)
     },
     getLocale: () => 'es',
+    ...NO_AI,
     now: () => NOW
   })
   return { service, events }
@@ -222,7 +229,9 @@ describe('createSongSheetService (SONA-35)', () => {
     const first = await service.fetchSheetFacts(id)
     const second = await service.fetchSheetFacts(id)
     expect(second.fields).toEqual(first.fields)
-    for (const values of Object.values(second.fields)) expect(values).toHaveLength(1)
+    for (const field of Object.values(SHEET_SOURCE_FIELDS).flat()) {
+      expect(second.fields[field]).toHaveLength(1)
+    }
   })
 
   it('GetSongBPM sin clave es un fallo de esa fuente, no de la ficha', async () => {
@@ -342,6 +351,7 @@ describe('createSongSheetService (SONA-35)', () => {
       sources,
       onSheetChanged: () => undefined,
       getLocale: () => 'es',
+      ...NO_AI,
       now: () => NOW
     })
     const id = createCover()
@@ -372,6 +382,7 @@ describe('createSongSheetService (SONA-35)', () => {
       }),
       onSheetChanged: () => undefined,
       getLocale: () => 'es',
+      ...NO_AI,
       now: () => NOW
     })
     const sheet = await service.fetchSheetFacts(createCover())

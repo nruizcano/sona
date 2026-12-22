@@ -91,7 +91,7 @@ function sheet(songId: string) {
   const value = repository.getSheet(songId)
   if (!value) throw new Error('sin ficha')
   // Lo que se lee cumple siempre el contrato.
-  expect(SongSheetSchema.safeParse(value).success).toBe(true)
+  expect(SongSheetSchema.safeParse({ ...value, aiGenerations: [] }).success).toBe(true)
   return value
 }
 
@@ -131,7 +131,16 @@ describe('createSongSheetRepository (SONA-35)', () => {
           createdAt: CREATED.toISOString(),
           updatedAt: CREATED.toISOString()
         },
-        fields: { key: [], tempo: [], timeSignature: [], lyrics: [], 'context.about': [] },
+        fields: {
+          key: [],
+          tempo: [],
+          timeSignature: [],
+          chords: [],
+          lyrics: [],
+          'context.about': [],
+          'context.composition': [],
+          'context.trivia': []
+        },
         arrangements: [],
         sourceFetch: { status: 'never' }
       })

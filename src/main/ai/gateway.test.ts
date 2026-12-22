@@ -272,7 +272,7 @@ describe('AiGateway.run: llamada y contabilidad', () => {
       max_tokens: AI_ACTIONS['song.chords'].maxTokens,
       system: 'System in English. Output language: en-GB',
       output_config: {
-        effort: 'high',
+        effort: AI_ACTIONS['song.chords'].effort,
         format: {
           type: 'json_schema',
           schema: expect.objectContaining({ type: 'object' }) as object
@@ -445,7 +445,7 @@ describe('AiGateway.run: acción cara (ADR 0006 D1 paso 3 y D4)', () => {
       confirmedExpensive: true
     })
     expect(client.fake.create.mock.calls[0]?.[0].tools).toEqual([
-      { type: WEB_SEARCH_TOOL_TYPE, name: 'web_search', max_uses: 3 }
+      { type: WEB_SEARCH_TOOL_TYPE, name: 'web_search', max_uses: 3, allowed_callers: ['direct'] }
     ])
     expect(result.costUsd).toBeCloseTo((30_000 * 2 + 2_000 * 10) / MILLION + 0.02, 12)
     expect(rows()[0]).toMatchObject({ webSearchRequests: 2 })
@@ -567,7 +567,6 @@ describe('AiGateway.run: respuestas que no sirven', () => {
     ['refusal', 'refusal'],
     ['max_tokens', 'max_tokens'],
     ['model_context_window_exceeded', 'context_window_exceeded'],
-    ['pause_turn', 'incomplete'],
     ['tool_use', 'unexpected_stop']
   ] as const)(
     'stop_reason %s → AiResponseError(%s), registrada con su coste',
@@ -583,6 +582,66 @@ describe('AiGateway.run: respuestas que no sirven', () => {
       expect((error as AiResponseError).usageId).toBe(row?.id)
     }
   )
+
+  it('turno pausado: lo continúa tal cual y lo registra como una sola llamada', async () => {
+    const paused = [{ type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_search', input: {} }]
+    const responses = [
+      message({ stop_reason: 'pause_turn', content: paused }),
+      message({ content: [{ type: 'text', text: 'Fin', citations: null }] })
+    ]
+    const client = fakeClient(() => responses.shift() as BetaMessage)
+    const onStart = vi.fn()
+    const result = await gateway(client).run({
+      feature: 'song.context',
+      prompt: 'p',
+      confirmedExpensive: true,
+      onStart
+    })
+    expect(onStart).toHaveBeenCalledOnce()
+    const [first, second] = client.fake.create.mock.calls.map(([body]) => body)
+    expect(second?.tools).toEqual(first?.tools)
+    expect(second?.messages.at(-1)).toEqual({ role: 'assistant', content: paused })
+    expect(result).toMatchObject({ value: 'Fin', costUsd: expect.closeTo(0.028, 12) as number })
+    expect(result.content).toHaveLength(2)
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0]).toMatchObject({ status: 'ok', inputTokens: 4_000, outputTokens: 2_000 })
+  })
+
+  it('turno que no deja de pausarse → incomplete, con el coste de las tres peticiones', async () => {
+    const client = fakeClient(() => message({ stop_reason: 'pause_turn' }))
+    const error: unknown = await gateway(client)
+      .run({ feature: 'song.context', prompt: 'p', confirmedExpensive: true })
+      .catch((reason: unknown) => reason)
+    expect((error as AiResponseError).reason).toBe('incomplete')
+    expect(client.fake.create).toHaveBeenCalledTimes(3)
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0]).toMatchObject({ costUsd: expect.closeTo(0.042, 12) as number })
+  })
+
+  it('error de la API al continuar: se registra lo que ya se había cobrado', async () => {
+    let calls = 0
+    const client = fakeClient(() => {
+      calls += 1
+      if (calls === 1) return message({ stop_reason: 'pause_turn' })
+      throw apiError(529, 'overloaded_error', 'x')
+    })
+    await expectAppError(
+      gateway(client).run({ feature: 'song.context', prompt: 'p', confirmedExpensive: true }),
+      'SERVICE_UNAVAILABLE'
+    )
+    expect(rows()).toEqual([
+      expect.objectContaining({ status: 'error', costUsd: expect.closeTo(0.014, 12) as number })
+    ])
+  })
+
+  it('onStart no se llama si la llamada no llega a hacerse', async () => {
+    const onStart = vi.fn()
+    await expectAppError(
+      gateway().run({ feature: 'song.context', prompt: 'p', onStart }),
+      'CONFIRMATION_REQUIRED'
+    )
+    expect(onStart).not.toHaveBeenCalled()
+  })
 
   it.each([
     ['no es JSON', 'Aquí tienes: C, G'],

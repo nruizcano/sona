@@ -21,6 +21,11 @@ export const IPC_ERROR_CODES = [
   'CONFIRMATION_REQUIRED',
   'CREDIT_EXHAUSTED',
   'PROVIDER_LIMIT',
+  // IA en la ficha (SONA-38). Las tres primeras se han cobrado y no guardan nada:
+  'AI_SONG_UNKNOWN', // la IA dice que no conoce la canción o no ha dado ningún dato válido
+  'AI_NO_SOURCES', // hay texto de contexto, pero ninguno con una fuente comprobada
+  'AI_RESPONSE_UNUSABLE', // rechazo, respuesta cortada o ilegible (details.reason)
+  'AI_NOT_APPLICABLE', // composición propia, o rellenar un cover que viene de MusicBrainz
   // Secretos (SONA-29): `safeStorage` no puede cifrar ni descifrar, así que la
   // clave no se guarda ni se lee.
   'ENCRYPTION_UNAVAILABLE',
@@ -40,6 +45,17 @@ export const IPC_ERROR_CODES = [
   'OPEN_FOLDER_FAILED', // el sistema no pudo abrir la carpeta (shell.openPath)
   'RESTORE_ALREADY_PENDING' // ya se aceptó una restauración y Sona se está reiniciando
 ] as const
+
+/** Por qué una respuesta de la IA, ya cobrada, no sirve (`AiResponseFailure` en main). */
+export const AI_RESPONSE_FAILURES = [
+  'refusal', // el modelo rechaza la petición
+  'max_tokens', // respuesta cortada
+  'context_window_exceeded',
+  'incomplete', // la búsqueda web no ha terminado
+  'unexpected_stop',
+  'invalid_output' // no tiene el formato pedido
+] as const
+export type AiResponseFailureReason = (typeof AI_RESPONSE_FAILURES)[number]
 
 export type IpcErrorCode = (typeof IPC_ERROR_CODES)[number]
 
@@ -65,6 +81,7 @@ export interface IpcErrorDetailsMap {
     typicalEur: number
     worstCaseEur: number
   }
+  AI_RESPONSE_UNUSABLE: { reason: AiResponseFailureReason }
   /** Id de la canción que ya tiene ese MBID (H-020 CA3). */
   SONG_ALREADY_EXISTS: { songId: string }
   /** MB libres que hacen falta (ADR 0017 D3 paso 3). */

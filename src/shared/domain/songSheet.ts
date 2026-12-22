@@ -3,6 +3,8 @@ import { SUPPORTED_LOCALES } from '../i18n/locales'
 import { LibraryArrangementSchema } from './library'
 import { MbidSchema, SONG_KINDS, SongDurationMsSchema, SongYearSchema } from './song'
 import {
+  ChordsInputSchema,
+  ChordsValueSchema,
   ContextTextValueSchema,
   HttpsUrlSchema,
   KeySignatureInputSchema,
@@ -143,18 +145,23 @@ export const LyricsSheetValueSchema = sheetValueSchema(LyricsValueSchema)
 export type LyricsSheetValue = z.infer<typeof LyricsSheetValueSchema>
 export const ContextSheetValueSchema = sheetValueSchema(ContextTextValueSchema)
 export type ContextSheetValue = z.infer<typeof ContextSheetValueSchema>
+export const ChordsSheetValueSchema = sheetValueSchema(ChordsValueSchema)
+export type ChordsSheetValue = z.infer<typeof ChordsSheetValueSchema>
 
 /**
- * Datos de la ficha que ya tienen forma (SONA-35). Acordes, estructura y el
- * resto del contexto se añadirán como claves nuevas con sus historias
- * (SONA-38, SONA-40): añadir claves no rompe a quien lee.
+ * Datos de la ficha que ya tienen forma (SONA-35; acordes y el resto del
+ * contexto, SONA-38). La estructura se añadirá como clave nueva con su historia
+ * (SONA-40): añadir claves no rompe a quien lee.
  */
 export const SheetFieldsSchema = z.object({
   key: sheetFieldSchema(KeyValueSchema),
   tempo: sheetFieldSchema(TempoValueSchema),
   timeSignature: sheetFieldSchema(TimeSignatureValueSchema),
+  chords: sheetFieldSchema(ChordsValueSchema),
   lyrics: sheetFieldSchema(LyricsValueSchema),
-  'context.about': sheetFieldSchema(ContextTextValueSchema)
+  'context.about': sheetFieldSchema(ContextTextValueSchema),
+  'context.composition': sheetFieldSchema(ContextTextValueSchema),
+  'context.trivia': sheetFieldSchema(ContextTextValueSchema)
 })
 export type SheetFields = z.infer<typeof SheetFieldsSchema>
 /** Datos de la ficha que devuelve `songs:getSheet` hoy. */
@@ -237,18 +244,57 @@ export const SourceFetchStateSchema = z.discriminatedUnion('status', [
 ])
 export type SourceFetchState = z.infer<typeof SourceFetchStateSchema>
 
+// --- Generación con IA (SONA-38) ------------------------------------------------------
+
+/**
+ * Lo que se puede pedir a la IA en la ficha de un cover, cada cosa con su canal:
+ * - `chords` (`songs:generateChords`): acordes por secciones (H-033).
+ * - `context` (`songs:generateContext`): los tres textos de contexto (H-035).
+ * - `fill` (`songs:fillWithAi`): todo lo anterior más tonalidad, tempo y compás,
+ *   solo en covers introducidos a mano (H-022 CA2).
+ */
+export const AI_GENERATION_KINDS = ['chords', 'context', 'fill'] as const
+export type AiGenerationKind = (typeof AI_GENERATION_KINDS)[number]
+
+/** Datos que puede rellenar cada generación (para saber qué secciones están «generando»). */
+export const AI_GENERATION_FIELDS = {
+  chords: ['chords'],
+  context: ['context.about', 'context.composition', 'context.trivia'],
+  fill: [
+    'key',
+    'tempo',
+    'timeSignature',
+    'chords',
+    'context.about',
+    'context.composition',
+    'context.trivia'
+  ]
+} as const satisfies Record<AiGenerationKind, readonly SheetFieldName[]>
+
+/** Una generación en marcha. */
+export const AiGenerationSchema = z.object({
+  kind: z.enum(AI_GENERATION_KINDS),
+  startedAt: z.iso.datetime()
+})
+export type AiGeneration = z.infer<typeof AiGenerationSchema>
+
 /**
  * Ficha completa: salida de `songs:getSheet`, `songs:fetchSheetFacts`,
  * `songs:selectFieldValue`, `songs:editFieldValue`, `songs:removeFieldEdit`,
- * `songs:setFieldValueVerified` y `songs:updateHeader`, y payload de
- * `songs:sheetChanged`.
+ * `songs:setFieldValueVerified`, `songs:updateHeader`, `songs:generateChords`,
+ * `songs:generateContext` y `songs:fillWithAi`, y payload de `songs:sheetChanged`.
  */
 export const SongSheetSchema = z.object({
   song: SheetSongSchema,
   fields: SheetFieldsSchema,
   /** Arreglos de la canción (H-030 CA4), en el orden de la librería. En M1, vacío. */
   arrangements: z.array(LibraryArrangementSchema),
-  sourceFetch: SourceFetchStateSchema
+  sourceFetch: SourceFetchStateSchema,
+  /**
+   * Generaciones con IA en marcha (como mucho una de cada tipo); vacío si no hay
+   * ninguna. No se guarda: si Sona se cierra a mitad, se pierde.
+   */
+  aiGenerations: z.array(AiGenerationSchema)
 })
 export type SongSheet = z.infer<typeof SongSheetSchema>
 
@@ -260,6 +306,17 @@ export const SelectFieldValueInputSchema = z.strictObject({
   valueId: z.uuid()
 })
 export type SelectFieldValueInput = z.infer<typeof SelectFieldValueInputSchema>
+
+/**
+ * Pedir algo a la IA (`songs:generateChords`, `songs:generateContext`,
+ * `songs:fillWithAi`). `confirmedExpensive`: la autora ya ha aceptado el aviso de
+ * acción cara (ADR 0006 D1 paso 3).
+ */
+export const GenerateWithAiInputSchema = z.strictObject({
+  songId: z.uuid(),
+  confirmedExpensive: z.boolean().optional()
+})
+export type GenerateWithAiInput = z.infer<typeof GenerateWithAiInputSchema>
 
 // --- Corregir la ficha (SONA-36, H-032) ----------------------------------------------
 
@@ -333,15 +390,18 @@ export type LyricsInput = z.infer<typeof LyricsInputSchema>
 /**
  * Datos de la ficha que la autora puede editar (H-032 CA1) y el esquema de lo
  * que introduce en cada uno: los mismos que al crear una composición (H-021).
- * Acordes, estructura y ámbito se añadirán aquí con sus historias, sin cambiar
- * la forma del canal.
+ * Estructura y ámbito se añadirán aquí con sus historias, sin cambiar la forma
+ * del canal.
  */
 export const EDITABLE_FIELD_INPUT_SCHEMAS = {
   key: KeySignatureInputSchema,
   tempo: TempoInputSchema,
   timeSignature: TimeSignatureInputSchema,
+  chords: ChordsInputSchema,
   lyrics: LyricsInputSchema,
-  'context.about': ContextTextInputSchema
+  'context.about': ContextTextInputSchema,
+  'context.composition': ContextTextInputSchema,
+  'context.trivia': ContextTextInputSchema
 } as const satisfies Partial<Record<SheetFieldName, z.ZodType>>
 
 export type EditableSheetField = keyof typeof EDITABLE_FIELD_INPUT_SCHEMAS
@@ -376,8 +436,11 @@ export const EditFieldValueInputSchema = z.discriminatedUnion('field', [
   editFieldValueOption('key'),
   editFieldValueOption('tempo'),
   editFieldValueOption('timeSignature'),
+  editFieldValueOption('chords'),
   editFieldValueOption('lyrics'),
-  editFieldValueOption('context.about')
+  editFieldValueOption('context.about'),
+  editFieldValueOption('context.composition'),
+  editFieldValueOption('context.trivia')
 ])
 export type EditFieldValueInput = z.infer<typeof EditFieldValueInputSchema>
 

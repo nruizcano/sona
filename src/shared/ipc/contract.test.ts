@@ -195,6 +195,31 @@ const SHEET: SongSheet = {
     ],
     tempo: [{ ...SHEET_KEY_VALUE, value: { bpm: 72 }, provenance: { kind: 'user' } }],
     timeSignature: [],
+    chords: [
+      {
+        ...SHEET_KEY_VALUE,
+        value: {
+          sections: [
+            {
+              type: 'verse',
+              occurrence: 1,
+              key: null,
+              progression: '| Bb . Gm . | [ | Cm | F7 | ] x2',
+              confidence: 'medium'
+            },
+            {
+              type: 'solo',
+              occurrence: 1,
+              key: { tonic: 'Eb', mode: 'major' },
+              progression: null,
+              confidence: 'low'
+            }
+          ]
+        },
+        provenance: { kind: 'ai', model: 'claude-sonnet-5-5' },
+        confidence: 0.6
+      }
+    ],
     lyrics: [
       {
         ...SHEET_KEY_VALUE,
@@ -222,14 +247,17 @@ const SHEET: SongSheet = {
         ],
         locale: 'es'
       }
-    ]
+    ],
+    'context.composition': [],
+    'context.trivia': []
   },
   arrangements: [],
   sourceFetch: {
     status: 'done',
     completedAt: '2026-12-07T10:00:05.000Z',
     failures: [{ source: 'GetSongBPM', code: 'NO_API_KEY', retryAfterMs: null }]
-  }
+  },
+  aiGenerations: []
 }
 
 const SHEET_ORIGINAL: SongSheet = {
@@ -243,7 +271,16 @@ const SHEET_ORIGINAL: SongSheet = {
     mbid: null,
     musicBrainzUrl: null
   },
-  fields: { key: [], tempo: [], timeSignature: [], lyrics: [], 'context.about': [] },
+  fields: {
+    key: [],
+    tempo: [],
+    timeSignature: [],
+    chords: [],
+    lyrics: [],
+    'context.about': [],
+    'context.composition': [],
+    'context.trivia': []
+  },
   arrangements: [
     {
       id: ARRANGEMENT_ID,
@@ -253,11 +290,13 @@ const SHEET_ORIGINAL: SongSheet = {
       updatedAt: '2026-12-08T09:30:00.000Z'
     }
   ],
-  sourceFetch: { status: 'notApplicable' }
+  sourceFetch: { status: 'notApplicable' },
+  aiGenerations: []
 }
 
 const SHEET_FETCHING: SongSheet = {
   ...SHEET,
+  aiGenerations: [{ kind: 'context', startedAt: '2026-12-07T10:00:00.000Z' }],
   sourceFetch: {
     status: 'fetching',
     startedAt: '2026-12-07T10:00:00.000Z',
@@ -266,12 +305,50 @@ const SHEET_FETCHING: SongSheet = {
   }
 }
 
+/** Los tres canales que piden algo a la IA tienen la misma entrada y salida (SONA-38). */
+const generateWithAi = () => ({
+  validInputs: [
+    { songId: SONG_ID },
+    { songId: SONG_ID, confirmedExpensive: true },
+    { songId: SONG_ID, confirmedExpensive: false }
+  ],
+  invalidInputs: [
+    undefined,
+    {},
+    { songId: 'abc' },
+    { id: SONG_ID },
+    { songId: SONG_ID, confirmedExpensive: 'true' },
+    { songId: SONG_ID, model: 'claude-opus-5-5' }
+  ],
+  validOutputs: [SHEET, SHEET_FETCHING],
+  invalidOutputs: SHEET_INVALID
+})
+
 /** Fichas que main nunca debe devolver. */
 const SHEET_INVALID: unknown[] = [
   undefined,
   null,
   {},
   { ...SHEET, sourceFetch: { status: 'pending' } },
+  { ...SHEET, aiGenerations: undefined },
+  { ...SHEET, aiGenerations: [{ kind: 'lyrics', startedAt: '2026-12-07T10:00:00.000Z' }] },
+  // Progresión que no cumple la gramática.
+  {
+    ...SHEET,
+    fields: {
+      ...SHEET.fields,
+      chords: [
+        {
+          ...SHEET.fields.chords[0],
+          value: {
+            sections: [
+              { type: 'verse', occurrence: 1, key: null, progression: '| Hm |', confidence: null }
+            ]
+          }
+        }
+      ]
+    }
+  },
   { ...SHEET, sourceFetch: { status: 'done', completedAt: '7/12/2026', failures: [] } },
   {
     ...SHEET,
@@ -991,6 +1068,18 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       { songId: SONG_ID, field: 'timeSignature', value: { beats: 6, beatType: 8 } },
       { songId: SONG_ID, field: 'context.about', value: { text: 'Trata de…\n\nOtro párrafo.' } },
       { songId: SONG_ID, field: 'context.about', value: { text: 'x'.repeat(20_000) } },
+      { songId: SONG_ID, field: 'context.composition', value: { text: 'La escribió en…' } },
+      { songId: SONG_ID, field: 'context.trivia', value: { text: 'Una\nOtra' } },
+      {
+        songId: SONG_ID,
+        field: 'chords',
+        value: {
+          sections: [
+            { type: 'verse', key: null, progression: '| C . G . | % |' },
+            { type: 'bridge', key: { tonic: 'D', mode: 'major' }, progression: null }
+          ]
+        }
+      },
       // Letra pegada (SONA-37): texto plano con saltos de línea (CRLF se normaliza) o instrumental.
       { songId: SONG_ID, field: 'lyrics', value: { instrumental: false, text: 'La la la' } },
       {
@@ -1022,6 +1111,17 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       // Dato desconocido o que aún no se edita aquí.
       { songId: SONG_ID, field: 'mood', value: { bpm: 72 } },
       { songId: SONG_ID, field: 'chords', value: { text: 'C G Am F' } },
+      { songId: SONG_ID, field: 'chords', value: { sections: [] } },
+      ...[
+        { type: 'verse', key: null, progression: '| Lam |' },
+        { type: 'verse', key: null, progression: '' },
+        { type: 'estrofa', key: null, progression: '| C |' },
+        { type: 'verse', key: { tonic: 'G#', mode: 'major' }, progression: '| C |' },
+        { type: 'verse', progression: '| C |' },
+        // Los pone main.
+        { type: 'verse', key: null, progression: '| C |', occurrence: 1 },
+        { type: 'verse', key: null, progression: '| C |', confidence: 'high' }
+      ].map((section) => ({ songId: SONG_ID, field: 'chords', value: { sections: [section] } })),
       // Letra: falta el discriminante, vacía, demasiado larga, control, claves de más.
       { songId: SONG_ID, field: 'lyrics', value: { text: 'La la la' } },
       { songId: SONG_ID, field: 'lyrics', value: { instrumental: 'false', text: 'La' } },
@@ -1078,13 +1178,15 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
     validInputs: [
       { songId: SONG_ID, field: 'key' },
       { songId: SONG_ID, field: 'lyrics' },
-      { songId: SONG_ID, field: 'context.about' }
+      { songId: SONG_ID, field: 'chords' },
+      { songId: SONG_ID, field: 'context.about' },
+      { songId: SONG_ID, field: 'context.trivia' }
     ],
     invalidInputs: [
       undefined,
       {},
       { songId: SONG_ID },
-      { songId: SONG_ID, field: 'chords' },
+      { songId: SONG_ID, field: 'structure' },
       { songId: SONG_ID, field: 'mood' },
       { songId: 'abc', field: 'key' },
       { songId: SONG_ID, field: 'key', valueId: VALUE_ID }
@@ -1135,6 +1237,23 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
     ],
     validOutputs: [SHEET, SHEET_ORIGINAL],
     invalidOutputs: SHEET_INVALID
+  },
+  'songs:generateChords': generateWithAi(),
+  'songs:generateContext': generateWithAi(),
+  'songs:fillWithAi': generateWithAi(),
+  'songs:getAiCost': {
+    validInputs: [{ id: SONG_ID }],
+    invalidInputs: [undefined, {}, { id: 'abc' }, { songId: SONG_ID }],
+    validOutputs: [
+      { totalUsd: 0, totalEur: 0, calls: 0 },
+      { totalUsd: 0.12, totalEur: 0.11, calls: 2 }
+    ],
+    invalidOutputs: [
+      undefined,
+      {},
+      { totalUsd: 0.1, calls: 1 },
+      { totalUsd: -1, totalEur: 0, calls: 0 }
+    ]
   },
   'backups:list': {
     validInputs: [undefined],
