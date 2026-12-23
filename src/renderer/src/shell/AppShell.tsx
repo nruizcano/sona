@@ -7,7 +7,7 @@ import { Sidebar } from './Sidebar'
  * Al cambiar de ruta, lleva el foco al `<h1>` de la pantalla nueva (o a
  * `<main>` si no hay) y el *scroll* de `<main>` arriba (ADR 0015 D5).
  * - En la primera carga no mueve el foco. Las redirecciones del arranque
- *   (`/` → `/library`, con `replace`) cuentan como primera carga.
+ *   (`/settings` → `/settings/piano`, con `replace`) cuentan como primera carga.
  * - Después, cualquier cambio de ruta lo mueve, también los que solo cambian
  *   un parámetro (de una sección de Ajustes a otra).
  * - Si la pantalla marca otro destino con `data-route-focus`, va a él: al cerrar

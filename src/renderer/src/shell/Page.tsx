@@ -17,6 +17,8 @@ export interface PageProps {
    * elemento no cambia, para no perder el foco ni la posición.
    */
   secondary?: boolean
+  /** Título centrado (Inicio, SONA-55). */
+  centered?: boolean
   children?: ReactNode
   className?: string
 }
@@ -32,6 +34,7 @@ export function Page({
   actions,
   titleRef,
   secondary = false,
+  centered = false,
   children,
   className
 }: PageProps): React.JSX.Element {
@@ -41,7 +44,12 @@ export function Page({
   // pierde el foco.
   return (
     <div className={clsx('mx-auto flex w-full max-w-3xl flex-col gap-6 p-6', className)}>
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div
+        className={clsx(
+          'flex flex-wrap items-center gap-4',
+          centered ? 'justify-center text-center' : 'justify-between'
+        )}
+      >
         <h1
           ref={titleRef}
           tabIndex={-1}

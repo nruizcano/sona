@@ -4,6 +4,7 @@ import type { shell as esShell } from '../es/shell'
 export const shell = {
   nav: {
     label: 'Main',
+    home: 'Home',
     library: 'My library',
     newSong: 'New',
     settings: 'Settings',

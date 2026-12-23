@@ -2,6 +2,7 @@ import type { CatalogShape } from '@shared/i18n/catalog'
 import type { es } from '../es'
 import { common } from './common'
 import { errors } from './errors'
+import { home } from './home'
 import { library } from './library'
 import { newSong } from './newSong'
 import { settings } from './settings'
@@ -17,6 +18,7 @@ import { uiCatalog } from './uiCatalog'
 export const enGB = {
   common,
   errors,
+  home,
   library,
   newSong,
   settings,

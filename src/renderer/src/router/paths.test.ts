@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS_SECTION, isSettingsSection, paths, SETTINGS_SECTIONS }
 
 describe('paths (ADR 0015 D3)', () => {
   it('construye las rutas sin cadenas sueltas', () => {
+    expect(paths.home()).toBe('/')
     expect(paths.library()).toBe('/library')
     expect(paths.newSong()).toBe('/new')
     expect(paths.song('3f0c')).toBe('/library/songs/3f0c')

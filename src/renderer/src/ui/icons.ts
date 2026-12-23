@@ -10,6 +10,7 @@ export {
   ClipboardPaste,
   Download,
   FilePlus,
+  House,
   LibraryBig,
   Palette,
   Pencil,

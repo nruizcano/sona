@@ -224,6 +224,17 @@
     transparent 75%
   );
 
+  /* Halo de fondo de Inicio, detrás del buscador (SONA-55). */
+  --sona-gradient-halo: radial-gradient(
+    ellipse 60% 24rem at 50% calc(50% - 5rem),
+    light-dark(
+        color-mix(in oklch, var(--sona-palette-8) 18%, transparent),
+        color-mix(in oklch, var(--sona-palette-4) 42%, transparent)
+      )
+      0%,
+    transparent 100%
+  );
+
   /* ── Iconos (D12) ────────────────────────────────────────────────────────── */
   --sona-icon-stroke: 1.5;
 
@@ -318,6 +329,7 @@
   --sona-gradient-accent: none;
   --sona-gradient-surface: none;
   --sona-gradient-card: none;
+  --sona-gradient-halo: none;
   --sona-icon-stroke: 2;
 }
 
