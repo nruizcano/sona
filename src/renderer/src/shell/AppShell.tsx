@@ -10,6 +10,9 @@ import { Sidebar } from './Sidebar'
  *   (`/` → `/library`, con `replace`) cuentan como primera carga.
  * - Después, cualquier cambio de ruta lo mueve, también los que solo cambian
  *   un parámetro (de una sección de Ajustes a otra).
+ * - Si la pantalla marca otro destino con `data-route-focus`, va a él: al cerrar
+ *   una ficha, a su canción en la lista (SONA-54). El `<h1>` de una pantalla
+ *   secundaria (`Page`, con `aria-level`) no cuenta.
  */
 function useFocusOnRouteChange(mainRef: RefObject<HTMLElement | null>): void {
   const { pathname } = useLocation()
@@ -25,9 +28,16 @@ function useFocusOnRouteChange(mainRef: RefObject<HTMLElement | null>): void {
 
     const main = mainRef.current
     if (!main) return
-    const heading = main.querySelector<HTMLElement>('h1')
-    ;(heading ?? main).focus({ preventScroll: true })
     main.scrollTop = 0
+    const marked = main.querySelector<HTMLElement>('[data-route-focus]')
+    if (marked) {
+      // La lista conserva su posición; solo se mueve si la canción no se ve.
+      marked.focus({ preventScroll: true })
+      marked.scrollIntoView?.({ block: 'nearest' })
+      return
+    }
+    const heading = main.querySelector<HTMLElement>('h1:not([aria-level])')
+    ;(heading ?? main).focus({ preventScroll: true })
   }, [pathname, navigationType, mainRef])
 }
 

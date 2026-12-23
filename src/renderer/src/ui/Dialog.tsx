@@ -43,14 +43,18 @@ function ConfirmPopup({
   confirmLabel,
   cancelLabel,
   tone = 'danger',
-  onConfirm
-}: ConfirmContentProps & { onConfirm: () => void }): React.JSX.Element {
+  onConfirm,
+  restoreFocus
+}: ConfirmContentProps & {
+  onConfirm: () => void
+  restoreFocus?: () => boolean
+}): React.JSX.Element {
   const { t } = useTranslation('ui')
   const cancelRef = useRef<HTMLButtonElement>(null)
   return (
     <AlertDialog.Portal>
       <AlertDialog.Backdrop className={BACKDROP} />
-      <AlertDialog.Popup className={POPUP} initialFocus={cancelRef}>
+      <AlertDialog.Popup className={POPUP} initialFocus={cancelRef} finalFocus={restoreFocus}>
         <AlertDialog.Title className={TITLE}>{title}</AlertDialog.Title>
         <AlertDialog.Description>{description}</AlertDialog.Description>
         <div className="flex flex-wrap justify-end gap-control-gap">
@@ -103,6 +107,8 @@ export interface ControlledConfirmDialogProps extends ConfirmContentProps {
   onConfirm: () => void
   /** Cancelar, `Escape` o clic fuera. */
   onCancel: () => void
+  /** `false` si al cerrarse el foco no debe volver a donde estaba (se cambia de pantalla). */
+  restoreFocus?: () => boolean
 }
 
 /**

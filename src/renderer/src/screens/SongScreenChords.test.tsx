@@ -45,6 +45,7 @@ async function openSheet(sheet: SongSheet, overrides: Partial<Songs> = {}) {
   const editFieldValue = vi.fn<Songs['editFieldValue']>(() => Promise.resolve(ok(sheet)))
   const songs = {
     getSheet: () => Promise.resolve(ok(sheet)),
+    list: () => Promise.resolve(ok({ songs: [] })),
     onSheetChanged: () => () => undefined,
     getAiCost: noAiCost,
     editFieldValue,

@@ -6,6 +6,10 @@ export const library = {
   newSong: 'New song',
   loading: 'Loading your songs…',
   songsLabel: 'Songs',
+  regions: {
+    list: 'Song list',
+    sheet: 'Song sheet'
+  },
   deleted: '“{{title}}” has been deleted.',
   error: {
     title: 'Your library could not be loaded.',

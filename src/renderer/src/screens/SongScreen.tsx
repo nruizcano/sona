@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { SongIdInputSchema } from '@shared/domain/song'
 import { AI_GENERATION_FIELDS, type SongSheet } from '@shared/domain/songSheet'
 import { useFormatters } from '../i18n/format'
@@ -26,7 +26,7 @@ import {
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { ExternalLink } from '../ui/ExternalLink'
-import { Pencil, RefreshCw } from '../ui/icons'
+import { Pencil, RefreshCw, X } from '../ui/icons'
 import { LightLoader } from '../ui/LightLoader'
 
 /** Los ids de canción son UUID (ADR 0002): con otra cosa no se pregunta a `main`. */
@@ -317,6 +317,9 @@ function useSheetAnnouncement(
  * El `<h1>` está desde el principio y es siempre el mismo elemento (un solo
  * `Page`, ADR 0015 D5). La canción recién creada (estado de navegación) se
  * pinta al instante mientras llega la ficha.
+ *
+ * Se ve junto a la lista de Mi librería (`LibraryLayout`, SONA-54), con "Cerrar
+ * ficha" en la cabecera.
  */
 export function SongScreen(): React.JSX.Element {
   const { t } = useTranslation('song')
@@ -330,6 +333,7 @@ export function SongScreen(): React.JSX.Element {
   const open = useSongSheets((state) => state.open)
   const load = useSongSheets((state) => state.load)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const navigate = useNavigate()
 
   useEffect(() => (valid ? open(songId) : undefined), [open, songId, valid])
 
@@ -341,6 +345,13 @@ export function SongScreen(): React.JSX.Element {
     titleRef.current?.focus()
     void load(songId)
   }
+
+  // La lista está al lado (o debajo, si no caben las dos): cerrar vuelve a ella.
+  const close = (
+    <Button icon={X} onClick={() => void navigate(paths.library())}>
+      {t('close')}
+    </Button>
+  )
 
   // Una sola región viva, montada desde el principio (si no, no se anuncia).
   const liveRegion = (
@@ -355,6 +366,7 @@ export function SongScreen(): React.JSX.Element {
         <Page
           title={preview?.title ?? t('loadingTitle')}
           titleRef={titleRef}
+          actions={close}
           className="wrap-break-word"
         >
           {preview && <SongHeader song={preview} />}
@@ -364,7 +376,12 @@ export function SongScreen(): React.JSX.Element {
       )
     case 'ready':
       return (
-        <Page title={view.sheet.song.title} titleRef={titleRef} className="wrap-break-word">
+        <Page
+          title={view.sheet.song.title}
+          titleRef={titleRef}
+          actions={close}
+          className="wrap-break-word"
+        >
           <SheetAnnouncerContext value={announce}>
             <EditableSongHeader sheet={view.sheet} />
             <SourceFetchBar sheet={view.sheet} entry={entry} />
@@ -375,14 +392,14 @@ export function SongScreen(): React.JSX.Element {
       )
     case 'notFound':
       return (
-        <Page title={t('notFound.title')} titleRef={titleRef}>
+        <Page title={t('notFound.title')} titleRef={titleRef} actions={close}>
           <p>{t('notFound.text')}</p>
           <LibraryLink />
         </Page>
       )
     case 'error':
       return (
-        <Page title={t('error.title')} titleRef={titleRef}>
+        <Page title={t('error.title')} titleRef={titleRef} actions={close}>
           <Alert tone="danger" action={<Button onClick={retry}>{t('error.retry')}</Button>}>
             {errorMessage(view.error).text}
           </Alert>

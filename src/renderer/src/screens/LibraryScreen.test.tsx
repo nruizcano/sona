@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Library, LibrarySong } from '@shared/domain/library'
 import { expectNoAxeViolations } from '../test/axe'
@@ -539,9 +539,13 @@ describe('P1 Mi librería: filtros y búsqueda (SONA-26, H-011)', () => {
 
     await user.click(screen.getByRole('link', { name: 'Nana para Lucía' }))
     expect(router.state.location.pathname).toBe(`/library/songs/${ORIGINAL_ID}`)
+    // La lista sigue al lado de la ficha, con sus filtros (SONA-54).
+    expect(screen.getByRole('searchbox')).toHaveValue('nana')
+
+    await act(() => router.navigate('/new'))
     expect(screen.queryByRole('search')).not.toBeInTheDocument()
 
-    await router.navigate('/library')
+    await act(() => router.navigate('/library'))
     await screen.findByRole('list', { name: 'Canciones' })
     expect(screen.getByRole('searchbox')).toHaveValue('nana')
     expect(screen.getByRole('combobox', { name: 'Tipo' })).toHaveValue('original')

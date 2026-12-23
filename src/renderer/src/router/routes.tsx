@@ -1,5 +1,5 @@
 import { Navigate, type RouteObject } from 'react-router'
-import { LibraryScreen } from '../screens/LibraryScreen'
+import { LibraryLayout } from '../screens/LibraryLayout'
 import { NewSongScreen } from '../screens/NewSongScreen'
 import { NotFoundScreen } from '../screens/NotFoundScreen'
 import { SongScreen } from '../screens/SongScreen'
@@ -27,7 +27,7 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
  * (`renderWithRouter`) y `router.ts`. Una sola ruta raíz con el armazón; las
  * pantallas son hijas. Un `ErrorBoundary` sin ruta recoge los fallos de las
  * pantallas sin quitar la barra lateral; el de la raíz, los del armazón.
- * P3 (`/library/songs/:songId`) es por ahora la ficha mínima (SONA-24). P4
+ * P3 (`/library/songs/:songId`) es hija de la librería y se ve a su lado. P4
  * (`/library/arrangements/:arrangementId`, M2, `lazy`) se añade con su ticket.
  */
 export const routes: RouteObject[] = [
@@ -40,9 +40,15 @@ export const routes: RouteObject[] = [
         ErrorBoundary: PageError,
         children: [
           { index: true, element: <Navigate to={paths.library()} replace /> },
-          { path: ROUTE_PATTERNS.library, Component: LibraryScreen },
+          {
+            // La ficha se ve junto a la lista (SONA-54): es su ruta hija.
+            path: ROUTE_PATTERNS.library,
+            Component: LibraryLayout,
+            children: [
+              { ErrorBoundary: PageError, path: ROUTE_PATTERNS.song, Component: SongScreen }
+            ]
+          },
           { path: ROUTE_PATTERNS.newSong, Component: NewSongScreen },
-          { path: ROUTE_PATTERNS.song, Component: SongScreen },
           {
             path: ROUTE_PATTERNS.settingsRoot,
             element: <Navigate to={paths.settings(DEFAULT_SETTINGS_SECTION)} replace />

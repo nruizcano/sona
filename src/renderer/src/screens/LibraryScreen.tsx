@@ -24,6 +24,13 @@ import { Card } from '../ui/Card'
 import { Icon } from '../ui/Icon'
 import { Plus } from '../ui/icons'
 
+export interface LibraryScreenProps {
+  /** Canción cuya ficha está abierta al lado (SONA-54), si la hay. */
+  openSongId?: string
+  /** Canción a la que vuelve el foco al cerrar su ficha. */
+  returnFocusTo?: string
+}
+
 /** Enlace con aspecto de botón principal a P2 Nueva canción. */
 function NewSongLink({ children }: { children: string }): React.JSX.Element {
   return (
@@ -60,7 +67,11 @@ const RESULTS_ANNOUNCE_DELAY_MS = 500
  * "Limpiar filtros" deja la búsqueda y los filtros (no el orden) como estaban y
  * lleva el foco a la búsqueda.
  */
-function FilteredSongList({ library }: { library: Library }): React.JSX.Element {
+function FilteredSongList({
+  library,
+  openSongId,
+  returnFocusTo
+}: { library: Library } & LibraryScreenProps): React.JSX.Element {
   const { t } = useTranslation('library')
   const filters = useLibraryFilters((state) => state.filters)
   const update = useLibraryFilters((state) => state.update)
@@ -100,6 +111,9 @@ function FilteredSongList({ library }: { library: Library }): React.JSX.Element 
               song={song}
               arrangements={arrangements}
               hiddenArrangements={hiddenArrangements}
+              nested={openSongId !== undefined}
+              selected={song.id === openSongId}
+              routeFocus={song.id === returnFocusTo}
             />
           ))}
         </ul>
@@ -119,14 +133,24 @@ const DELETED_NOTICE_DELAY_MS = 100
 /**
  * Aviso de que se acaba de borrar una canción (SONA-50), con el título que llega
  * por el estado de navegación. Se borra del historial al leerlo: al volver a la
- * librería más tarde no sale otra vez.
+ * librería más tarde no sale otra vez. También se quita al abrir otra ficha.
  */
-function DeletedNotice(): React.JSX.Element | null {
+function DeletedNotice({ dismissed }: { dismissed: boolean }): React.JSX.Element | null {
   const { t } = useTranslation('library')
   const { pathname, state } = useLocation() as { pathname: string; state: unknown }
   const navigate = useNavigate()
-  const [title] = useState(() => deletedTitleFrom(state))
+  const [title, setTitle] = useState<string | null>(null)
   const [visible, setVisible] = useState(false)
+  // La librería sigue montada mientras se borra desde la ficha (SONA-54): el
+  // título llega con la navegación, no al montarse.
+  const incoming = deletedTitleFrom(state)
+  if (incoming !== null && incoming !== title) {
+    setTitle(incoming)
+    setVisible(false)
+  } else if (dismissed && title !== null) {
+    setTitle(null)
+    setVisible(false)
+  }
 
   useEffect(() => {
     if (deletedTitleFrom(state) !== null) void navigate(pathname, { replace: true, state: null })
@@ -159,7 +183,10 @@ function DeletedNotice(): React.JSX.Element | null {
  * `Page`, ADR 0015 D5). Al reintentar tras un error, el foco vuelve al `<h1>`
  * para no perderse cuando desaparece el botón.
  */
-export function LibraryScreen(): React.JSX.Element {
+export function LibraryScreen({
+  openSongId,
+  returnFocusTo
+}: LibraryScreenProps): React.JSX.Element {
   const { t } = useTranslation('library')
   const errorMessage = useErrorMessage()
   const view = useSongs((state) => state.library)
@@ -199,7 +226,15 @@ export function LibraryScreen(): React.JSX.Element {
       )
       break
     case 'ready':
-      content = hasSongs ? <FilteredSongList library={view.library} /> : <EmptyLibrary />
+      content = hasSongs ? (
+        <FilteredSongList
+          library={view.library}
+          openSongId={openSongId}
+          returnFocusTo={returnFocusTo}
+        />
+      ) : (
+        <EmptyLibrary />
+      )
       break
   }
 
@@ -207,9 +242,10 @@ export function LibraryScreen(): React.JSX.Element {
     <Page
       title={t('title')}
       titleRef={titleRef}
+      secondary={openSongId !== undefined}
       actions={hasSongs ? <NewSongLink>{t('newSong')}</NewSongLink> : undefined}
     >
-      <DeletedNotice />
+      <DeletedNotice dismissed={openSongId !== undefined} />
       {content}
     </Page>
   )

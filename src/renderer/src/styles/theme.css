@@ -144,6 +144,33 @@
   background-image: var(--sona-gradient-surface);
 }
 
+/*
+ * Tarjeta que se puede pulsar entera (SONA-54): al pasar el ratón o llegar con
+ * el teclado aparece un degradado de luz bajo el contenido. Decorativo: `none`
+ * en alto contraste y con los temas de contraste de Windows.
+ */
+@utility light-card {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-image: var(--sona-gradient-card);
+    opacity: 0;
+    transition: opacity var(--sona-duration-slow) var(--sona-ease-standard);
+    @media (forced-colors: active) {
+      background-image: none;
+    }
+  }
+  &:hover::before,
+  &:has(:focus-visible)::before {
+    opacity: 1;
+  }
+}
+
 /* Duraciones de los tokens (valen 0 s con movimiento reducido). */
 @utility duration-fast {
   transition-duration: var(--sona-duration-fast);

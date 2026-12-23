@@ -213,6 +213,17 @@
     transparent 60%
   );
 
+  /* Luz de una tarjeta al pasar por ella (SONA-54): como el resplandor de fondo, más visible. */
+  --sona-gradient-card: radial-gradient(
+    circle at 100% 0%,
+    light-dark(
+        color-mix(in oklch, var(--sona-palette-7) 16%, transparent),
+        color-mix(in oklch, var(--sona-palette-3) 34%, transparent)
+      )
+      0%,
+    transparent 75%
+  );
+
   /* ── Iconos (D12) ────────────────────────────────────────────────────────── */
   --sona-icon-stroke: 1.5;
 
@@ -306,6 +317,7 @@
   --sona-glow-focus: none;
   --sona-gradient-accent: none;
   --sona-gradient-surface: none;
+  --sona-gradient-card: none;
   --sona-icon-stroke: 2;
 }
 
