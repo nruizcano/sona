@@ -64,7 +64,7 @@ flowchart LR
 - **Estados:**
   - Vacía: mensaje de bienvenida y "Crea tu primera canción".
   - Sin resultados, con "Limpiar filtros".
-  - Cargando.
+  - Cargando (solo la primera vez; después se ve la lista anterior mientras se actualiza).
 - **Regla:** al guardar la primera edición de una partitura importada, su origen pasa a "arreglo".
 
 ## P2. Nueva partitura o importar (M1; importar en M2)
@@ -72,7 +72,7 @@ flowchart LR
 - **Propósito:** dar de alta una canción o un arreglo nuevo.
 - **Paso 1. ¿Qué vas a crear?** Cover, composición o importar (MusicXML o MIDI, M2).
 - **Cover:**
-  - Buscar por título o artista y elegir un resultado (título, artista, álbum, año).
+  - Buscar por título o artista y elegir un resultado (título, artista, álbum, año). La versión original de estudio sale primero; los directos y otras versiones, después (SONA-51).
   - Si la canción **ya está en la librería** (mismo MBID de MusicBrainz), se ofrece abrir su ficha. Crear **otro arreglo** de ella llega en M2 (SONA-27).
   - Si no aparece, "Introducir a mano".
   - Después se abre la ficha (P3).

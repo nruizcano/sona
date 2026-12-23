@@ -31,6 +31,14 @@
 
 **Criterio de "hecho":** la autora crea la ficha de 5 canciones reales que vaya a versionar. En al menos 4 le ahorra la búsqueda manual, corrigiendo lo que haga falta. Además, conoce el coste real de IA por ficha (sirve para fijar el presupuesto).
 
+> **Prueba con canciones reales (2026-12-23, SONA-51): todavía no se cumple.** Con 4 covers y una composición propia:
+> - **Ahorró la búsqueda:** "Live Forever" (Oasis). La composición propia fue sencilla de introducir, pero no hay nada que buscar.
+> - **No mucho:** "Ya no siento nada" (Alizzz) y "Zombie" (YUNGBLUD): solo salieron la letra y el contexto. GetSongBPM no las tiene y la IA no conocía sus acordes.
+> - **Por confirmar:** "Welcome to the Black Parade" (My Chemical Romance): faltaron los acordes y el ámbito.
+> - **Coste real de la IA por ficha,** con acordes y contexto: entre 0,085 y 0,103 USD.
+>
+> Antes de repetir la prueba: pedir a la IA la tonalidad, el tempo y el compás que falten (SONA-52) y estudiar cómo mejorar los acordes y el ámbito (SONA-53).
+
 ## MVP, parte 2: "Tocar y que quede en partitura"
 
 **Objetivo:** tocar en su piano y obtener una partitura de dos pentagramas que pueda corregir con el ratón, oír y llevar a MuseScore.
