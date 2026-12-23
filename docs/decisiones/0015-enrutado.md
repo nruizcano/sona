@@ -1,6 +1,6 @@
 # 0015 — Enrutado: React Router 8 con router por *hash*
 Estado: aceptada
-Fecha: 2026-12-07 (propuesta y aceptación), 2026-12-08 (actualización: precisión en D4 con las convenciones de Zustand, SONA-49)
+Fecha: 2026-12-07 (propuesta y aceptación), 2026-12-08 (actualización: precisión en D4 con las convenciones de Zustand, SONA-49), 2026-12-23 (precisión en D3, D5 y D6: la ficha junto a la lista, SONA-54)
 
 > Documento del agente `arquitecto`. Ticket SONA-23 (navegación y armazón). Fija la librería de enrutado, el mapa de rutas del MVP, cómo convive con Zustand, la accesibilidad al cambiar de pantalla y cómo se prueba.
 > **Decisión tomada por la autora el 2026-12-07.** Esta ADR la deja por escrito con los detalles que necesitan `front` y `back`.
@@ -113,10 +113,20 @@ Cruza con `docs/accesibilidad.md` (1.3.1, 2.4.2, 2.4.3, 2.4.6, 4.1.3).
 - **`scroll-padding`**: si hay barras fijas dentro de `<main>`, `scroll-padding-top` en el contenedor que hace *scroll* (WCAG 2.4.11).
 - **`ScrollRestoration` no se usa**: el que hace *scroll* es `<main>`, no la ventana, y la vuelta arriba la hace `AppShell`.
 
+> **Precisión (2026-12-23, SONA-54): la ficha se ve junto a la lista.** Las URL no cambian.
+>
+> - **Rutas (D3):** `/library/songs/:songId` es **hija** de `/library`. `LibraryLayout` mantiene montada la lista y pinta la ficha a su lado, así que abrir, cambiar o cerrar una ficha conserva los filtros y la posición.
+> - **Scroll:** en la librería, cada mitad tiene el suyo; `<main>` no se desplaza. En las demás pantallas sigue siendo `<main>`.
+> - **Una pantalla principal:** con la ficha abierta, el `<h1>` y `document.title` son los de la ficha. El título de la lista pasa a nivel 2 (`secondary` en `Page`). Cada mitad es una región con nombre.
+> - **Foco:** al abrir o cambiar de ficha va a su `<h1>`. Al cerrarla va a su canción en la lista: `AppShell` da preferencia al elemento con `data-route-focus`. Si esa canción ya no está (se ha borrado o la ocultan los filtros), va al `<h1>`.
+> - **Si no caben las dos** (menos de 64 rem de ventana, `SPLIT_LAYOUT_MIN_REM`), la ficha ocupa todo el ancho y "Cerrar ficha" vuelve a la lista.
+
 ### D6. Fallos y avisos al salir
 
 - `ErrorBoundary` en la ruta raíz: mensaje traducido y enlace a Mi librería. No muestra la pila al usuario (va a `console.error`).
 - Si P4 necesita avisar de cambios sin guardar al salir (M2), se usa `useBlocker` de `react-router` con un `AlertDialog` (ADR 0014). Lo decide la ADR o el ticket de P4.
+
+> **Precisión (2026-12-23, SONA-54):** la ficha ya avisa así. `UnsavedEditsGuard` usa `useBlocker` y un `AlertDialog` cuando hay una edición empezada en algún `InlineEditForm`. No pregunta al borrar la canción, que ya se ha confirmado. No cubre cerrar la ventana de la app.
 
 ### D7. Tests (ADR 0011)
 

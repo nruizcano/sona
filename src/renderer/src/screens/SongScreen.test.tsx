@@ -96,6 +96,11 @@ afterEach(() => {
   document.title = ''
 })
 
+/** La ficha, sin la lista de canciones que está a su lado (SONA-54). */
+function sheetPanel() {
+  return within(screen.getByRole('region', { name: /Ficha de la canción|Song sheet/ }))
+}
+
 describe('P3 Ficha de canción (SONA-35)', () => {
   it('cover sin consultar: consulta las fuentes al abrir y las secciones se llenan al llegar', async () => {
     const facts = Promise.withResolvers<SheetResult>()
@@ -116,7 +121,11 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     )
 
     // Todas las secciones, en orden, aunque estén vacías (CA1).
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+    expect(
+      sheetPanel()
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.textContent)
+    ).toEqual([
       'Datos musicales',
       'Estructura y acordes',
       'Ámbito de la melodía',
@@ -555,7 +564,11 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     renderWithRouter(PATH, { locale: 'en-GB' })
     await screen.findByRole('heading', { level: 1, name: 'Yesterday' })
 
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+    expect(
+      sheetPanel()
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.textContent)
+    ).toEqual([
       'Musical details',
       'Structure and chords',
       'Melody range',
@@ -580,6 +593,8 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     const h1 = await screen.findByRole('heading', { level: 1, name: 'Yesterday' })
     h1.focus()
 
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Cerrar ficha' })).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('link', { name: /Grabación en MusicBrainz/ })).toHaveFocus()
     await user.tab()

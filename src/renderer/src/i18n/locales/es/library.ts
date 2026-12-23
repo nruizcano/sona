@@ -7,6 +7,11 @@ export const library = {
   newSong: 'Nueva canción',
   loading: 'Cargando tus canciones…',
   songsLabel: 'Canciones',
+  /** Nombres de las dos zonas de la vista partida (SONA-54). */
+  regions: {
+    list: 'Lista de canciones',
+    sheet: 'Ficha de la canción'
+  },
   /** Al volver de la ficha tras borrar la canción (SONA-50). */
   deleted: 'Se ha borrado «{{title}}».',
   error: {

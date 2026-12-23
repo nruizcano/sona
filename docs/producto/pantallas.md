@@ -55,7 +55,7 @@ flowchart LR
   - Orden: última edición, título o artista.
   - En F2, también "Con versión final".
 - **Acciones:**
-  - Abrir la ficha (P3) o un arreglo (P4, M2).
+  - Abrir la ficha (P3) o un arreglo (P4, M2). La ficha se abre pulsando en cualquier parte de la tarjeta, y se ve al lado (SONA-54).
   - Crear una canción o un arreglo nuevos (P2).
   - "Nuevo arreglo de esta canción".
   - Duplicar un arreglo (M2).
@@ -65,6 +65,7 @@ flowchart LR
   - Vacía: mensaje de bienvenida y "Crea tu primera canción".
   - Sin resultados, con "Limpiar filtros".
   - Cargando (solo la primera vez; después se ve la lista anterior mientras se actualiza).
+- **Vista partida (SONA-54):** sin canción elegida, la lista está en el centro. Al elegir una, la lista se desplaza a la izquierda y la ficha entra por la derecha, mitad y mitad. La canción abierta queda marcada, cada mitad se desplaza por su cuenta y los filtros y la posición se conservan. Elegir otra canción cambia solo la ficha. Si no caben las dos (ventana estrecha o texto grande), la ficha ocupa todo el ancho.
 - **Regla:** al guardar la primera edición de una partitura importada, su origen pasa a "arreglo".
 
 ## P2. Nueva partitura o importar (M1; importar en M2)
@@ -93,7 +94,7 @@ flowchart LR
 
 ## P3. Ficha de canción (M1)
 
-- **Propósito:** tener en un solo sitio lo que hoy se busca a mano. Es la pantalla completa al crear. En P4 aparece un resumen en el panel lateral.
+- **Propósito:** tener en un solo sitio lo que hoy se busca a mano. Se ve junto a la lista de Mi librería, también al crear una canción (SONA-54); "Cerrar ficha" vuelve a la lista sola. Si hay una edición sin guardar, avisa antes de cambiar de canción, cerrar la ficha o ir a otra pantalla. En P4 aparece un resumen en el panel lateral.
 - **Contenido:**
   - **Cabecera:** título, artista, álbum, año y duración.
   - **Datos musicales:** tonalidad, tempo y compás (los originales de la canción), cada uno con su procedencia. Si las fuentes no coinciden, se muestran todas.

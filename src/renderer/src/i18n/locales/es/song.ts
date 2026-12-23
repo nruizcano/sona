@@ -6,6 +6,14 @@
 export const song = {
   loadingTitle: 'Cargando canción…',
   loadingSheet: 'Cargando la ficha…',
+  close: 'Cerrar ficha',
+  /** Al salir de la ficha con una edición a medias (SONA-54). */
+  unsaved: {
+    title: '¿Salir sin guardar?',
+    description: 'Hay cambios sin guardar en esta ficha. Si sales ahora, se perderán.',
+    discard: 'Salir sin guardar',
+    keep: 'Seguir editando'
+  },
   original: 'Composición propia',
   header: {
     // Enlace a la grabación de MusicBrainz elegida al crear el cover. Tras

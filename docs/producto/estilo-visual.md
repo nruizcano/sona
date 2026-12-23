@@ -32,6 +32,8 @@ Uso:
   | **Línea de luz** | Guardada para otros sitios |
 
   Las cargas cortas (librería, abrir una ficha, Ajustes) y los botones llevan solo texto.
+- **Tarjetas de canción** (SONA-54): al pasar el ratón o llegar con el teclado aparece un degradado de luz desde la esquina superior derecha (`light-card`). El texto conserva su contraste (5,27:1 como mínimo). En alto contraste no hay degradado; con "Reducir animaciones" aparece sin transición.
+- **Movimiento de la librería** (SONA-54): la lista y la ficha se desplazan juntas, sin aparecer de repente. Con "Reducir animaciones" el cambio es instantáneo.
 - **Modos de la cascada:**
 
   | Modo | Qué se ve |

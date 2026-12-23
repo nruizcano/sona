@@ -19,5 +19,6 @@ export {
   Settings,
   Sparkles,
   Trash2,
-  Unplug
+  Unplug,
+  X
 } from 'lucide-react'

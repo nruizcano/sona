@@ -1,9 +1,16 @@
-import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
+import {
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import type { IpcError } from '@shared/ipc/errors'
 import { useErrorMessage } from '../lib/errorMessages'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
+import { useUnsavedEdit } from './unsavedEdits'
 
 export interface InlineEditFormProps {
   /** Nombre accesible del formulario: dice qué se edita ("Editar tonalidad"). */
@@ -24,6 +31,9 @@ export interface InlineEditFormProps {
  * en su sitio, con Guardar y Cancelar. `Escape` cancela desde cualquier
  * control del formulario. Quien lo usa valida, mueve el foco al abrir y lo
  * devuelve al botón "Editar" al cerrar.
+ *
+ * Cuenta como edición sin guardar (SONA-54) desde que se escribe o elige algo,
+ * o se pulsa uno de sus botones (añadir o mover una sección, pegar la letra…).
  */
 export function InlineEditForm({
   label,
@@ -36,6 +46,8 @@ export function InlineEditForm({
 }: InlineEditFormProps): React.JSX.Element {
   const { t } = useTranslation('song')
   const errorMessage = useErrorMessage()
+  const [dirty, setDirty] = useState(false)
+  useUnsavedEdit(dirty)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
@@ -49,6 +61,11 @@ export function InlineEditForm({
     }
   }
 
+  function handleClick(event: MouseEvent<HTMLFormElement>): void {
+    const button = event.target instanceof Element ? event.target.closest('button') : null
+    if (button && !button.closest('[data-form-actions]')) setDirty(true)
+  }
+
   return (
     // El formulario recibe `Escape` de sus controles (no es interactivo en sí).
     // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions
@@ -57,6 +74,8 @@ export function InlineEditForm({
       aria-label={label}
       onSubmit={handleSubmit}
       onKeyDown={handleKeyDown}
+      onInput={() => setDirty(true)}
+      onClick={handleClick}
       className="flex flex-col gap-4"
     >
       {children}
@@ -65,7 +84,7 @@ export function InlineEditForm({
           {errorMessage(error).text}
         </Alert>
       )}
-      <div className="flex flex-wrap gap-control-gap">
+      <div data-form-actions className="flex flex-wrap gap-control-gap">
         <Button
           type="submit"
           variant="primary"

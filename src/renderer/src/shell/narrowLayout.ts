@@ -11,18 +11,22 @@ export const NARROW_LAYOUT_MAX_REM = 48
 
 const DEFAULT_ROOT_FONT_SIZE_PX = 16
 
-/** `true` si un ancho en píxeles CSS cabe en menos de `NARROW_LAYOUT_MAX_REM`. */
-export function isNarrowLayout(widthPx: number, rootFontSizePx: number): boolean {
+/** `true` si un ancho en píxeles CSS cabe en menos de `maxRem`. */
+export function isNarrowLayout(
+  widthPx: number,
+  rootFontSizePx: number,
+  maxRem = NARROW_LAYOUT_MAX_REM
+): boolean {
   const remPx =
     Number.isFinite(rootFontSizePx) && rootFontSizePx > 0
       ? rootFontSizePx
       : DEFAULT_ROOT_FONT_SIZE_PX
-  return widthPx / remPx < NARROW_LAYOUT_MAX_REM
+  return widthPx / remPx < maxRem
 }
 
-function readNarrow(): boolean {
+function readNarrow(maxRem: number): boolean {
   const fontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
-  return isNarrowLayout(window.innerWidth, fontSize)
+  return isNarrowLayout(window.innerWidth, fontSize, maxRem)
 }
 
 /** Se entera de los cambios de tamaño de ventana y de los `data-*` de apariencia de `<html>`. */
@@ -36,7 +40,7 @@ function subscribe(onChange: () => void): () => void {
   }
 }
 
-/** `true` cuando la ventana es estrecha para el tamaño de texto actual. */
-export function useNarrowLayout(): boolean {
-  return useSyncExternalStore(subscribe, readNarrow)
+/** `true` cuando la ventana es estrecha (menos de `maxRem`) para el tamaño de texto actual. */
+export function useNarrowLayout(maxRem = NARROW_LAYOUT_MAX_REM): boolean {
+  return useSyncExternalStore(subscribe, () => readNarrow(maxRem))
 }

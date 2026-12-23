@@ -4,6 +4,13 @@ import type { song as esSong } from '../es/song'
 export const song = {
   loadingTitle: 'Loading song…',
   loadingSheet: 'Loading the song sheet…',
+  close: 'Close song sheet',
+  unsaved: {
+    title: 'Leave without saving?',
+    description: 'This song sheet has unsaved changes. If you leave now, they will be lost.',
+    discard: 'Leave without saving',
+    keep: 'Keep editing'
+  },
   original: 'Original composition',
   header: {
     musicBrainz: 'Recording on MusicBrainz',

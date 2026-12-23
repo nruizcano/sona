@@ -45,13 +45,21 @@ function Facts({ facts }: { facts: readonly Fact[] }): React.JSX.Element {
   )
 }
 
-function ArrangementItem({ arrangement }: { arrangement: LibraryArrangement }): React.JSX.Element {
+function ArrangementItem({
+  arrangement,
+  nested
+}: {
+  arrangement: LibraryArrangement
+  nested: boolean
+}): React.JSX.Element {
   const { t } = useTranslation('library')
   const keyText = useKeyText()
   // Los arreglos aún no se abren (P4 llega en M2): se muestran sin enlace.
   return (
     <li className="flex flex-col gap-2 border-t-thin border-border pt-3">
-      <h3 className="font-strong wrap-break-word">{arrangement.name}</h3>
+      <h3 aria-level={nested ? 4 : undefined} className="font-strong wrap-break-word">
+        {arrangement.name}
+      </h3>
       <Facts
         facts={[
           { label: t('facts.origin'), value: t(`origins.${arrangement.origin}`) },
@@ -69,6 +77,12 @@ export interface LibrarySongItemProps {
   arrangements?: readonly LibraryArrangement[]
   /** Arreglos que oculta el filtro de origen: se dice debajo de los visibles. */
   hiddenArrangements?: number
+  /** Hay una ficha abierta al lado: los títulos bajan un nivel. */
+  nested?: boolean
+  /** Su ficha es la que está abierta. */
+  selected?: boolean
+  /** Recibe el foco al cambiar de ruta (se acaba de cerrar su ficha). */
+  routeFocus?: boolean
 }
 
 /**
@@ -78,11 +92,18 @@ export interface LibrarySongItemProps {
  * (patrón *disclosure*: `aria-expanded` y `aria-controls`). Con el filtro de
  * origen (SONA-26, H-011), solo se despliegan los que lo cumplen y se dice
  * cuántos quedan ocultos.
+ *
+ * Se puede pulsar la tarjeta entera (SONA-54): el enlace del título se estira
+ * sobre ella y sigue siendo el único enlace para el teclado y los lectores. La
+ * elegida lleva `aria-current` y una marca con borde, no solo color.
  */
 export function LibrarySongItem({
   song,
   arrangements = song.arrangements,
-  hiddenArrangements = 0
+  hiddenArrangements = 0,
+  nested = false,
+  selected = false,
+  routeFocus = false
 }: LibrarySongItemProps): React.JSX.Element {
   const { t } = useTranslation('library')
   const fmt = useFormatters()
@@ -94,10 +115,21 @@ export function LibrarySongItem({
 
   return (
     <li>
-      <Card className="flex flex-col gap-3">
+      <Card className="light-card flex flex-col gap-3">
+        {selected && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-3 start-1 rounded-full border-s-4 border-accent"
+          />
+        )}
         <div className="flex flex-col">
-          <h2 id={titleId} className="text-lg wrap-break-word">
-            <Link to={paths.song(song.id)} className="text-accent underline">
+          <h2 id={titleId} aria-level={nested ? 3 : undefined} className="text-lg wrap-break-word">
+            <Link
+              to={paths.song(song.id)}
+              aria-current={selected || undefined}
+              data-route-focus={routeFocus || undefined}
+              className="text-accent underline after:absolute after:inset-0"
+            >
               {song.title}
             </Link>
           </h2>
@@ -115,7 +147,8 @@ export function LibrarySongItem({
           ]}
         />
         {hasArrangements && (
-          <div className="flex flex-col gap-3">
+          // Por encima del enlace estirado: el botón se pulsa aparte.
+          <div className="relative flex flex-col gap-3">
             <div>
               <Button
                 aria-expanded={expanded}
@@ -129,7 +162,7 @@ export function LibrarySongItem({
             <div id={panelId} hidden={!expanded} className="flex flex-col gap-3">
               <ul className="flex flex-col gap-3">
                 {arrangements.map((arrangement) => (
-                  <ArrangementItem key={arrangement.id} arrangement={arrangement} />
+                  <ArrangementItem key={arrangement.id} arrangement={arrangement} nested={nested} />
                 ))}
               </ul>
               {hiddenArrangements > 0 && (
