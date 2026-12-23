@@ -1,6 +1,6 @@
 # 0015 — Enrutado: React Router 8 con router por *hash*
 Estado: aceptada
-Fecha: 2026-12-07 (propuesta y aceptación), 2026-12-08 (actualización: precisión en D4 con las convenciones de Zustand, SONA-49), 2026-12-23 (precisión en D3, D5 y D6: la ficha junto a la lista, SONA-54)
+Fecha: 2026-12-07 (propuesta y aceptación), 2026-12-08 (actualización: precisión en D4 con las convenciones de Zustand, SONA-49), 2026-12-23 (precisión en D3, D5 y D6: la ficha junto a la lista, SONA-54; y en D3: la app se abre en Inicio, SONA-55)
 
 > Documento del agente `arquitecto`. Ticket SONA-23 (navegación y armazón). Fija la librería de enrutado, el mapa de rutas del MVP, cómo convive con Zustand, la accesibilidad al cambiar de pantalla y cómo se prueba.
 > **Decisión tomada por la autora el 2026-12-07.** Esta ADR la deja por escrito con los detalles que necesitan `front` y `back`.
@@ -70,6 +70,8 @@ Ficheros de `front` en `src/renderer/src/router/`:
 | `/settings/:section` | P7 Ajustes | Secciones: `piano`, `ai`, `appearance`, `language`, `about`; en M2 `metronome` y `export`; en F2 `audio`. Una sección desconocida redirige a `/settings/piano`. La lista vive en `SETTINGS_SECTIONS` (`as const`) y da el tipo `SettingsSection`. |
 | `/ui-catalog` | Página de muestra (ADR 0014 D7) | **Solo en desarrollo** (abajo). |
 | `*` | "No encontrado" | Texto y enlace a Mi librería. |
+
+> **Precisión (2026-12-23, SONA-55, decisión de la autora):** `/` ya no redirige a `/library`: es la pantalla Inicio (`HomeScreen`, `paths.home()`), la primera entrada de la barra y lo que se ve al arrancar. Mi librería sigue en `/library`. Inicio abre `/new` con estado de navegación (`NewSongLocationState`): una búsqueda, que se lanza al entrar, o la pestaña Composición. Como todo estado del historial, se valida al leerlo.
 
 - **Una sola ruta raíz** con `Component: AppShell` (barra lateral + `<main>` con `<Outlet />`) y `ErrorBoundary: RouteError` (fallos de render y rutas no encontradas, con `isRouteErrorResponse`). Todas las pantallas son hijas.
 - **Ids**: son UUID (ADR 0002). Si no existe la canción o el arreglo (borrado, enlace viejo), la pantalla muestra "No se ha encontrado" con enlace a Mi librería; no redirige en silencio.

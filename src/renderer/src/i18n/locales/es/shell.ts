@@ -2,6 +2,7 @@
 export const shell = {
   nav: {
     label: 'Principal',
+    home: 'Inicio',
     library: 'Mi librería',
     newSong: 'Nueva',
     settings: 'Ajustes',

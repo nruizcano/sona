@@ -1,5 +1,6 @@
 import { common } from './common'
 import { errors } from './errors'
+import { home } from './home'
 import { library } from './library'
 import { newSong } from './newSong'
 import { settings } from './settings'
@@ -15,6 +16,7 @@ import { uiCatalog } from './uiCatalog'
 export const es = {
   common,
   errors,
+  home,
   library,
   newSong,
   settings,

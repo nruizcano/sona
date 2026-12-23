@@ -19,7 +19,7 @@ import { Card, ListRow } from '../ui/Card'
 import { ExternalLink } from '../ui/ExternalLink'
 import { TextField } from '../ui/Field'
 import { LightLoader } from '../ui/LightLoader'
-import { validateSongText, type CoverFields } from './songForm'
+import { checkCoverSearch, type CoverFields } from './songForm'
 import { Spoken } from './Spoken'
 import { useCreateSong } from './useCreateSong'
 
@@ -56,6 +56,8 @@ export interface CoverSearchProps {
   onManual: () => void
   /** Enfoca el título al montarse (al volver desde el formulario manual). */
   focusOnMount?: boolean
+  /** Busca lo que ya está escrito al montarse (llega de Inicio, SONA-55). */
+  searchOnMount?: boolean
 }
 
 /**
@@ -75,7 +77,8 @@ export function CoverSearch({
   fields,
   onFieldsChange,
   onManual,
-  focusOnMount = false
+  focusOnMount = false,
+  searchOnMount = false
 }: CoverSearchProps): React.JSX.Element {
   const { t } = useTranslation('newSong')
   const errorMessage = useErrorMessage()
@@ -86,6 +89,7 @@ export function CoverSearch({
   const [createFailure, setCreateFailure] = useState<CreateFailure | null>(null)
   /** Canciones que han resultado estar ya en la librería al intentar crearlas. */
   const [foundInLibrary, setFoundInLibrary] = useState<Readonly<Record<string, string>>>({})
+  const formRef = useRef<HTMLFormElement>(null)
   const titleRef = useRef<HTMLInputElement>(null)
   const artistRef = useRef<HTMLInputElement>(null)
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null)
@@ -94,13 +98,19 @@ export function CoverSearch({
   const resultsHeadingId = useId()
 
   const { title, artist } = fields
-  const titleError = submitted ? validateSongText(title.trim()) : null
-  const trimmedArtist = artist.trim()
-  const artistError = submitted && trimmedArtist !== '' ? validateSongText(trimmedArtist) : null
+  const check = checkCoverSearch(fields)
+  const titleError = submitted ? check.titleError : null
+  const artistError = submitted ? check.artistError : null
 
   const focusTitleOnMount = useRef(focusOnMount)
   useEffect(() => {
     if (focusTitleOnMount.current) titleRef.current?.focus()
+  }, [])
+
+  // Como si se hubiera pulsado "Buscar". `inFlight` evita que StrictMode la repita.
+  const submitOnMount = useRef(searchOnMount)
+  useEffect(() => {
+    if (submitOnMount.current) formRef.current?.requestSubmit()
   }, [])
 
   // Si la canción ya estaba en la librería, el botón pulsado desaparece: el
@@ -139,21 +149,15 @@ export function CoverSearch({
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
     setSubmitted(true)
-    const trimmedTitle = title.trim()
-    if (validateSongText(trimmedTitle)) {
+    if (check.titleError) {
       titleRef.current?.focus()
       return
     }
-    if (trimmedArtist !== '' && validateSongText(trimmedArtist)) {
+    if (check.artistError) {
       artistRef.current?.focus()
       return
     }
-    // Sin artista se omite la clave: una cadena vacía no es válida en el contrato.
-    void runSearch(
-      trimmedArtist === ''
-        ? { title: trimmedTitle }
-        : { title: trimmedTitle, artist: trimmedArtist }
-    )
+    void runSearch(check.query)
   }
 
   function retry(failed: SearchError): void {
@@ -194,7 +198,7 @@ export function CoverSearch({
 
   return (
     <div className="flex flex-col gap-6">
-      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
         <p className="text-muted">{t('search.intro')}</p>
         <TextField
           ref={titleRef}

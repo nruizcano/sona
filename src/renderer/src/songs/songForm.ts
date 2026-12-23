@@ -1,4 +1,8 @@
-import { SONG_TEXT_MAX_LENGTH, SongYearSchema } from '@shared/domain/song'
+import {
+  SONG_TEXT_MAX_LENGTH,
+  SongYearSchema,
+  type SearchRecordingsInput
+} from '@shared/domain/song'
 import { CONTEXT_TEXT_MAX_LENGTH } from '@shared/domain/songSheet'
 import {
   BEAT_TYPES,
@@ -44,6 +48,25 @@ export function validateSongText(text: string): SongTextError | null {
   if (text.length > SONG_TEXT_MAX_LENGTH) return 'tooLong'
   if (CONTROL_CHARACTERS.test(text)) return 'controlCharacters'
   return null
+}
+
+export interface CoverSearchCheck {
+  titleError: SongTextError | null
+  artistError: SongTextError | null
+  /** Búsqueda para `songs:searchRecordings`; solo vale si no hay errores. */
+  query: SearchRecordingsInput
+}
+
+/** Valida lo escrito para buscar un cover (Inicio y P2): el artista es opcional. */
+export function checkCoverSearch(fields: CoverFields): CoverSearchCheck {
+  const title = fields.title.trim()
+  const artist = fields.artist.trim()
+  return {
+    titleError: validateSongText(title),
+    artistError: artist === '' ? null : validateSongText(artist),
+    // Sin artista se omite la clave: una cadena vacía no es válida en el contrato.
+    query: artist === '' ? { title } : { title, artist }
+  }
 }
 
 /** Entero escrito por la usuaria dentro de `[min, max]`, o `null`. Sin decimales ni signos. */

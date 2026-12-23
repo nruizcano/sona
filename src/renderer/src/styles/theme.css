@@ -140,6 +140,12 @@
 @utility bg-gradient-accent {
   background-image: var(--sona-gradient-accent);
 }
+@utility bg-gradient-halo {
+  background-image: var(--sona-gradient-halo);
+  @media (forced-colors: active) {
+    background-image: none;
+  }
+}
 @utility bg-gradient-surface {
   background-image: var(--sona-gradient-surface);
 }

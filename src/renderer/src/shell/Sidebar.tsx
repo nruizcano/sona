@@ -1,7 +1,7 @@
 import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { paths } from '../router/paths'
-import { FilePlus, LibraryBig, Palette, Settings } from '../ui/icons'
+import { FilePlus, House, LibraryBig, Palette, Settings } from '../ui/icons'
 import { MidiStatusLink } from './MidiStatusLink'
 import { NavItemLink } from './NavItemLink'
 
@@ -11,7 +11,7 @@ export interface SidebarProps {
 }
 
 /**
- * Barra lateral (P0, H-001): Mi librería, Nueva y Ajustes, con el estado del
+ * Barra lateral (P0, H-001): Inicio, Mi librería, Nueva y Ajustes, con el estado del
  * piano abajo. Descubrir (P8) no aparece hasta la F4. La página de muestra
  * solo aparece en desarrollo (ADR 0014 D7).
  */
@@ -26,6 +26,9 @@ export function Sidebar({ collapsed }: SidebarProps): React.JSX.Element {
       )}
     >
       <ul className="flex flex-col gap-1">
+        <li>
+          <NavItemLink to={paths.home()} label={t('nav.home')} icon={House} collapsed={collapsed} />
+        </li>
         <li>
           <NavItemLink
             to={paths.library()}

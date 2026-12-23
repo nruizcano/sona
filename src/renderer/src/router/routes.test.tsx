@@ -28,12 +28,12 @@ function sidebar(): HTMLElement {
 }
 
 describe('rutas de la app (ADR 0015 D3)', () => {
-  it('/ lleva a /library', async () => {
+  it('/ es Inicio, sin redirigir (SONA-55)', async () => {
     const { router } = renderWithRouter('/')
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Mi librería' })
+      await screen.findByRole('heading', { level: 1, name: '¿Qué vas a tocar hoy?' })
     ).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/library')
+    expect(router.state.location.pathname).toBe('/')
   })
 
   it('/settings lleva a /settings/piano', async () => {
@@ -79,6 +79,7 @@ describe('un solo scroll (SONA-51)', () => {
 
 describe('barra lateral (P0, H-001)', () => {
   it.each([
+    ['Inicio', '/', '¿Qué vas a tocar hoy?', 'Inicio · Sona'],
     ['Mi librería', '/library', 'Mi librería', 'Mi librería · Sona'],
     ['Nueva', '/new', 'Nueva canción', 'Nueva canción · Sona'],
     ['Ajustes', '/settings/piano', 'Piano', 'Piano · Ajustes · Sona']
@@ -115,9 +116,9 @@ describe('barra lateral (P0, H-001)', () => {
 
   it('en la primera carga el foco no se mueve', async () => {
     renderWithRouter('/')
-    await screen.findByRole('heading', { level: 1, name: 'Mi librería' })
+    await screen.findByRole('heading', { level: 1, name: '¿Qué vas a tocar hoy?' })
     expect(document.body).toHaveFocus()
-    expect(document.title).toBe('Mi librería · Sona')
+    expect(document.title).toBe('Inicio · Sona')
   })
 
   it('el estado del piano lleva a /settings/piano', async () => {
@@ -152,7 +153,7 @@ describe('barra lateral (P0, H-001)', () => {
     renderWithRouter('/library', { locale: 'en-GB' })
     expect(await screen.findByRole('heading', { level: 1, name: 'My library' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Main' })
-    for (const name of ['My library', 'New', 'Settings']) {
+    for (const name of ['Home', 'My library', 'New', 'Settings']) {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument()
     }
     expect(within(nav).getByRole('link', { name: 'MIDI piano: Web MIDI not available' }))

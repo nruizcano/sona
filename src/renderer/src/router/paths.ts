@@ -25,6 +25,7 @@ export function isSettingsSection(value: string | undefined): value is SettingsS
 
 /** Patrones de las rutas (tras `#`). Solo los usan `routes.tsx` y `paths`. */
 export const ROUTE_PATTERNS = {
+  home: '/',
   library: '/library',
   newSong: '/new',
   song: '/library/songs/:songId',
@@ -40,6 +41,8 @@ export const ROUTE_PATTERNS = {
  * pantallas (P3, P4) lleguen con sus tickets.
  */
 export const paths = {
+  /** Inicio (SONA-55): lo que se ve al abrir la app. */
+  home: (): string => ROUTE_PATTERNS.home,
   library: (): string => ROUTE_PATTERNS.library,
   newSong: (): string => ROUTE_PATTERNS.newSong,
   song: (songId: string): string => generatePath(ROUTE_PATTERNS.song, { songId }),
