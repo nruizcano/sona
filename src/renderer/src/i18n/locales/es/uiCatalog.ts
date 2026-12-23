@@ -49,10 +49,12 @@ export const uiCatalog = {
     primary: 'Guardar',
     secondary: 'Cancelar',
     danger: 'Borrar',
+    quietDanger: 'Borrar canción',
     quiet: 'Ver detalles',
     disabled: 'No disponible',
     loading: 'Guardando',
     withIcon: 'Exportar',
+    ai: 'Generar con IA',
     iconOnly: 'Añadir canción'
   },
   fields: {

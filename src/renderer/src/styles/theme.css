@@ -171,6 +171,43 @@
   }
 }
 
+/*
+ * Borde de luz fijo de la tarjeta elegida (SONA-51), de cian a morado. Se
+ * distingue también por el grosor. En alto contraste y con los temas de
+ * contraste de Windows es un borde liso y grueso.
+ */
+@utility light-outline {
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--sona-border-width));
+    padding: 2px;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image: linear-gradient(
+      to right,
+      var(--sona-fx-glow-8),
+      var(--sona-fx-glow-6),
+      var(--sona-fx-glow-1)
+    );
+    mask:
+      linear-gradient(black 0 0) content-box exclude,
+      linear-gradient(black 0 0);
+    @media (forced-colors: active) {
+      padding: 0;
+      border: 4px solid Highlight;
+      background-image: none;
+      mask: none;
+    }
+  }
+  :root[data-contrast='high'] &::after {
+    padding: 0;
+    border: 4px solid var(--sona-color-accent);
+    background-image: none;
+    mask: none;
+  }
+}
+
 /* Duraciones de los tokens (valen 0 s con movimiento reducido). */
 @utility duration-fast {
   transition-duration: var(--sona-duration-fast);

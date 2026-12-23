@@ -35,7 +35,8 @@ describe('UiCatalog (página de muestra, ADR 0014 D7)', () => {
     // La tabla de contrastes se calcula con el tokens.css real.
     expect(screen.getByRole('table')).toBeInTheDocument()
     await expectNoAxeViolations(container, { region: true })
-  })
+    // axe recorre toda la página de muestra: con el equipo cargado pasa de 5 s.
+  }, 20_000)
 
   it('los controles cambian los data-* de <html> sin guardar y, al salir, vuelven los guardados', async () => {
     const user = userEvent.setup()

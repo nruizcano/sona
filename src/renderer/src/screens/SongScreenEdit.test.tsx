@@ -318,7 +318,7 @@ describe('P3 Corregir la ficha (SONA-36)', () => {
       expect(unverify).toHaveFocus()
       // La fuente sigue diciendo de dónde sale, con "Verificado" al lado.
       expect(within(key).getByText('GetSongBPM')).toBeInTheDocument()
-      expect(within(key).getByText('Verificado')).toBeInTheDocument()
+      expect(within(key).getByText('Verificado').parentElement).toHaveClass('text-success')
       expect(within(key).getByText('Fa mayor')).toBeInTheDocument()
       expect(liveRegion()).toHaveTextContent('Tonalidad: valor marcado como verificado.')
 

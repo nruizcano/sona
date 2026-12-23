@@ -52,6 +52,7 @@ async function openFromLibrary(remove: Delete, sheet: SongSheet = ORIGINAL_SHEET
 describe('Borrar una canción (SONA-50)', () => {
   it('pide confirmación con el foco en Cancelar; cancelar no borra y devuelve el foco', async () => {
     const { user, remove, button } = await openFromLibrary(() => Promise.resolve(ok(null)))
+    expect(button).toHaveClass('text-danger')
     button.focus()
     await user.keyboard('{Enter}')
     const dialog = await screen.findByRole('alertdialog', { name: `¿Borrar «${title}»?` })

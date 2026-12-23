@@ -382,7 +382,8 @@ describe.each(SUPPORTED_LOCALES)('ProvenanceTag (%s)', (locale) => {
       { locale }
     )
     expect(screen.getByText(texts.ai)).toBeInTheDocument()
-    expect(screen.getByText(texts.aiVerified)).toBeInTheDocument()
+    expect(screen.getByText(texts.aiVerified)).toHaveClass('text-success')
+    expect(screen.getByText(texts.ai)).not.toHaveClass('text-success')
     expect(screen.getByText(texts.user)).toBeInTheDocument()
     expect(container).toHaveTextContent(texts.source)
     await expectNoAxeViolations(container)

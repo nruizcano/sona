@@ -16,6 +16,11 @@ interface CommonProps extends NativeProps {
   icon?: IconComponent
   /** Muestra "Cargando…" y `aria-busy` (el texto se mantiene: no solo un *spinner*). */
   loading?: boolean
+  /**
+   * Borde de luz, que gira al pasar el ratón o llegar con el teclado (SONA-51): solo para los botones que piden algo a
+   * la IA, y solo si se pueden usar o ya están en marcha. Es decorativa.
+   */
+  light?: boolean
 }
 
 interface TextButtonProps extends CommonProps {
@@ -44,6 +49,7 @@ export function Button(props: ButtonProps): React.JSX.Element {
     variant = 'secondary',
     icon,
     loading = false,
+    light = false,
     iconOnly = false,
     label,
     children,
@@ -53,7 +59,13 @@ export function Button(props: ButtonProps): React.JSX.Element {
     ...rest
   } = props
 
-  const classes = clsx(BASE, VARIANT[variant], iconOnly ? 'px-2' : 'px-control-x', className)
+  const classes = clsx(
+    BASE,
+    VARIANT[variant],
+    iconOnly ? 'px-2' : 'px-control-x',
+    light && 'relative',
+    className
+  )
 
   if (iconOnly && icon && label) {
     return (
@@ -85,8 +97,21 @@ export function Button(props: ButtonProps): React.JSX.Element {
       aria-busy={loading || undefined}
       className={classes}
     >
+      {light && <LightBorder />}
       {icon && <Icon icon={icon} />}
       {loading ? t('loading') : children}
     </button>
+  )
+}
+
+/** El color del borde y, desenfocado, su resplandor. */
+function LightBorder(): React.JSX.Element {
+  return (
+    <span aria-hidden="true" data-light-border className="light-border">
+      <span className="light-border-trail" />
+      <span className="light-border-halo">
+        <span className="light-border-trail" />
+      </span>
+    </span>
   )
 }
