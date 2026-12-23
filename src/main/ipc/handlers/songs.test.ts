@@ -487,7 +487,8 @@ describe('handlers de songs (SONA-24 y SONA-25)', () => {
       )
       if (!result.ok) throw new Error('songs:searchRecordings ha fallado')
       expect(result.value.recordings).toHaveLength(3)
-      expect(result.value.recordings[0]).toMatchObject({
+      // La oficial va antes que el directo que llega primero (SONA-51).
+      expect(result.value.recordings[1]).toMatchObject({
         mbid: 'cc3e8691-321f-49af-98a1-d4a11f363e1d',
         title: 'Bohemian Rhapsody',
         artist: 'Queen',

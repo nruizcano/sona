@@ -13,7 +13,7 @@
  */
 import { SourceError } from './errors'
 import type { ExternalSourceName } from './provenance'
-import type { RateLimiter } from './rateLimiter'
+import { defaultSleep, type RateLimiter } from './rateLimiter'
 
 /** Lo que se usa de `fetch` (compatible con el `fetch` global y con `net.fetch`). */
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>
@@ -49,7 +49,18 @@ export interface HttpClientOptions {
    * también el reintento, pasa por ella y consume su turno.
    */
   limiter?: RateLimiter
+  /**
+   * Esperas (ms) antes de cada reintento de un `RATE_LIMITED`; por defecto, ninguna
+   * (no se reintenta). Se respeta `Retry-After` si es mayor, y si pide más de
+   * `MAX_RETRY_AFTER_MS` se deja de insistir.
+   */
+  rateLimitRetryDelaysMs?: readonly number[]
+  /** Espera (los tests avanzan un reloj virtual). */
+  sleep?: (ms: number) => Promise<void>
 }
+
+/** `Retry-After` más largo que se espera sin preguntar. */
+export const MAX_RETRY_AFTER_MS = 5_000
 
 export interface HttpJsonClient {
   /**
@@ -85,7 +96,9 @@ export function createHttpJsonClient(options: HttpClientOptions): HttpJsonClient
     rateLimitStatuses = [429],
     authFailureStatuses = [],
     now = Date.now,
-    limiter
+    limiter,
+    rateLimitRetryDelaysMs = [],
+    sleep = defaultSleep
   } = options
 
   const networkError = (): SourceError =>
@@ -148,23 +161,38 @@ export function createHttpJsonClient(options: HttpClientOptions): HttpJsonClient
   const run = (url: URL, headers: Readonly<Record<string, string>>): Promise<unknown> =>
     limiter ? limiter.schedule(() => attempt(url, headers)) : attempt(url, headers)
 
+  /** La petición, con un reintento si falla la conexión. */
+  async function getOnce(url: URL, headers: Readonly<Record<string, string>>): Promise<unknown> {
+    try {
+      return await run(url, headers)
+    } catch (error) {
+      if (!(error instanceof ConnectionFailure)) throw error
+    }
+    // Un único reintento tras un fallo de conexión: tras un corte de red, el
+    // `fetch` de Node (undici) puede reutilizar una conexión keep-alive que ya
+    // está muerta; el reintento abre una nueva. Es un `GET` (idempotente) y
+    // vuelve a pasar por la cola, así que respeta el límite de la fuente.
+    try {
+      return await run(url, headers)
+    } catch (error) {
+      if (error instanceof ConnectionFailure) throw networkError()
+      throw error
+    }
+  }
+
   return {
     async getJson(url, headers = {}) {
-      try {
-        return await run(url, headers)
-      } catch (error) {
-        if (!(error instanceof ConnectionFailure)) throw error
+      for (const delayMs of rateLimitRetryDelaysMs) {
+        try {
+          return await getOnce(url, headers)
+        } catch (error) {
+          if (!(error instanceof SourceError) || error.code !== 'RATE_LIMITED') throw error
+          const retryAfterMs = error.retryAfterMs ?? 0
+          if (retryAfterMs > MAX_RETRY_AFTER_MS) throw error
+          await sleep(Math.max(delayMs, retryAfterMs))
+        }
       }
-      // Un único reintento tras un fallo de conexión: tras un corte de red, el
-      // `fetch` de Node (undici) puede reutilizar una conexión keep-alive que ya
-      // está muerta; el reintento abre una nueva. Es un `GET` (idempotente) y
-      // vuelve a pasar por la cola, así que respeta el límite de la fuente.
-      try {
-        return await run(url, headers)
-      } catch (error) {
-        if (error instanceof ConnectionFailure) throw networkError()
-        throw error
-      }
+      return getOnce(url, headers)
     }
   }
 }
