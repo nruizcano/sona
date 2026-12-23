@@ -141,6 +141,7 @@ function AiAction({ ai, kind, hasAiValues, hasValues }: AiActionProps): React.JS
         />
         <Button
           icon={Sparkles}
+          light={!unavailable || isRunning}
           loading={expensive.checking}
           aria-disabled={unavailable || expensive.checking || undefined}
           aria-describedby={descriptionId}

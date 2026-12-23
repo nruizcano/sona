@@ -182,6 +182,8 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
     // Sin `aria-busy`: tarda minutos y la sección se debe poder leer.
     expect(chords).not.toHaveAttribute('aria-busy')
     expect(ask).toHaveTextContent('Buscando los acordes…')
+    // El borde de luz sigue mientras trabaja (SONA-51).
+    expect(ask.querySelector('[data-light-border]')).toBeInTheDocument()
     // En una sección, la rueda; la ola queda para la ficha entera (SONA-51).
     expect(chords.querySelector('[data-loader="wheel"]')).toBeInTheDocument()
     expect(ask).toHaveAttribute('aria-disabled', 'true')
@@ -440,6 +442,8 @@ describe('P3 Rellenar la ficha con IA (H-022 CA2)', () => {
     const chords = button('Sugerir acordes con IA')
     expect(chords).toHaveAttribute('aria-disabled', 'true')
     expect(chords).toHaveAccessibleDescription(/La IA está rellenando la ficha/)
+    // Un botón que no se puede usar no lleva luz.
+    expect(chords.querySelector('[data-light-border]')).not.toBeInTheDocument()
     await user.click(chords)
     await user.click(button('Generar el contexto con IA'))
     expect(fake.generateChords).not.toHaveBeenCalled()

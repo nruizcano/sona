@@ -32,7 +32,9 @@ Uso:
   | **Línea de luz** | Guardada para otros sitios |
 
   Las cargas cortas (librería, abrir una ficha, Ajustes) y los botones llevan solo texto.
+- **Botones de IA** (SONA-51): los que piden algo a la IA ("Rellenar la ficha con IA", "Sugerir acordes con IA", "Generar el contexto con IA") llevan un borde de luz morado, azul y cian que cubre todo el contorno (`light` en `Button`). Solo gira al pasar el ratón o llegar con el teclado, a la misma velocidad en todo el borde; al salir se para. Al pasar el ratón, el texto se pone azul, como en los demás botones. Llevan el borde solo si se pueden usar o ya están en marcha. Con "Reducir animaciones" no gira; en alto contraste no hay luz y queda el borde normal.
 - **Tarjetas de canción** (SONA-54): al pasar el ratón o llegar con el teclado aparece un degradado de luz desde la esquina superior derecha (`light-card`). El texto conserva su contraste (5,27:1 como mínimo). En alto contraste no hay degradado; con "Reducir animaciones" aparece sin transición.
+- **Canción abierta** (autora, 2026-12-23, SONA-51): su tarjeta lleva un borde de luz fijo, de cian a morado y más grueso que el normal (`light-outline`), en lugar de la barra vertical. En alto contraste es un borde liso y grueso.
 - **Movimiento de la librería** (SONA-54): la lista y la ficha se desplazan juntas, sin aparecer de repente. Con "Reducir animaciones" el cambio es instantáneo.
 - **Modos de la cascada:**
 
@@ -60,6 +62,14 @@ Los colores que dan tono a la aplicación, en este orden, de rosa a azul claro:
 | 8 | `#4361EE` |
 | 9 | `#4895EF` |
 | 10 | `#4CC9F0` |
+
+## Borrar (autora, 2026-12-23, SONA-51)
+
+Los botones de borrar van en **rojo** (`danger`): la canción, la clave de la IA y una sección de acordes con texto e icono rojos (variante `quiet-danger`), y el "Borrar" que lo confirma en el diálogo, con fondo rojo.
+
+## Verificado (autora, 2026-12-23, SONA-51)
+
+Lo que la autora marca como verificado sale en **verde**, el mismo de los avisos de éxito (`success`), con el icono de verificado: "IA, verificado" y el "Verificado" que acompaña a una fuente. Sin verificar, la etiqueta de la IA conserva su rosa. El texto y el icono lo dicen también sin color.
 
 ## Fondos
 

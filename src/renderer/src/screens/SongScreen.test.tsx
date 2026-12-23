@@ -702,7 +702,8 @@ describe('P3 Ficha de canción (SONA-35)', () => {
       const { router } = renderWithRouter('/library')
       await screen.findByRole('heading', { level: 1, name: 'Mi librería' })
 
-      await router.navigate(PATH, { state: { song: CREATED } })
+      // Con `act`: el foco se mueve en un efecto, justo después de pintar.
+      await act(() => router.navigate(PATH, { state: { song: CREATED } }))
       expect(await screen.findByRole('heading', { level: 1, name: 'Yesterday' })).toHaveFocus()
       expect(screen.getByText('The Beatles')).toBeInTheDocument()
       expect(screen.getByText('Cargando la ficha…')).toBeInTheDocument()

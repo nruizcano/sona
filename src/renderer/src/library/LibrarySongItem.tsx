@@ -1,3 +1,4 @@
+import { clsx } from 'clsx'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -115,13 +116,7 @@ export function LibrarySongItem({
 
   return (
     <li>
-      <Card className="light-card flex flex-col gap-3">
-        {selected && (
-          <span
-            aria-hidden="true"
-            className="absolute inset-y-3 start-1 rounded-full border-s-4 border-accent"
-          />
-        )}
+      <Card className={clsx('light-card flex flex-col gap-3', selected && 'light-outline')}>
         <div className="flex flex-col">
           <h2 id={titleId} aria-level={nested ? 3 : undefined} className="text-lg wrap-break-word">
             <Link

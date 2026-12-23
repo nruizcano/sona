@@ -144,7 +144,7 @@ function SectionRow({
           <span className="sr-only">{t('edit.chords.downName', { section: label })}</span>
         </Button>
         {canRemove && (
-          <Button variant="quiet" icon={Trash2} onClick={onRemove}>
+          <Button variant="quiet-danger" icon={Trash2} onClick={onRemove}>
             <span aria-hidden="true">{t('edit.chords.remove')}</span>
             <span className="sr-only">{t('edit.chords.removeName', { section: label })}</span>
           </Button>

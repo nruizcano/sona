@@ -12,6 +12,7 @@ import { Card } from '../ui/Card'
 import { ConfirmDialog } from '../ui/Dialog'
 import { ExternalLink } from '../ui/ExternalLink'
 import { TextField } from '../ui/Field'
+import { Trash2 } from '../ui/icons'
 import { AiSpendSection } from './AiSpendSection'
 
 /** Resultado de una petición: el sobre, o `error: null` si el puente rechazó la promesa. */
@@ -350,6 +351,8 @@ function ApiKeySection(): React.JSX.Element {
             {keyStatus?.source === 'stored' && (
               <ConfirmDialog
                 triggerLabel={t('ai.key.delete.trigger')}
+                triggerVariant="quiet-danger"
+                triggerIcon={Trash2}
                 title={t('ai.key.delete.title')}
                 description={t('ai.key.delete.description')}
                 confirmLabel={t('ai.key.delete.confirm')}

@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'quiet'
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'quiet' | 'quiet-danger'
 
 /**
  * Aspecto por variante. Clases completas (Tailwind las detecta leyendo el
@@ -13,7 +13,11 @@ export const VARIANT: Record<ButtonVariant, string> = {
   secondary:
     'border-border-control bg-surface text-text shadow-raised hover:border-accent hover:text-accent active:bg-surface-sunken',
   danger: 'border-danger bg-danger text-on-danger hover:brightness-110 active:brightness-95',
-  quiet: 'border-transparent bg-transparent text-accent hover:bg-selection active:bg-surface-sunken'
+  quiet:
+    'border-transparent bg-transparent text-accent hover:bg-selection active:bg-surface-sunken',
+  /** Borrar algo que se confirma después o que aún no se ha guardado (SONA-51). */
+  'quiet-danger':
+    'border-transparent bg-transparent text-danger hover:border-danger hover:bg-danger-surface active:bg-danger-surface'
 }
 
 export const BASE =

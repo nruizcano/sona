@@ -48,10 +48,12 @@ export const uiCatalog = {
     primary: 'Save',
     secondary: 'Cancel',
     danger: 'Delete',
+    quietDanger: 'Delete song',
     quiet: 'View details',
     disabled: 'Not available',
     loading: 'Saving',
     withIcon: 'Export',
+    ai: 'Generate with AI',
     iconOnly: 'Add song'
   },
   fields: {

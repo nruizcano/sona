@@ -96,6 +96,8 @@ describe('Ficha junto a la lista (SONA-54)', () => {
     expect(sheet()).toHaveClass('w-1/2')
     expect(songLink('Nana')).toHaveAttribute('aria-current', 'true')
     expect(songLink('Vals')).not.toHaveAttribute('aria-current')
+    expect(songLink('Nana').closest('.light-card')).toHaveClass('light-outline')
+    expect(songLink('Vals').closest('.light-card')).not.toHaveClass('light-outline')
     // Un solo título principal: el de la ficha.
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { level: 2, name: 'Mi librería' })).toBeInTheDocument()

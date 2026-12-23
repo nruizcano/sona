@@ -56,7 +56,7 @@ export function ValueProvenance({
         <ProvenanceTag kind="user" />
       )}
       {verifiedAt !== null && provenance.kind !== 'ai' && (
-        <span className="inline-flex items-center gap-1 text-sm font-strong">
+        <span className="inline-flex items-center gap-1 text-sm font-strong text-success">
           <Icon icon={BadgeCheck} size="inline" />
           <time dateTime={verifiedAt} title={fmt.date(verifiedAt)}>
             {t('value.verified')}

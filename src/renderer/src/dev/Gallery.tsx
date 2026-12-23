@@ -6,7 +6,7 @@ import { Card, ListRow } from '../ui/Card'
 import { Checkbox } from '../ui/Checkbox'
 import { ConfirmDialog, Dialog } from '../ui/Dialog'
 import { TextField } from '../ui/Field'
-import { Download, Plus, Trash2 } from '../ui/icons'
+import { Download, Plus, Sparkles, Trash2 } from '../ui/icons'
 import { ProvenanceTag } from '../ui/ProvenanceTag'
 import { Select } from '../ui/Select'
 import { Switch } from '../ui/Switch'
@@ -89,12 +89,18 @@ export function Gallery(): React.JSX.Element {
           <Button variant="danger" icon={Trash2}>
             {t('buttons.danger')}
           </Button>
+          <Button variant="quiet-danger" icon={Trash2}>
+            {t('buttons.quietDanger')}
+          </Button>
           <Button variant="quiet">{t('buttons.quiet')}</Button>
           <Button disabled>{t('buttons.disabled')}</Button>
           <Button variant="primary" loading>
             {t('buttons.loading')}
           </Button>
           <Button icon={Download}>{t('buttons.withIcon')}</Button>
+          <Button light icon={Sparkles}>
+            {t('buttons.ai')}
+          </Button>
           <Button iconOnly icon={Plus} label={t('buttons.iconOnly')} />
         </div>
       </Block>

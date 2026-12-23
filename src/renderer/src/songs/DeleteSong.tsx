@@ -53,7 +53,7 @@ export function DeleteSong({ sheet }: { sheet: SongSheet }): React.JSX.Element {
   return (
     <>
       <ConfirmDialog
-        triggerVariant="quiet"
+        triggerVariant="quiet-danger"
         triggerIcon={Trash2}
         triggerLabel={t('delete.action')}
         title={t('delete.title', { title })}
