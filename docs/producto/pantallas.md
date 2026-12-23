@@ -17,7 +17,10 @@
 
 ```mermaid
 flowchart LR
-  P0[P0 Navegación] --> P1[P1 Mi librería]
+  P0[P0 Navegación] --> PI[Inicio]
+  P0 --> P1[P1 Mi librería]
+  PI -->|buscar o composición propia| P2
+  PI -->|canción reciente| P3
   P0 --> P2[P2 Nueva / Importar]
   P0 --> P8[P8 Descubrir · F4]
   P0 --> P7[P7 Ajustes]
@@ -36,9 +39,23 @@ flowchart LR
 ## P0. Navegación (M1)
 
 - **Propósito:** llegar a las secciones principales desde cualquier sitio.
-- **Contenido:** barra lateral con Mi librería, Nueva, Descubrir (oculta hasta la F4) y Ajustes. Abajo, el estado del piano MIDI (nombre o "No conectado").
+- **Contenido:** barra lateral con Inicio, Mi librería, Nueva, Descubrir (oculta hasta la F4) y Ajustes. Abajo, el estado del piano MIDI (nombre o "No conectado").
 - **Acciones:** ir a cada sección. Clic en el estado del piano: abre Ajustes, sección Piano.
 - **Estados:** piano conectado o no. En P4, la barra se puede plegar.
+
+## Inicio (SONA-55)
+
+- **Propósito:** es lo que se ve al abrir Sona. Sirve para empezar un cover enseguida o retomar una canción reciente. Para encontrar una canción concreta está Mi librería.
+- **Contenido y acciones** (boceto B, elegido por la autora el 2026-12-23):
+  - "¿Qué vas a tocar hoy?" y un buscador con título y artista (opcional). "Buscar" abre Nueva (P2) con lo escrito y la búsqueda en marcha; los resultados se ven allí.
+  - "O empieza una composición propia": abre Nueva en la pestaña Composición.
+  - "Sigue donde lo dejaste": las 3 últimas canciones editadas, con su última edición. Abren su ficha en Mi librería.
+- **Avisos de cada canción reciente:**
+  - Lo que falta entre tonalidad, tempo, compás, acordes, letra y contexto. El ámbito de la melodía no cuenta, porque hoy casi nunca se encuentra. En una composición propia no se avisa de la letra ni del contexto. Lo que se está consultando o generando no se da por perdido.
+  - Cuántos datos de IA en uso están sin verificar.
+  - Una canción completa y revisada no lleva avisos.
+- **Estados:** sin canciones, solo el buscador; si la lista no se puede cargar, un aviso con "Reintentar" y el buscador sigue funcionando; si no se puede leer una ficha, su canción sale sin avisos.
+- **Más adelante:** abrir el último arreglo y grabar desde el piano (M2).
 
 ## P1. Mi librería (M1, ampliada en M2 y F2)
 
