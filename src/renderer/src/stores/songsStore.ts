@@ -25,15 +25,17 @@ export type LibraryView =
 export interface SongsState {
   readonly library: LibraryView
   /**
-   * Pide la librería a `main`. Pasa a `loading` y guarda la respuesta. Si hay
+   * Pide la librería a `main` y guarda la respuesta. Si ya había una, se sigue
+   * viendo hasta que llega la nueva; si no, pasa a `loading` (SONA-51). Si hay
    * varias peticiones a la vez, solo cuenta la última.
    */
   readonly load: () => Promise<void>
   /**
-   * Vuelve a pedir la librería **solo si ya está cargada**, sin pasar por
-   * `loading` (no parpadea). La llama la ficha (SONA-35) cuando cambia algo
-   * que la librería copia (tonalidad elegida, título…). Si falla, se queda lo
-   * que había: P1 la vuelve a pedir igualmente al entrar.
+   * Vuelve a pedir la librería **solo si ya está cargada**. La llama la ficha
+   * (SONA-35) cuando cambia algo que la librería copia (tonalidad elegida,
+   * título…), y crear o borrar una canción, para que P1 no enseñe al entrar la
+   * lista anterior. Si falla, se queda lo que había: P1 la vuelve a pedir
+   * igualmente al entrar.
    */
   readonly refresh: () => Promise<void>
 }
@@ -55,7 +57,7 @@ export function createSongsStore({ sona }: SongsStoreDeps = DEFAULT_DEPS): Songs
     library: { status: 'loading' },
     load: async () => {
       const request = ++lastRequest
-      set({ library: { status: 'loading' } })
+      if (get().library.status !== 'ready') set({ library: { status: 'loading' } })
       let library: LibraryView
       try {
         const result = await sona().songs.list()

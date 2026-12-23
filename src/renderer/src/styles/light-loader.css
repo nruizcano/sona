@@ -1,0 +1,115 @@
+/*
+ * Indicadores de carga con luz (SONA-51), elegidos por la autora. Los usa
+ * `ui/LightLoader.tsx`. Colores: los halos de la cascada mágica
+ * (`--sona-fx-glow-*`). Son decorativos y van siempre junto a un texto.
+ *
+ * - Con movimiento reducido, alto contraste o un tema de contraste de Windows
+ *   no se muestran: queda el texto (ADR 0014 D6 y D11).
+ * - Aparecen tras una espera corta, para que una carga rápida no parpadee.
+ * - Cada ciclo dura más de 1,5 s: muy por debajo de 3 destellos por segundo
+ *   (WCAG 2.3.1).
+ */
+@utility light-loader {
+  animation: light-loader-appear 200ms ease-out 300ms both;
+  :root[data-motion='reduce'] &,
+  :root[data-contrast='high'] & {
+    display: none;
+  }
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+
+/* Un halo. En claro el resplandor es más tenue; `--loader-color` lo pone el componente. */
+@utility light-loader-dot {
+  border-radius: var(--sona-radius-full);
+  background-color: var(--loader-color);
+  box-shadow: 0 0 0.75rem 0.2rem
+    light-dark(color-mix(in oklch, var(--loader-color) 45%, transparent), var(--loader-color));
+}
+
+/* Rueda: ocho halos en círculo que se encienden por turnos. */
+@utility light-loader-wheel-dot {
+  position: absolute;
+  inset: calc(50% - 0.2rem);
+  transform: rotate(calc(var(--loader-index) * 45deg)) translateY(-1rem);
+  animation: light-loader-fade 1.6s linear infinite;
+  animation-delay: calc(var(--loader-index) * 0.2s - 1.6s);
+}
+
+/* Ola: ocho halos en fila, del grave al agudo, que suben por turnos. */
+@utility light-loader-wave-dot {
+  animation: light-loader-wave 1.8s ease-in-out infinite;
+  animation-delay: calc(var(--loader-index) * 0.14s - 1.8s);
+}
+
+/* Anillo: una estela que gira. La segunda capa, desenfocada, es el resplandor. */
+@utility light-loader-ring {
+  animation: light-loader-spin 1.6s linear infinite;
+}
+@utility light-loader-ring-trail {
+  border-radius: var(--sona-radius-full);
+  background-image: conic-gradient(
+    transparent 8%,
+    var(--sona-fx-glow-1) 35%,
+    var(--sona-fx-glow-6) 70%,
+    var(--sona-fx-glow-8) 100%
+  );
+  mask: radial-gradient(closest-side, transparent 84%, black 87%);
+}
+@utility light-loader-ring-halo {
+  filter: blur(0.3rem);
+}
+
+/* Línea: un tramo de luz que va y viene. */
+@utility light-loader-line {
+  border-radius: var(--sona-radius-full);
+  background-image: linear-gradient(
+    90deg,
+    var(--sona-fx-glow-1),
+    var(--sona-fx-glow-6),
+    var(--sona-fx-glow-8)
+  );
+  box-shadow: 0 0 0.75rem 0.1rem
+    light-dark(color-mix(in oklch, var(--sona-fx-glow-6) 45%, transparent), var(--sona-fx-glow-6));
+  animation: light-loader-sweep 2s ease-in-out infinite alternate;
+}
+
+@keyframes light-loader-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes light-loader-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.2;
+  }
+}
+@keyframes light-loader-wave {
+  0%,
+  60%,
+  100% {
+    opacity: 0.45;
+    translate: 0 0;
+  }
+  30% {
+    opacity: 1;
+    translate: 0 -0.6rem;
+  }
+}
+@keyframes light-loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes light-loader-sweep {
+  from {
+    left: 0;
+  }
+  to {
+    left: 60%;
+  }
+}

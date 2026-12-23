@@ -132,6 +132,7 @@ describe('P3 Ficha de canción (SONA-35)', () => {
     expect(section('Datos musicales')).toHaveAttribute('aria-busy', 'true')
     expect(within(section('Letra')).getByText('Consultando LRCLIB…')).toBeInTheDocument()
     expect(screen.getByText('Consultando las fuentes de datos…')).toBeInTheDocument()
+    expect(document.querySelector('[data-loader="wave"]')).toBeInTheDocument()
 
     // Llega la letra: su sección se llena y se anuncia; las demás siguen consultando (CA2).
     fake.emit(

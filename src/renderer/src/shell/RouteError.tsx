@@ -38,7 +38,7 @@ export function PageError(): React.JSX.Element {
 /** Fallo del propio armazón (ruta raíz): sin barra lateral, con su propio `<main>`. */
 export function RouteError(): React.JSX.Element {
   return (
-    <main className="h-screen overflow-y-auto bg-bg text-text">
+    <main className="relative h-screen overflow-y-auto bg-bg text-text">
       <ErrorContent />
     </main>
   )

@@ -6,6 +6,7 @@ import type { IpcError } from '@shared/ipc/errors'
 import type { LibraryLocationState } from '../library/libraryLocationState'
 import { useErrorMessage } from '../lib/errorMessages'
 import { paths } from '../router/paths'
+import { songsStore } from '../stores/songsStore'
 import { Alert } from '../ui/Alert'
 import { ConfirmDialog } from '../ui/Dialog'
 import { Trash2 } from '../ui/icons'
@@ -34,6 +35,8 @@ export function DeleteSong({ sheet }: { sheet: SongSheet }): React.JSX.Element {
     try {
       const result = await window.sona.songs.delete({ id })
       if (result.ok || result.error.code === 'NOT_FOUND') {
+        // Antes de volver: la librería no debe enseñar la canción borrada.
+        await songsStore.getState().refresh()
         const state: LibraryLocationState = { deletedTitle: title }
         await navigate(paths.library(), { replace: true, state })
         return

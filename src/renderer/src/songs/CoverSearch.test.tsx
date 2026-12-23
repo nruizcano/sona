@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type {
   CreateCoverFromRecordingInput,
@@ -159,6 +159,26 @@ describe('P2 › Buscar el cover (H-020)', () => {
       'https://musicbrainz.org'
     )
     await expectNoAxeViolations(document.body, { region: true })
+  })
+
+  it('mientras busca se ve la ola de luz junto al texto, y se va al terminar (SONA-51)', async () => {
+    let finish = (): void => undefined
+    const searchRecordings = vi.fn<Songs['searchRecordings']>(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(ok({ recordings: [STUDIO] }))
+        })
+    )
+    stubSongs({ searchRecordings })
+    const { user } = await openNewSong()
+
+    await searchFor(user, 'Bohemian Rhapsody')
+    expect(searchStatus()).toHaveTextContent('Buscando…')
+    expect(document.querySelector('[data-loader="wave"]')).toBeInTheDocument()
+
+    finish()
+    await waitFor(() => expect(searchStatus()).toHaveTextContent('1 resultado.'))
+    expect(document.querySelector('[data-loader]')).not.toBeInTheDocument()
   })
 
   it('con artista, lo envía recortado', async () => {
@@ -336,7 +356,7 @@ describe('P2 › Buscar el cover (H-020)', () => {
   it.each([
     ['NETWORK_ERROR', 'No se ha podido conectar. Comprueba tu conexión a internet'],
     ['SERVICE_UNAVAILABLE', 'El servicio no está disponible ahora mismo.'],
-    ['RATE_LIMITED', 'Se han hecho demasiadas peticiones seguidas.']
+    ['RATE_LIMITED', 'El servicio está saturado o ha recibido demasiadas peticiones.']
   ] as const)(
     'con %s, lo explica y deja reintentar o introducirla a mano (CA4)',
     async (code, text) => {

@@ -129,6 +129,20 @@ export const uiCatalog = {
     selection: 'Selección (caja de fondo)',
     draft: 'Borrador en vista previa'
   },
+  loaders: {
+    title: 'Indicadores de carga con luz',
+    text: 'Decorativos: van siempre junto a un texto. Con movimiento reducido o alto contraste no se muestran y queda solo el texto.',
+    wave: 'Ola de halos',
+    wheel: 'Rueda de halos',
+    ring: 'Anillo de luz',
+    line: 'Línea de luz',
+    use: {
+      wave: 'Para pantallas o zonas grandes: búsqueda, fuentes y rellenar la ficha.',
+      wheel: 'Para cajas pequeñas: acordes y contexto con IA.',
+      ring: 'Guardado para otras cajas pequeñas. Sin usar todavía.',
+      line: 'Guardada para otros sitios. Sin usar todavía.'
+    }
+  },
   stage: {
     title: 'Escenario: cascada y teclado',
     text: 'Siempre oscuro, también en el tema claro. La cascada se dibujará en su ticket; aquí solo están sus colores.',

@@ -89,7 +89,11 @@ describe('P3 Acordes (H-033)', () => {
     expect(items[2]).toHaveTextContent('Tonalidad de esta sección: Re mayor')
     expect(items[2]).toHaveTextContent('Acordes no conocidos.')
     expect(items[2]).toHaveTextContent('Confianza de la IA: baja')
-    expect(within(chordsRegion()).getByText('IA, por verificar')).toBeInTheDocument()
+    // Antes de la lista: debajo parecería solo de la última sección (SONA-51).
+    const provenance = within(chordsRegion()).getByText('IA, por verificar')
+    expect(
+      provenance.compareDocumentPosition(items[0]!) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
     expect(
       within(chordsRegion()).getByRole('button', { name: 'Marcar como verificado' })
     ).toHaveAccessibleDescription('IA, por verificar')

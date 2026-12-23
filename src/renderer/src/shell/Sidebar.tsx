@@ -21,7 +21,7 @@ export function Sidebar({ collapsed }: SidebarProps): React.JSX.Element {
     <nav
       aria-label={t('nav.label')}
       className={clsx(
-        'flex flex-none flex-col gap-4 overflow-y-auto border-e-thin border-border bg-surface p-2',
+        'relative flex flex-none flex-col gap-4 overflow-y-auto border-e-thin border-border bg-surface p-2',
         !collapsed && 'w-56'
       )}
     >

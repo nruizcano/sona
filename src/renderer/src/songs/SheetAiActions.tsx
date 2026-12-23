@@ -15,6 +15,7 @@ import { useSongSheets } from '../stores/songSheetStore'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { Sparkles } from '../ui/icons'
+import { LightLoader } from '../ui/LightLoader'
 import { useSheetAi, type SheetAi } from './sheetAiContext'
 import { useSongAiCost } from './useSongAiCost'
 
@@ -153,6 +154,10 @@ function AiAction({ ai, kind, hasAiValues, hasValues }: AiActionProps): React.JS
               : t(`ai.generate.${kind}`)}
         </Button>
       </div>
+      {/* La ficha entera se espera con la ola; una sección, con la rueda. */}
+      {isRunning && (
+        <LightLoader variant={kind === 'fill' ? 'wave' : 'wheel'} className="self-center" />
+      )}
       {description()}
       {expensive.dialog}
     </div>
