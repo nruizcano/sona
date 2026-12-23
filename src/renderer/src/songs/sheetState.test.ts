@@ -8,6 +8,7 @@ import {
   httpsUrl,
   isOffline,
   lyricsText,
+  readableTitle,
   sectionHasData,
   sourceStatus
 } from './sheetState'
@@ -155,6 +156,14 @@ describe('lyricsText', () => {
 
   it('instrumental sin texto: null', () => {
     expect(lyricsText({ plain: null, synced: null, instrumental: true })).toBeNull()
+  })
+})
+
+describe('readableTitle', () => {
+  it('descodifica los códigos de URL y deja igual lo demás', () => {
+    expect(readableTitle('Rock %27n%27 Roll Star')).toBe("Rock 'n' Roll Star")
+    expect(readableTitle('Mediterr%C3%A1neo')).toBe('Mediterráneo')
+    expect(readableTitle('100 % real')).toBe('100 % real')
   })
 })
 

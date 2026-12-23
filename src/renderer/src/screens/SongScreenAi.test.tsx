@@ -182,6 +182,8 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
     // Sin `aria-busy`: tarda minutos y la sección se debe poder leer.
     expect(chords).not.toHaveAttribute('aria-busy')
     expect(ask).toHaveTextContent('Buscando los acordes…')
+    // En una sección, la rueda; la ola queda para la ficha entera (SONA-51).
+    expect(chords.querySelector('[data-loader="wheel"]')).toBeInTheDocument()
     expect(ask).toHaveAttribute('aria-disabled', 'true')
     expect(ask).toHaveFocus()
     expect(ask).toHaveAccessibleDescription(/un par de minutos.*puedes seguir usando Sona/)
@@ -426,6 +428,8 @@ describe('P3 Rellenar la ficha con IA (H-022 CA2)', () => {
   it('en marcha: se ve en cada sección afectada y acordes y contexto quedan desactivados', async () => {
     const { user, fake } = await openSheet(running(MANUAL, 'fill'))
     expect(button('Rellenando la ficha…')).toHaveAttribute('aria-disabled', 'true')
+    expect(document.querySelectorAll('[data-loader="wave"]')).toHaveLength(1)
+    expect(document.querySelector('[data-loader="wheel"]')).not.toBeInTheDocument()
     for (const name of ['Datos musicales', 'Estructura y acordes', 'Contexto']) {
       expect(section(name)).not.toHaveAttribute('aria-busy')
       expect(

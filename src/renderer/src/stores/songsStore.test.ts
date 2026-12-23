@@ -64,7 +64,7 @@ describe('songsStore', () => {
     expect(consoleError).toHaveBeenCalledOnce()
   })
 
-  it('al volver a cargar pasa a loading y después a lo que diga main', async () => {
+  it('tras un error, al volver a cargar pasa a loading y después a lo que diga main', async () => {
     const { promise, resolve } = Promise.withResolvers<ReturnType<typeof ok<Library>>>()
     const list = vi
       .fn<SonaList>()
@@ -80,6 +80,21 @@ describe('songsStore', () => {
     await reloading
     expect(store.getState().library).toEqual({ status: 'ready', library: LIBRARY })
     expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  it('con la librería ya cargada, load la mantiene a la vista hasta que llega la nueva', async () => {
+    const list = vi
+      .fn<SonaList>()
+      .mockResolvedValueOnce(ok(LIBRARY))
+      .mockResolvedValueOnce(ok({ songs: [] }))
+    const store = storeWith(list)
+    await store.getState().load()
+
+    const reloading = store.getState().load()
+    expect(store.getState().library).toEqual({ status: 'ready', library: LIBRARY })
+    await reloading
+
+    expect(store.getState().library).toEqual({ status: 'ready', library: { songs: [] } })
   })
 
   it('con dos cargas a la vez, solo cuenta la última aunque la primera llegue después', async () => {

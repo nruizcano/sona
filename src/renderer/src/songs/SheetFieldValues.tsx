@@ -87,6 +87,11 @@ export interface SheetFieldValuesProps<V> {
    */
   describeBy?: 'value' | 'provenance'
   /**
+   * La procedencia va antes del valor. Para los acordes: debajo de la lista
+   * parecería solo de la última sección (SONA-51).
+   */
+  provenanceFirst?: boolean
+  /**
    * Dato editable (SONA-36): se ofrece "Marcar como verificado" en los valores
    * que no son de la autora. Sin él, solo se muestran.
    */
@@ -225,6 +230,7 @@ export function SheetFieldValues<V>({
   showSourceLink,
   othersHint,
   describeBy = 'value',
+  provenanceFirst = false,
   editable
 }: SheetFieldValuesProps<V>): React.JSX.Element {
   const { t } = useTranslation('song')
@@ -283,20 +289,40 @@ export function SheetFieldValues<V>({
 
   if (!selected) return <></>
 
+  /** El valor y su procedencia, en el orden en que se ven y se leen. */
+  function valueWithProvenance(value: SheetValueLike<V>): React.JSX.Element {
+    const text = (
+      <div id={valueTextId(value.id)} className="wrap-break-word">
+        {renderValue(value.value)}
+      </div>
+    )
+    const provenance = (
+      <div id={provenanceId(value.id)}>
+        <ValueProvenance
+          provenance={value.provenance}
+          verifiedAt={value.verifiedAt}
+          showSourceLink={showSourceLink}
+        />
+      </div>
+    )
+    return provenanceFirst ? (
+      <>
+        {provenance}
+        {text}
+      </>
+    ) : (
+      <>
+        {text}
+        {provenance}
+      </>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2">
         <div ref={selectedRef} tabIndex={-1} className="flex flex-col gap-1 rounded-sm">
-          <div id={valueTextId(selected.id)} className="wrap-break-word">
-            {renderValue(selected.value)}
-          </div>
-          <div id={provenanceId(selected.id)}>
-            <ValueProvenance
-              provenance={selected.provenance}
-              verifiedAt={selected.verifiedAt}
-              showSourceLink={showSourceLink}
-            />
-          </div>
+          {valueWithProvenance(selected)}
         </div>
         {editable && (
           <ValueActions
@@ -321,16 +347,7 @@ export function SheetFieldValues<V>({
               const failed = selectError?.valueId === value.id
               return (
                 <li key={value.id} className="flex flex-col gap-2">
-                  <div id={valueTextId(value.id)} className="wrap-break-word">
-                    {renderValue(value.value)}
-                  </div>
-                  <div id={provenanceId(value.id)}>
-                    <ValueProvenance
-                      provenance={value.provenance}
-                      verifiedAt={value.verifiedAt}
-                      showSourceLink={showSourceLink}
-                    />
-                  </div>
+                  {valueWithProvenance(value)}
                   <div className="flex flex-wrap gap-control-gap">
                     <Button
                       aria-describedby={describedBy(value.id)}

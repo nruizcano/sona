@@ -22,6 +22,16 @@ La autora pasó dos imágenes de referencia. No se guardan en el repo porque son
 
 Uso:
 - **Decoraciones** puntuales de la interfaz (fondos, cabeceras, estados destacados), siempre decorativas.
+- **Indicadores de carga** (elegidos por la autora el 2026-12-23, SONA-51), con los halos de la cascada mágica. Siempre junto a un texto que dice qué se está haciendo; con "Reducir animaciones" o alto contraste queda solo el texto. Las cuatro formas están en el componente `LightLoader` y se ven en la página de muestra:
+
+  | Forma | Dónde |
+  |---|---|
+  | **Ola de halos** | Pantallas o zonas grandes: búsqueda de canciones, consulta de las fuentes y "Rellenar la ficha con IA" |
+  | **Rueda de halos** | Cajas pequeñas: acordes y contexto con IA |
+  | **Anillo de luz** | Guardado para otras cajas pequeñas |
+  | **Línea de luz** | Guardada para otros sitios |
+
+  Las cargas cortas (librería, abrir una ficha, Ajustes) y los botones llevan solo texto.
 - **Modos de la cascada:**
 
   | Modo | Qué se ve |

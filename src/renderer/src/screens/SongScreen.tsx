@@ -27,6 +27,7 @@ import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { ExternalLink } from '../ui/ExternalLink'
 import { Pencil, RefreshCw } from '../ui/icons'
+import { LightLoader } from '../ui/LightLoader'
 
 /** Los ids de canción son UUID (ADR 0002): con otra cosa no se pregunta a `main`. */
 function isSongId(songId: string): boolean {
@@ -202,6 +203,7 @@ function SourceFetchBar({ sheet, entry }: { sheet: SongSheet; entry: SheetEntry 
           </Button>
         )}
       </div>
+      {busy && <LightLoader variant="wave" className="self-center" />}
       {entry.factsError !== undefined && !busy && (
         <Alert
           tone="danger"

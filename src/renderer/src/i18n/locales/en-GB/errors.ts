@@ -35,7 +35,8 @@ export const errors = {
     NETWORK_ERROR: 'Could not connect. Check your internet connection and try again.',
     SERVICE_UNAVAILABLE:
       'The service is not available right now. Please try again in a few minutes.',
-    RATE_LIMITED: 'Too many requests in a row. Wait a moment and try again.',
+    RATE_LIMITED:
+      'The service is busy or has received too many requests. Wait a moment and try again.',
     SONG_ALREADY_EXISTS: 'This song is already in your library, so another one was not created.',
     BACKUP_INVALID:
       "This backup is damaged or isn't a Sona backup, so it can't be restored. Try another one.",

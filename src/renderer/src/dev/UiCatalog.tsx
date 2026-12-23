@@ -21,6 +21,7 @@ import { useAppearanceStore } from '../theme/useAppearance'
 import { Select } from '../ui/Select'
 import { ContrastTable } from './ContrastTable'
 import { Gallery } from './Gallery'
+import { LoaderSample } from './LoaderSample'
 import { ManualChecks } from './ManualChecks'
 import { StageSample } from './StageSample'
 
@@ -209,6 +210,11 @@ function CatalogContent({
         <ThemeColumn scheme="light" />
         <ThemeColumn scheme="dark" />
       </div>
+
+      <Section title={t('loaders.title')}>
+        <p>{t('loaders.text')}</p>
+        <LoaderSample />
+      </Section>
 
       <Section title={t('stage.title')}>
         <p>{t('stage.text')}</p>

@@ -14,6 +14,7 @@ import { ConfirmDialog, Dialog } from './Dialog'
 import { ExternalLink } from './ExternalLink'
 import { TextField } from './Field'
 import { Icon } from './Icon'
+import { LightLoader } from './LightLoader'
 import { ProvenanceTag } from './ProvenanceTag'
 import { Select } from './Select'
 import { HandLegend, Stage } from './Stage'
@@ -33,6 +34,20 @@ describe('Icon', () => {
     expect(svg).toHaveAttribute('aria-hidden', 'true')
     expect(svg).toHaveAttribute('stroke', 'currentColor')
   })
+})
+
+describe('LightLoader', () => {
+  it.each(['wave', 'wheel', 'ring', 'line'] as const)(
+    '%s: es decorativo y no lleva texto (SONA-51)',
+    (variant) => {
+      const { container } = renderWithProviders(<LightLoader variant={variant} />)
+      const loader = container.querySelector(`[data-loader="${variant}"]`)
+      expect(loader).toHaveAttribute('aria-hidden', 'true')
+      // Esta clase es la que lo oculta con movimiento reducido y alto contraste.
+      expect(loader).toHaveClass('light-loader')
+      expect(loader).toHaveTextContent('')
+    }
+  )
 })
 
 describe('Button', () => {

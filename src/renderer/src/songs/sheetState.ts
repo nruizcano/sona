@@ -143,6 +143,18 @@ export function httpsUrl(url: string | null): `https://${string}` | null {
   return url?.startsWith('https://') ? (url as `https://${string}`) : null
 }
 
+/**
+ * Título de una fuente para leerlo: algunas webs lo dan con códigos de URL
+ * ("Rock %27n%27 Roll Star"). Si no se puede descodificar ("100 % real"), tal cual.
+ */
+export function readableTitle(title: string): string {
+  try {
+    return decodeURIComponent(title)
+  } catch {
+    return title
+  }
+}
+
 /** Nombre del dato en los textos (`song.fields`, `song.edit.*`); `context.about` no vale como clave de i18next. */
 export const FIELD_TEXT_ID = {
   key: 'key',

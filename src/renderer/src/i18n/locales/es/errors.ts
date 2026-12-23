@@ -44,7 +44,7 @@ export const errors = {
     SERVICE_UNAVAILABLE:
       'El servicio no está disponible ahora mismo. Vuelve a intentarlo dentro de unos minutos.',
     RATE_LIMITED:
-      'Se han hecho demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo.',
+      'El servicio está saturado o ha recibido demasiadas peticiones. Espera un momento y vuelve a intentarlo.',
     // Canciones (H-020 CA3): la pantalla ofrece abrir su ficha.
     SONG_ALREADY_EXISTS: 'Esta canción ya está en tu librería, así que no se ha creado otra.',
     // Copias de seguridad (ADR 0017).

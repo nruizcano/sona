@@ -128,6 +128,20 @@ export const uiCatalog = {
     selection: 'Selection (background box)',
     draft: 'Draft in preview'
   },
+  loaders: {
+    title: 'Light loading indicators',
+    text: 'Decorative only: they always sit next to a text. With reduced motion or high contrast they are hidden and only the text remains.',
+    wave: 'Wave of glows',
+    wheel: 'Wheel of glows',
+    ring: 'Ring of light',
+    line: 'Line of light',
+    use: {
+      wave: 'For whole screens or large areas: search, data sources and filling in the song sheet.',
+      wheel: 'For small boxes: AI chords and context.',
+      ring: 'Kept for other small boxes. Not used yet.',
+      line: 'Kept for other places. Not used yet.'
+    }
+  },
   stage: {
     title: 'Stage: waterfall and keyboard',
     text: 'Always dark, also in the light theme. The waterfall will be drawn in its own ticket; only its colours are here.',

@@ -67,6 +67,16 @@ describe('rutas de la app (ADR 0015 D3)', () => {
   })
 })
 
+describe('un solo scroll (SONA-51)', () => {
+  // jsdom no calcula posiciones: se comprueba la clase que contiene los `sr-only`.
+  it('<main> y la barra lateral contienen sus elementos absolutos', async () => {
+    renderWithRouter('/library')
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.getByRole('main')).toHaveClass('relative', 'overflow-y-auto')
+    expect(sidebar()).toHaveClass('relative', 'overflow-y-auto')
+  })
+})
+
 describe('barra lateral (P0, H-001)', () => {
   it.each([
     ['Mi librería', '/library', 'Mi librería', 'Mi librería · Sona'],

@@ -8,10 +8,17 @@
  *   https://musicbrainz.org/doc/MusicBrainz_API/Search
  * - Respuesta: `{ created, count, offset, recordings: [{ id, score, title,
  *   length, disambiguation, 'artist-credit', 'first-release-date', releases }] }`.
- * - Límite: ~1 petición/s por IP; si se supera, **HTTP 503**. `User-Agent`
+ * - Límite: ~1 petición/s por IP; si se supera, **HTTP 503**. También responde 503
+ *   cuando está saturado para todos (`X-RateLimit-Zone: global`, `Retry-After: 1`):
+ *   el 2026-12-23 rechazaba la mayoría de las peticiones, así que se reintenta. `User-Agent`
  *   obligatorio con nombre, versión y contacto.
  *   https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting
  * - Datos principales con licencia CC0.
+ *
+ * Orden (SONA-51, comprobado con respuestas reales el 2026-12-23): casi todas las
+ * grabaciones de una canción conocida empatan a 100 y llegan sin orden útil. La de
+ * estudio de «Bohemian Rhapsody» era la 87.ª, detrás de directos no oficiales. Por
+ * eso se pide el máximo (100), se ordena aquí y se devuelven las primeras.
  *
  * Todas las peticiones pasan por **una** cola con 1 s entre peticiones
  * (compartida por todas las operaciones del cliente). La caché va antes de la
@@ -27,8 +34,12 @@ export const MUSICBRAINZ_API_URL = 'https://musicbrainz.org/ws/2/'
 export const MUSICBRAINZ_WEB_URL = 'https://musicbrainz.org/'
 /** 1 petición por segundo (política de MusicBrainz). */
 export const MUSICBRAINZ_MIN_INTERVAL_MS = 1000
+/** Esperas antes de reintentar un 503: siete intentos en unos 15 s, cada vez más espaciados. */
+export const MUSICBRAINZ_RETRY_DELAYS_MS = [1000, 1500, 2000, 2500, 3500, 4500] as const
 export const MUSICBRAINZ_DEFAULT_LIMIT = 10
 export const MUSICBRAINZ_MAX_LIMIT = 25
+/** Grabaciones que se piden para ordenarlas: el máximo de la API. */
+export const MUSICBRAINZ_FETCH_SIZE = 100
 
 /** Una grabación encontrada, ya en el vocabulario de Sona. */
 export interface MusicBrainzRecording {
@@ -57,7 +68,7 @@ export interface RecordingSearchQuery {
 
 export interface MusicBrainzClient {
   /**
-   * Grabaciones que encajan con el título (y el artista), por relevancia. Una
+   * Grabaciones que encajan con el título (y el artista), la original primero. Una
    * búsqueda sin resultados devuelve `[]`.
    * @throws SourceError
    */
@@ -128,13 +139,17 @@ function creditedArtist(recording: Recording): string {
     .trim()
 }
 
-/** Prioridad de una publicación para elegir el álbum: oficial > álbum > sin tipos secundarios (recopilatorio, directo…). */
+/**
+ * Prioridad de una publicación para elegir el álbum: oficial > sin tipos
+ * secundarios (recopilatorio, directo…) > álbum. Así, un sencillo oficial va
+ * antes que un recopilatorio.
+ */
 function releaseRank(release: Release): number {
   const group = release['release-group']
   let rank = 0
   if (release.status === 'Official') rank += 4
-  if (group?.['primary-type'] === 'Album') rank += 2
-  if ((group?.['secondary-types'] ?? []).length === 0) rank += 1
+  if (group?.['primary-type'] === 'Album') rank += 1
+  if ((group?.['secondary-types'] ?? []).length === 0) rank += 2
   return rank
 }
 
@@ -148,6 +163,54 @@ function pickAlbum(releases: readonly Release[]): string | null {
     return dateA < dateB ? -1 : dateA > dateB ? 1 : 0
   })
   return sorted[0]?.title ?? null
+}
+
+/** Aclaraciones de versiones que no son la de estudio («live, 1986-08-09: …», «take 1»). */
+const ALTERNATE_VERSION =
+  /\b(live|karaoke|instrumental|demo|remix|acoustic|rehearsal|session|cover|take)\b/i
+
+/** Directo, karaoke, toma alternativa…: por su aclaración o porque solo sale en directos. */
+function isAlternateVersion(recording: Recording): boolean {
+  if (ALTERNATE_VERSION.test(recording.disambiguation ?? '')) return true
+  const releases = recording.releases ?? []
+  return (
+    releases.length > 0 &&
+    releases.every((release) => release['release-group']?.['secondary-types']?.includes('Live'))
+  )
+}
+
+/** Título para comparar: sin mayúsculas, tildes ni signos. */
+function comparableTitle(title: string): string {
+  return title
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+/**
+ * Ordena las grabaciones para que la original salga arriba: título exacto,
+ * relevancia de MusicBrainz, versión de estudio y número de publicaciones
+ * oficiales (la original se ha reeditado mucho más). A igualdad, como llegaron.
+ */
+function sortRecordings(recordings: readonly Recording[], title: string): Recording[] {
+  const wanted = comparableTitle(title)
+  return recordings
+    .map((recording) => ({
+      recording,
+      exact: Number(comparableTitle(recording.title) === wanted),
+      studio: Number(!isAlternateVersion(recording)),
+      official: (recording.releases ?? []).filter(({ status }) => status === 'Official').length
+    }))
+    .sort(
+      (a, b) =>
+        b.exact - a.exact ||
+        b.recording.score - a.recording.score ||
+        b.studio - a.studio ||
+        b.official - a.official
+    )
+    .map(({ recording }) => recording)
 }
 
 function yearOf(date: string | null | undefined): number | null {
@@ -182,6 +245,8 @@ export interface MusicBrainzClientDeps {
   now?: () => Date
   /** Por defecto, una cola propia de 1 petición/s. */
   limiter?: RateLimiter
+  /** Espera entre reintentos (tests). */
+  sleep?: (ms: number) => Promise<void>
 }
 
 export function createMusicBrainzClient(deps: MusicBrainzClientDeps): MusicBrainzClient {
@@ -192,8 +257,10 @@ export function createMusicBrainzClient(deps: MusicBrainzClientDeps): MusicBrain
     fetch: deps.fetch,
     userAgent: deps.userAgent,
     limiter,
-    // MusicBrainz responde 503 cuando se supera el límite por IP.
-    rateLimitStatuses: [429, 503]
+    // MusicBrainz responde 503 cuando se supera el límite por IP o está saturado.
+    rateLimitStatuses: [429, 503],
+    rateLimitRetryDelaysMs: MUSICBRAINZ_RETRY_DELAYS_MS,
+    ...(deps.sleep && { sleep: deps.sleep })
   })
 
   return {
@@ -206,7 +273,7 @@ export function createMusicBrainzClient(deps: MusicBrainzClientDeps): MusicBrain
         key: buildCacheKey('MusicBrainz', 'recording-search', {
           title: normalizeCacheText(title),
           artist: artist?.trim() ? normalizeCacheText(artist) : undefined,
-          limit: size
+          limit: MUSICBRAINZ_FETCH_SIZE
         }),
         schema: RecordingSearchResponseSchema,
         now,
@@ -214,18 +281,20 @@ export function createMusicBrainzClient(deps: MusicBrainzClientDeps): MusicBrain
           const url = new URL('recording', MUSICBRAINZ_API_URL)
           url.searchParams.set('query', query)
           url.searchParams.set('fmt', 'json')
-          url.searchParams.set('limit', String(size))
+          url.searchParams.set('limit', String(MUSICBRAINZ_FETCH_SIZE))
           return http.getJson(url)
         }
       })
-      return data.recordings.map((recording) => ({
-        value: toRecording(recording),
-        provenance: {
-          sourceName: 'MusicBrainz',
-          sourceUrl: musicBrainzRecordingUrl(recording.id),
-          fetchedAt
-        }
-      }))
+      return sortRecordings(data.recordings, title)
+        .slice(0, size)
+        .map((recording) => ({
+          value: toRecording(recording),
+          provenance: {
+            sourceName: 'MusicBrainz',
+            sourceUrl: musicBrainzRecordingUrl(recording.id),
+            fetchedAt
+          }
+        }))
     }
   }
 }

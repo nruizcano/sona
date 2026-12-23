@@ -36,9 +36,14 @@ import { createAppSecretStore } from './secrets/app'
 import { createSwitchableSettingsStore } from './settings/store'
 import { createMainWindow } from './window'
 
-const APP_USER_MODEL_ID = 'com.sona.app'
-
 const isDev = !app.isPackaged
+
+/**
+ * Identificador de la app en la barra de tareas de Windows. En desarrollo es
+ * otro: con el mismo que la Sona instalada (`appId` de electron-builder.yml),
+ * Windows muestra el icono de esa instalación y no el de la ventana (SONA-51).
+ */
+const APP_USER_MODEL_ID = isDev ? 'com.sona.app.dev' : 'com.sona.app'
 
 /**
  * URL de entrada del renderer: el servidor de Vite en desarrollo

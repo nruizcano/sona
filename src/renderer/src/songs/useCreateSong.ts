@@ -4,6 +4,7 @@ import type { SongSummary } from '@shared/domain/song'
 import type { IpcError, IpcErrorCode } from '@shared/ipc/errors'
 import type { IpcResult } from '@shared/ipc/result'
 import { paths } from '../router/paths'
+import { songsStore } from '../stores/songsStore'
 import type { SongLocationState } from './songLocationState'
 
 export interface CreateSong {
@@ -46,6 +47,7 @@ export function useCreateSong(): CreateSong {
       try {
         const result = await request()
         if (result.ok) {
+          void songsStore.getState().refresh()
           const state: SongLocationState = { song: result.value }
           // La pantalla se desmonta: no se vuelve a habilitar el envío.
           await navigate(paths.song(result.value.id), { state })

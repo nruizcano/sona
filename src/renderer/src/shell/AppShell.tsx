@@ -36,6 +36,9 @@ function useFocusOnRouteChange(mainRef: RefObject<HTMLElement | null>): void {
  * la pantalla de la ruta. La barra se pliega a iconos cuando la ventana es
  * estrecha para el tamaño de texto elegido (ADR 0014 D6). `<main>` es el que
  * hace *scroll*, no la ventana.
+ *
+ * `<main>` y la barra llevan `relative`: los textos `sr-only` son `absolute` y,
+ * sin un contenedor posicionado, estiran el documento y sale un segundo *scroll*.
  */
 export function AppShell(): React.JSX.Element {
   const narrow = useNarrowLayout()
@@ -45,7 +48,7 @@ export function AppShell(): React.JSX.Element {
   return (
     <div className="flex h-screen bg-bg text-text">
       <Sidebar collapsed={narrow} />
-      <main ref={mainRef} tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto">
+      <main ref={mainRef} tabIndex={-1} className="relative min-w-0 flex-1 overflow-y-auto">
         <Outlet />
       </main>
     </div>

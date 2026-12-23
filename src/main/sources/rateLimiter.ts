@@ -24,7 +24,7 @@ export interface RateLimiterOptions {
   sleep?: (ms: number) => Promise<void>
 }
 
-const defaultSleep = (ms: number): Promise<void> =>
+export const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms)
   })

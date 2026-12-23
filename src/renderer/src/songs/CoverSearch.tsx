@@ -18,6 +18,7 @@ import { buttonClasses } from '../ui/buttonStyles'
 import { Card, ListRow } from '../ui/Card'
 import { ExternalLink } from '../ui/ExternalLink'
 import { TextField } from '../ui/Field'
+import { LightLoader } from '../ui/LightLoader'
 import { validateSongText, type CoverFields } from './songForm'
 import { Spoken } from './Spoken'
 import { useCreateSong } from './useCreateSong'
@@ -241,6 +242,7 @@ export function CoverSearch({
           <p role="status" className={statusText ? 'text-muted' : 'sr-only'}>
             {statusText}
           </p>
+          {search.status === 'searching' && <LightLoader variant="wave" className="self-center" />}
           {search.status === 'done' && search.recordings.length === 0 && (
             <div className="flex flex-col items-start gap-3">
               <p>{t('search.emptyHint')}</p>

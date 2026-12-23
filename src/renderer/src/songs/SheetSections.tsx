@@ -51,7 +51,14 @@ import {
   type ContextField
 } from './SheetFieldEditors'
 import { SheetFieldValues, type SheetValueLike } from './SheetFieldValues'
-import { FIELD_TEXT_ID, httpsUrl, lyricsText, sourceStatus, type SourceStatus } from './sheetState'
+import {
+  FIELD_TEXT_ID,
+  httpsUrl,
+  lyricsText,
+  readableTitle,
+  sourceStatus,
+  type SourceStatus
+} from './sheetState'
 import { beatUnitOf } from './songFacts'
 import { Spoken } from './Spoken'
 import { useSongSheets } from '../stores/songSheetStore'
@@ -166,6 +173,8 @@ interface FieldProps<V> {
   showSourceLink?: boolean
   othersHint?: string
   describeBy?: 'value' | 'provenance'
+  /** La procedencia, antes del valor (ver `SheetFieldValues`). */
+  provenanceFirst?: boolean
   /** Dato editable (con `label`): botón "Editar" (o "Añadir" si está vacío) y formulario en el sitio. */
   edit?: FieldEdit
   /** Texto antes y después de los valores. No se ven al editar. */
@@ -202,6 +211,7 @@ function Field<V>({
   showSourceLink,
   othersHint,
   describeBy,
+  provenanceFirst,
   edit,
   headingHidden = false,
   beforeValues,
@@ -285,6 +295,7 @@ function Field<V>({
             showSourceLink={showSourceLink}
             othersHint={othersHint}
             describeBy={describeBy}
+            provenanceFirst={provenanceFirst}
             editable={
               edit && label
                 ? {
@@ -427,6 +438,7 @@ function ChordsSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
         empty={t('empty.chords')}
         othersHint={t('value.othersHintNeutral')}
         describeBy="provenance"
+        provenanceFirst
         edit={{
           field: 'chords',
           canRemoveEdit: sheet.song.kind === 'cover',
@@ -564,7 +576,7 @@ function CitationLink({ citation }: { citation: Citation }): React.JSX.Element |
     <ExternalLink href={href}>
       {title === href || title.includes(site)
         ? title.replace(/^https:\/\//, '')
-        : t('context.citation', { title, site })}
+        : t('context.citation', { title: readableTitle(title), site })}
     </ExternalLink>
   )
 }
