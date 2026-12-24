@@ -108,6 +108,8 @@ Llamadas previstas al crear la ficha de un cover (las fuentes externas MusicBrai
 
 Con unas 20 fichas al mes y algunas regeneraciones: **≈ 3–6 USD/mes ≈ 2,8–5,6 €/mes** (a 1,0801 USD/EUR). Son cifras **a validar** con el uso real de M1 (el contador por ficha lo dará exacto). La pantalla de la ficha muestra "Coste de IA de esta ficha: X € (aprox.)" (suma de `ai_usage` por `song_id`), que es justo lo que pide el criterio de "hecho".
 
+> **Medido (2026-12-24, SONA-51):** 0,10–0,30 USD por ficha pidiendo cada dato una vez, y hasta 0,59 USD repitiendo peticiones. Sube respecto a la tabla porque los acordes ya buscan en internet (0,09–0,14 USD) y los datos que faltan también (0,04–0,08 USD). Detalle por canción en [mvp.md](../producto/mvp.md).
+
 ### D6. Política de caché
 
 - **Resultados:** todo lo generado se guarda en `song_field_values` **para siempre**. Solo se vuelve a llamar a la IA si la autora pulsa "Regenerar" (H-035 CA3). Regenerar una sección no toca las demás ni lo "Editado por mí".
@@ -267,7 +269,7 @@ Secciones con acordes, ámbito y coste en USD:
 - **Estimación:** típica ≈ 0,14 USD y peor caso ≈ 0,23 USD. Las páginas solo cuentan en el peor caso.
 - **Recalibrado (precisión de D3):** en las acciones con búsqueda, la mediana solo usa llamadas que buscaron. Si no, los acordes pedidos antes de memoria (≈ 0,01 USD) harían que el aviso se quedara muy corto.
 - **Sin salida estructurada:** la respuesta va con etiquetas, como «rellenar», para conservar las fuentes. Vale como fuente una página que salió en la búsqueda o que se abrió de verdad.
-- **Prueba de la autora en la app (2026-12-24):** "Zombie", acordes y ámbito por 0,09 USD; "Ya no siento nada", acordes sin ámbito por 0,08 USD. Con "Live Forever", los acordes ya verificados se conservaron al volver a pedirlos.
+- **Prueba de la autora en la app (2026-12-24):** "Zombie", acordes y ámbito por 0,09 USD; "Ya no siento nada", acordes sin ámbito por 0,14 USD. Con "Live Forever", los acordes ya verificados se conservaron al volver a pedirlos.
 
 ## Dependencias
 

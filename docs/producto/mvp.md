@@ -31,13 +31,16 @@
 
 **Criterio de "hecho":** la autora crea la ficha de 5 canciones reales que vaya a versionar. En al menos 4 le ahorra la búsqueda manual, corrigiendo lo que haga falta. Además, conoce el coste real de IA por ficha (sirve para fijar el presupuesto).
 
-> **Prueba con canciones reales (2026-12-23, SONA-51): todavía no se cumple.** Con 4 covers y una composición propia:
-> - **Ahorró la búsqueda:** "Live Forever" (Oasis). La composición propia fue sencilla de introducir, pero no hay nada que buscar.
-> - **No mucho:** "Ya no siento nada" (Alizzz) y "Zombie" (YUNGBLUD): solo salieron la letra y el contexto. GetSongBPM no las tiene y la IA no conocía sus acordes.
-> - **Por confirmar:** "Welcome to the Black Parade" (My Chemical Romance): faltaron los acordes y el ámbito.
-> - **Coste real de la IA por ficha,** con acordes y contexto: entre 0,085 y 0,103 USD.
+> **Cumplido (2026-12-24, SONA-51).** Con 4 covers y una composición propia, la ficha ahorró la búsqueda en los 4 covers. En la composición propia no hay nada que buscar.
 >
-> Antes de repetir la prueba: pedir a la IA la tonalidad, el tempo y el compás que falten (SONA-52) y buscar en internet los acordes y el ámbito (SONA-56, según lo decidido en SONA-53).
+> | Canción | ¿Ahorró la búsqueda? | Qué faltó | IA, una petición de cada dato | IA, total con repeticiones |
+> |---|---|---|---|---|
+> | "Live Forever" (Oasis) | Sí | Nada | 0,19 USD | 0,29 USD |
+> | "Zombie" (YUNGBLUD) | Sí | Nada | 0,25 USD | 0,34 USD |
+> | "Ya no siento nada" (Alizzz) | Sí | Compás y ámbito de la melodía | 0,29 USD | 0,59 USD |
+> | "Welcome to the Black Parade" (My Chemical Romance) | Sí | Nada | 0,10 USD (solo acordes) | 0,10 USD |
+>
+> La primera prueba (2026-12-23) no lo cumplió: 2 de las 4 fichas solo tenían letra y contexto. Se resolvió pidiendo a la IA la tonalidad, el tempo y el compás que faltan (SONA-52) y buscando en internet los acordes y el ámbito (SONA-56).
 
 ## MVP, parte 2: "Tocar y que quede en partitura"
 
@@ -161,7 +164,7 @@ La autora no tiene claro el presupuesto. No se fija ninguna cifra. Propuesta **v
 - La cuenta de Anthropic es individual y de recarga manual: el error de falta de saldo se muestra de forma comprensible (ADR 0006).
 - Al alcanzar el límite, las funciones de IA se pausan con un aviso, y el resto de la app sigue funcionando.
 - Recomendación complementaria: fijar también un límite en la consola de Anthropic.
-- Con el uso real de M1 (coste por ficha) se propondrá una cifra a la autora.
+- Con el uso real de M1 (0,10–0,30 USD por ficha sin repetir peticiones), la propuesta es **5 € al mes**: unas 18 fichas completas, o unas 9 si se repiten muchas peticiones. **Pendiente de que la autora lo decida**; mientras tanto, el límite sigue vacío.
 
 ## Referencias: qué copiar y qué nos diferencia
 
