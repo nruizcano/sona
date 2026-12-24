@@ -12,7 +12,7 @@
  * 3. Acción cara (D4) con avisos activos y sin `confirmedExpensive` →
  *    `CONFIRMATION_REQUIRED` con la estimación (en USD y EUR).
  * 4. Llamada con límites duros: `max_tokens` y esfuerzo por acción, búsqueda web
- *    con `max_uses`, caché de *prompts* en el bloque común si la acción lo
+ *    con `max_uses` (y lectura de páginas con `max_uses` y `max_content_tokens`), caché de *prompts* en el bloque común si la acción lo
  *    declara (D6), salida estructurada (`output_config.format`) y, con Sonnet
  *    5.5, *fallback* del servidor ante rechazos.
  * 5. Registro del `usage` real en `ai_usage` con su coste por modelo y su
@@ -58,6 +58,7 @@ import {
   getActionSpec,
   SERVER_FALLBACK_BETA,
   usesServerFallback,
+  WEB_FETCH_TOOL_TYPE,
   WEB_SEARCH_TOOL_TYPE,
   type AiActionSpec,
   type AiFeature
@@ -256,7 +257,17 @@ export function buildMessageParams(input: BuildParamsInput): MessageCreateParams
               // Sin filtrado dinámico (ejecución de código): así `max_uses` limita
               // también un turno pausado y no hay contenedor que mantener.
               allowed_callers: ['direct']
-            }
+            },
+            ...(spec.webFetch
+              ? [
+                  {
+                    type: WEB_FETCH_TOOL_TYPE as typeof WEB_FETCH_TOOL_TYPE,
+                    name: 'web_fetch' as const,
+                    max_uses: spec.webFetch.maxUses,
+                    max_content_tokens: spec.webFetch.maxContentTokens
+                  }
+                ]
+              : [])
           ]
         }
       : {}),

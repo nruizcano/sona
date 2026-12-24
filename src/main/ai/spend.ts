@@ -111,9 +111,10 @@ export function createSpendService(deps: SpendServiceDeps): SpendService {
   const estimateUsd = (request: EstimateRequest): CostEstimate => {
     const spec = getActionSpec(request.feature)
     const locale = getLocale()
+    const window = { webSearch: spec.webSearch !== undefined, limit: CALIBRATION_WINDOW }
     const samples = pickCalibrationSamples(
-      repository.recentCosts(request.feature, { locale, limit: CALIBRATION_WINDOW }),
-      repository.recentCosts(request.feature, { limit: CALIBRATION_WINDOW })
+      repository.recentCosts(request.feature, { ...window, locale }),
+      repository.recentCosts(request.feature, window)
     )
     return estimateCost({
       spec,

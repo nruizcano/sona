@@ -5,10 +5,9 @@
  */
 import type { BetaContentBlock } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import { Note } from 'tonal'
-import * as z from 'zod'
+import type * as z from 'zod'
 import type { Citation, MusicalFactField, SheetFieldName } from '@shared/domain/songSheet'
 import {
-  CONFIDENCE_LEVELS,
   CONFIDENCE_VALUES,
   KeySignatureInputSchema,
   KeyValueSchema,
@@ -51,30 +50,6 @@ export type AiValuesResult =
 
 // --- Acordes ------------------------------------------------------------------------
 
-/** Salida estructurada de `song.chords`. Permisiva en los textos: se validan uno a uno. */
-export const AiChordsSchema = z.object({
-  status: z.enum(['known', 'unknown']),
-  sections: z.array(
-    z.object({
-      type: z.enum(SECTION_TYPES),
-      occurrence: z.int(),
-      /** «Eb major», solo si la sección modula. */
-      key: z.string().nullable(),
-      progression: z.string().nullable(),
-      confidence: z.enum(CONFIDENCE_LEVELS)
-    })
-  ),
-  /** Ámbito de la melodía (H-037), o `null` si no lo sabe. Notas como «A3». */
-  melodyRange: z
-    .object({
-      lowest: z.string(),
-      highest: z.string(),
-      confidence: z.enum(CONFIDENCE_LEVELS)
-    })
-    .nullable()
-})
-export type AiChords = z.infer<typeof AiChordsSchema>
-
 /** Lo que ya sabe la ficha y hace falta para leer los acordes. */
 export interface SheetFacts {
   /** Tonalidad elegida, o `null`. */
@@ -83,7 +58,20 @@ export interface SheetFacts {
   hasAiChords: boolean
 }
 
-type RawSection = Omit<AiChords['sections'][number], 'occurrence'>
+/** Sección tal como la escribe la IA: la progresión y la tonalidad, sin validar. */
+interface RawSection {
+  type: ChordSection['type']
+  /** «Eb major», solo si la sección modula. */
+  key: string | null
+  progression: string | null
+  confidence: ConfidenceLevel
+}
+
+/** Los acordes de una respuesta, con las páginas comprobadas de las que salen. */
+interface RawChords {
+  sections: RawSection[]
+  citations: Citation[]
+}
 
 /** La IA escribe en cifrado americano; se toleran ♯ y ♭. */
 const AMERICAN: MusicFormatOptions = {
@@ -123,7 +111,7 @@ function readProgression(text: string | null): { text: string; hasChords: boolea
  * ellos.
  */
 function toChords(
-  sections: readonly RawSection[],
+  { sections, citations }: RawChords,
   { songKey, hasAiChords }: SheetFacts
 ): AiFieldValue | null {
   let anyChord = false
@@ -149,7 +137,7 @@ function toChords(
     field: 'chords',
     value,
     confidence: Math.round(mean * 100) / 100,
-    citations: null,
+    citations: citations.length > 0 ? citations : null,
     locale: null
   }
 }
@@ -164,9 +152,14 @@ function toChords(
  */
 export const MAX_AI_RANGE_SEMITONES = 36
 
-/** «A3», «Bb4», «F♯5» (octava científica, C4 = do central) → MIDI, o `null`. */
+/** «A3», «Bb4», «F♯5», «d3» (octava científica, C4 = do central) → MIDI, o `null`. */
 function readPitch(text: string): number | null {
-  const name = text.trim().replaceAll('♯', '#').replaceAll('♭', 'b')
+  const name = text
+    .trim()
+    .replaceAll('♯', '#')
+    .replaceAll('♭', 'b')
+    // Solo la letra: la segunda «b» de «bb3» es el bemol.
+    .replace(/^[a-g]/, (letter) => letter.toUpperCase())
   return /^[A-G](?:#{1,2}|b{1,2})?\d$/.test(name) ? Note.midi(name) : null
 }
 
@@ -179,33 +172,10 @@ function readMelodyRange(lowest: string, highest: string): MelodyRangeValue | nu
   return range && range.highest - range.lowest <= MAX_AI_RANGE_SEMITONES ? range : null
 }
 
-/** «A3 - E5», el formato de «rellenar». */
+/** «A3 - E5», el formato que se pide en los prompts. */
 function readMelodyRangeText(text: string): MelodyRangeValue | null {
   const [lowest = '', highest = '', ...rest] = text.split(/[-–—]/)
   return rest.length === 0 ? readMelodyRange(lowest, highest) : null
-}
-
-/**
- * Acordes y ámbito, cada uno por su lado: se guarda lo que haya. `unknownSong` si
- * la IA dice que no conoce la canción (aunque dé algún dato) o si no queda ninguno.
- */
-export function chordsValues(response: AiChords, facts: SheetFacts): AiValuesResult {
-  if (response.status === 'unknown') return { ok: false, reason: 'unknownSong' }
-  const values: AiFieldValue[] = []
-  const chords = toChords(response.sections, facts)
-  if (chords) values.push(chords)
-  const { melodyRange } = response
-  const range = melodyRange && readMelodyRange(melodyRange.lowest, melodyRange.highest)
-  if (range) {
-    values.push({
-      field: 'melodyRange',
-      value: range,
-      confidence: CONFIDENCE_VALUES[melodyRange.confidence],
-      citations: null,
-      locale: null
-    })
-  }
-  return values.length > 0 ? { ok: true, values } : { ok: false, reason: 'unknownSong' }
 }
 
 // --- Contexto -------------------------------------------------------------------------
@@ -339,12 +309,16 @@ export function factsValues(
   return response.section('status') ? { ok: false, reason: 'unknownSong' } : null
 }
 
-// --- Rellenar la ficha -----------------------------------------------------------------
+function readRange(response: TaggedResponse): AiFieldValue[] {
+  return readFact(response, 'range', 'melodyRange', readMelodyRangeText)
+}
 
-function readChordSections(response: TaggedResponse): RawSection[] {
+// --- Acordes con ámbito, y rellenar la ficha -----------------------------------------------------------------
+
+function readChords(response: TaggedResponse): RawChords {
   const chords = response.section('chords')
-  if (!chords) return []
-  return response.sectionsIn(chords, 'section').map((section) => {
+  if (!chords) return { sections: [], citations: [] }
+  const sections = response.sectionsIn(chords, 'section').map((section) => {
     const type = section.attributes['type']?.toLowerCase()
     const confidence: ConfidenceLevel = readConfidence(section)
     return {
@@ -354,6 +328,24 @@ function readChordSections(response: TaggedResponse): RawSection[] {
       confidence
     }
   })
+  return { sections, citations: response.cited(chords).citations }
+}
+
+/**
+ * Acordes y ámbito, cada uno por su lado: se guarda lo que haya. `unknownSong` si
+ * la IA dice que no conoce la canción (aunque dé algún dato) o si no queda ninguno.
+ * `null` si la respuesta no tiene el formato pedido.
+ */
+export function chordsValues(
+  content: readonly BetaContentBlock[],
+  facts: SheetFacts
+): AiValuesResult | null {
+  const response = readTaggedResponse(content)
+  if (isUnknown(response)) return { ok: false, reason: 'unknownSong' }
+  const chords = toChords(readChords(response), facts)
+  const values = [...(chords ? [chords] : []), ...readRange(response)]
+  if (values.length > 0) return { ok: true, values }
+  return response.section('status') ? { ok: false, reason: 'unknownSong' } : null
 }
 
 /** `null` si la respuesta no tiene el formato pedido. */
@@ -365,7 +357,7 @@ export function fillValues(
   const response = readTaggedResponse(content)
   if (isUnknown(response)) return { ok: false, reason: 'unknownSong' }
   const key = readMusicalFact(response, 'key')
-  const chords = toChords(readChordSections(response), {
+  const chords = toChords(readChords(response), {
     ...facts,
     songKey: facts.songKey ?? (key[0]?.value as KeyValue | undefined) ?? null
   })
@@ -374,7 +366,7 @@ export function fillValues(
     ...key,
     ...readMusicalFact(response, 'tempo'),
     ...readMusicalFact(response, 'timeSignature'),
-    ...readFact(response, 'range', 'melodyRange', readMelodyRangeText),
+    ...readRange(response),
     ...(chords ? [chords] : []),
     ...context.values
   ]

@@ -308,15 +308,11 @@ export function SheetFieldValues<V>({
         />
       </div>
     )
-    return provenanceFirst ? (
+    return (
       <>
-        {provenance}
+        {provenanceFirst && provenance}
         {text}
-      </>
-    ) : (
-      <>
-        {text}
-        {provenance}
+        {!provenanceFirst && provenance}
         {showSourceLink && value.provenance.kind === 'ai' && (
           <SourceList citations={value.citations ?? []} />
         )}

@@ -21,6 +21,7 @@ import { Button } from '../ui/Button'
 import { Sparkles } from '../ui/icons'
 import { LightLoader } from '../ui/LightLoader'
 import { useSheetAi, type SheetAi } from './sheetAiContext'
+import type { ChordsRequestField } from './sheetAiState'
 import { useMusicalFactList } from './useMusicalFactList'
 import { useSongAiCost } from './useSongAiCost'
 
@@ -178,14 +179,29 @@ export interface AiSectionActionProps {
   kind: 'chords' | 'context'
   /** Todos los valores que puede cambiar esta generación. */
   values: readonly { provenance: { kind: string } }[]
+  /** Lo que falta si la IA ha terminado sin encontrarlo. */
+  notFound?: readonly ChordsRequestField[]
 }
 
 /** Petición a la IA al final de una sección. Nada en las composiciones propias. */
-export function AiSectionAction({ kind, values }: AiSectionActionProps): React.JSX.Element | null {
+export function AiSectionAction({
+  kind,
+  values,
+  notFound = []
+}: AiSectionActionProps): React.JSX.Element | null {
+  const { t } = useTranslation('song')
   const ai = useSheetAi()
   if (!ai) return null
+  const finished = ai.results[kind]?.status === 'done' && !ai.running.has(kind)
   return (
-    <div className="border-t-thin border-border pt-4">
+    <div className="flex flex-col gap-4 border-t-thin border-border pt-4">
+      {finished &&
+        // Sin rol vivo: lo anuncia la región de la pantalla.
+        notFound.map((field) => (
+          <Alert key={field} tone="info" live="off">
+            {t(`ai.notFound.${field}`)}
+          </Alert>
+        ))}
       <AiAction
         ai={ai}
         kind={kind}

@@ -26,6 +26,12 @@ export type AiEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 /** Búsqueda web del servidor (`web_search_20260209`). */
 export const WEB_SEARCH_TOOL_TYPE = 'web_search_20260209'
 
+/**
+ * Lectura de páginas del servidor (SONA-56). La versión básica, sin filtrado con
+ * ejecución de código; el tamaño lo limita `maxContentTokens`.
+ */
+export const WEB_FETCH_TOOL_TYPE = 'web_fetch_20250910'
+
 /** Usos máximos de la búsqueda web en la ficha (ADR 0006 D1 y D5). */
 export const DEFAULT_WEB_SEARCH_MAX_USES = 3
 
@@ -37,6 +43,12 @@ export interface AiActionSpec {
   effort: AiEffort
   /** Búsqueda web con su límite duro de usos (ADR 0006 D1 paso 4). */
   webSearch?: { maxUses: number }
+  /**
+   * Abrir páginas de los resultados, con límite de usos y de tokens por página
+   * (SONA-56). Solo con `webSearch`: la herramienta no abre direcciones que no
+   * hayan salido antes. No tiene más coste que los tokens leídos.
+   */
+  webFetch?: { maxUses: number; maxContentTokens: number }
   /**
    * Si el bloque común (`sharedPrefix` de la petición) lleva `cache_control`
    * de 5 min (ADR 0006 D6). Solo donde dos llamadas seguidas comparten un
@@ -70,15 +82,18 @@ export const AI_ACTIONS = {
     promptCache: true,
     typicalPromptChars: 6_000
   },
-  // Acordes por secciones (H-033) y ámbito (H-037). `maxTokens` y esfuerzo medidos para que la
-  // estimación típica quede por debajo del umbral de acción cara (D4 y D5).
+  // Acordes por secciones (H-033) y ámbito (H-037), buscados en internet
+  // (SONA-56): los extractos no suelen traer los acordes, así que puede abrir
+  // páginas. Límites de la prueba de SONA-53. Cara (D4).
   'song.chords': {
     feature: 'song.chords',
     model: AI_MODELS.sonnet,
-    maxTokens: 7_000,
+    maxTokens: 10_000,
     effort: 'medium',
-    promptCache: true,
-    typicalPromptChars: 6_000
+    webSearch: { maxUses: DEFAULT_WEB_SEARCH_MAX_USES },
+    webFetch: { maxUses: 3, maxContentTokens: 8_000 },
+    promptCache: false,
+    typicalPromptChars: 8_000
   },
   'song.structure': {
     feature: 'song.structure',

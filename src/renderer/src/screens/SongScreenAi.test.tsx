@@ -217,6 +217,44 @@ describe('P3 Pedir acordes a la IA (H-033)', () => {
     )
   })
 
+  it('avisa del coste, enlaza las fuentes y dice que falta el ámbito (SONA-56)', async () => {
+    const found = sheetWith(SHEET, {
+      fields: {
+        chords: WITH_CHORDS.fields.chords.map((value) => ({
+          ...value,
+          citations: [{ url: 'https://example.com/live-forever', title: 'Live Forever chords' }]
+        }))
+      }
+    })
+    const generateChords = vi.fn<Songs['generateChords']>(() => Promise.resolve(ok(found)))
+    const { user } = await openSheet(SHEET, {
+      songs: { generateChords },
+      ai: { estimate: estimate(true) }
+    })
+    const chords = section('Estructura y acordes')
+    const ask = within(chords).getByRole('button', { name: 'Sugerir acordes con IA' })
+    expect(ask).toHaveAccessibleDescription(/busca en internet/)
+    await user.click(ask)
+    const dialog = await screen.findByRole('alertdialog')
+    expect(generateChords).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: 'Sugerir' }))
+    expect(generateChords).toHaveBeenCalledExactlyOnceWith({
+      songId: SHEET_SONG_ID,
+      confirmedExpensive: true
+    })
+
+    const list = await within(chords).findByRole('list', { name: 'Fuentes' })
+    expect(within(list).getByRole('link', { name: /Live Forever chords/ })).toHaveAttribute(
+      'href',
+      'https://example.com/live-forever'
+    )
+    const notFound = 'La IA no ha encontrado el ámbito de la melodía.'
+    expect(within(chords).getByText(notFound, { exact: false })).toBeVisible()
+    expect(within(chords).queryByText(/no ha encontrado los acordes/)).not.toBeInTheDocument()
+    expect(liveRegion()).toHaveTextContent(notFound)
+    await expectNoAxeViolations(document.body, { region: true })
+  })
+
   it('un fallo cobrado lo dice con su motivo, sin alerta, y lo guardado sigue', async () => {
     const generateChords = vi.fn<Songs['generateChords']>(() =>
       Promise.resolve(err('AI_SONG_UNKNOWN'))

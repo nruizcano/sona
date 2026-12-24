@@ -7,7 +7,8 @@
  * bloques y cada uno trae las páginas que cita.
  *
  * Una fuente solo vale si es `https` y está entre los **resultados reales** de
- * la búsqueda de esta respuesta (`web_search_tool_result`). Vale tanto la cita de
+ * la búsqueda de esta respuesta (`web_search_tool_result`) o es una página que
+ * se ha abierto de verdad (`web_fetch_tool_result`). Vale tanto la cita de
  * la API como la que escribe el modelo (`<source>URL</source>`): así una URL
  * inventada nunca pasa.
  */
@@ -50,15 +51,19 @@ const SOURCE_TAG = /<source>\s*([^<\s]*)\s*<\/source>/gi
 /** Caracteres de control salvo el salto de línea. */
 const CONTROL_CHARACTERS = /[^\P{Cc}\n]/gu
 
-/** Páginas que ha devuelto la búsqueda web, por URL. */
-function searchResults(content: readonly BetaContentBlock[]): Map<string, Citation> {
+/** Páginas que ha devuelto la búsqueda web o que se han abierto, por URL. */
+function realPages(content: readonly BetaContentBlock[]): Map<string, Citation> {
   const results = new Map<string, Citation>()
+  const add = (url: string, title: string | null): void => {
+    const citation = CitationSchema.safeParse({ url, title: title?.trim() || url })
+    if (citation.success && !results.has(url)) results.set(url, citation.data)
+  }
   for (const block of content) {
-    if (block.type !== 'web_search_tool_result' || !Array.isArray(block.content)) continue
-    for (const { url, title } of block.content) {
-      const citation = CitationSchema.safeParse({ url, title: title.trim() || url })
-      if (citation.success) results.set(url, citation.data)
+    if (block.type === 'web_fetch_tool_result' && block.content.type === 'web_fetch_result') {
+      add(block.content.url, block.content.content.title)
     }
+    if (block.type !== 'web_search_tool_result' || !Array.isArray(block.content)) continue
+    for (const { url, title } of block.content) add(url, title)
   }
   return results
 }
@@ -116,7 +121,7 @@ export function readConfidence(section: TaggedSection): ConfidenceLevel {
 }
 
 export function readTaggedResponse(content: readonly BetaContentBlock[]): TaggedResponse {
-  const results = searchResults(content)
+  const results = realPages(content)
   const spans: CitedSpan[] = []
   let text = ''
   for (const block of content) {

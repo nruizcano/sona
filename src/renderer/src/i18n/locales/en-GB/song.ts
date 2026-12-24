@@ -314,7 +314,7 @@ export const song = {
     },
     hint: {
       chords:
-        'The AI suggests the sections of the song with their chords and the melody range. It can be wrong: check by ear. Each request uses a little of your credit.',
+        'The AI searches the web for the sections of the song with their chords and the melody range, with their sources. It can be wrong, especially about how long each chord lasts: check by ear. Each request uses a little of your credit.',
       context:
         'The AI searches the web and prepares the three texts together: what it is about, how it was written and trivia, with their sources. Each request uses a little of your credit.',
       fill: 'The AI looks for the key, the tempo, the time signature, the chords, the melody range and the background, all together. Each request uses a little of your credit.'
@@ -324,11 +324,15 @@ export const song = {
       'The AI searches the web for the missing details: {{fields}}. The others do not change. Each request uses a little of your credit.',
     factsNotFound:
       'The AI could not find these details: {{fields}}. You can try again or enter them yourself.',
+    notFound: {
+      chords: 'The AI could not find the chords. You can try again or enter them yourself.',
+      melodyRange: 'The AI could not find the melody range. You can try again or enter it yourself.'
+    },
     keeps:
       'What is new replaces what the AI gave you before. Nothing you have edited, chosen or checked yourself will change.',
     progress: {
       chords:
-        'The AI is looking for the chords and the melody range. It may take a couple of minutes; you can keep using Sona in the meantime.',
+        'The AI is searching the web for the chords and the melody range. It may take a couple of minutes; you can keep using Sona in the meantime.',
       context:
         'The AI is searching the web and preparing the three texts. It may take a couple of minutes; you can keep using Sona in the meantime.',
       fill: 'The AI is filling in the song details. It may take a couple of minutes; you can keep using Sona in the meantime.',
