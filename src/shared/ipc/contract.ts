@@ -247,6 +247,15 @@ export const ipcContract = {
     output: SongSheetSchema,
     errors: AI_GENERATION_ERRORS
   },
+  // Tonalidad, tempo y compás que no tienen las fuentes, con búsqueda web
+  // (SONA-52). Acción cara. Solo pide los que no tienen ningún valor. Si no falta
+  // ninguno o el cover se introdujo a mano (eso es `fillWithAi`), AI_NOT_APPLICABLE;
+  // si no encuentra ninguno, AI_SONG_UNKNOWN.
+  'songs:findFactsWithAi': {
+    input: GenerateWithAiInputSchema,
+    output: SongSheetSchema,
+    errors: AI_GENERATION_ERRORS
+  },
   // Coste de IA de la ficha (ADR 0006 D5 y D10). Cambia con `ai:spendChanged`.
   'songs:getAiCost': { input: SongIdInputSchema, output: SongAiCostSchema, errors: [] },
   // Copias de seguridad (SONA-41, ADR 0017 D5). Los tres tipos juntos, más reciente primero.

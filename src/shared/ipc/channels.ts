@@ -72,6 +72,7 @@ export const IPC_CHANNELS = {
     generateChords: 'songs:generateChords',
     generateContext: 'songs:generateContext',
     fillWithAi: 'songs:fillWithAi',
+    findFactsWithAi: 'songs:findFactsWithAi',
     getAiCost: 'songs:getAiCost'
   },
   // Copias de seguridad en Ajustes (SONA-41, ADR 0017 D5). Sin rutas: cada

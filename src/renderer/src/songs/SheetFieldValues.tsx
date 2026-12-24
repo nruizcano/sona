@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { EditableSheetField, SheetProvenance } from '@shared/domain/songSheet'
+import type { Citation, EditableSheetField, SheetProvenance } from '@shared/domain/songSheet'
 import { useFormatters } from '../i18n/format'
 import { useErrorMessage } from '../lib/errorMessages'
 import { selectSheetEntry, useSongSheets } from '../stores/songSheetStore'
@@ -13,6 +13,7 @@ import { BadgeCheck } from '../ui/icons'
 import { ProvenanceTag } from '../ui/ProvenanceTag'
 import { useSheetAnnouncer } from './sheetAnnouncer'
 import { httpsUrl } from './sheetState'
+import { SourceList } from './SourceList'
 
 /** Lo que necesita la interfaz de un valor de la ficha (`SongSheet['fields'][…][number]`). */
 export interface SheetValueLike<V> {
@@ -21,6 +22,8 @@ export interface SheetValueLike<V> {
   readonly provenance: SheetProvenance
   readonly isSelected: boolean
   readonly verifiedAt: string | null
+  /** Páginas que ha citado la IA para este dato. */
+  readonly citations?: readonly Citation[] | null
 }
 
 interface ValueProvenanceProps {
@@ -227,7 +230,7 @@ export function SheetFieldValues<V>({
   songId,
   values,
   renderValue,
-  showSourceLink,
+  showSourceLink = true,
   othersHint,
   describeBy = 'value',
   provenanceFirst = false,
@@ -314,6 +317,9 @@ export function SheetFieldValues<V>({
       <>
         {text}
         {provenance}
+        {showSourceLink && value.provenance.kind === 'ai' && (
+          <SourceList citations={value.citations ?? []} />
+        )}
       </>
     )
   }

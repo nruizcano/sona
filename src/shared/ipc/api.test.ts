@@ -110,6 +110,7 @@ describe('SonaApi', () => {
       | 'generateChords'
       | 'generateContext'
       | 'fillWithAi'
+      | 'findFactsWithAi'
       | 'getAiCost'
       | 'onSheetChanged'
     >()
@@ -413,6 +414,7 @@ describe('SonaApi', () => {
     expectTypeOf<Generate>().parameters.toEqualTypeOf<[input: Input]>()
     expectTypeOf<SonaApi['songs']['generateChords']>().toEqualTypeOf<Generate>()
     expectTypeOf<SonaApi['songs']['fillWithAi']>().toEqualTypeOf<Generate>()
+    expectTypeOf<SonaApi['songs']['findFactsWithAi']>().toEqualTypeOf<Generate>()
     type Errors = Extract<Awaited<ReturnType<Generate>>, { ok: false }>['error']
     expectTypeOf<Extract<Errors, { code: 'AI_RESPONSE_UNUSABLE' }>['details']>().toEqualTypeOf<{
       reason: AiResponseFailureReason

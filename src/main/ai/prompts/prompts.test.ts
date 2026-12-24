@@ -5,12 +5,14 @@ import { DEFAULT_EXPENSIVE_THRESHOLD_USD, estimateCost } from '../estimates'
 import { toOutputFormat } from '../gateway'
 import { chordsPrompt, chordsSystemPrompt, MELODY_RANGE_RULES } from './chords'
 import { contextSystemPrompt } from './context'
+import { factsPrompt, factsSystemPrompt } from './facts'
 import { fillSystemPrompt } from './fill'
 
 const PROMPTS = [
   ['song.chords', chordsSystemPrompt],
   ['song.context', contextSystemPrompt],
-  ['song.fill', fillSystemPrompt]
+  ['song.fill', fillSystemPrompt],
+  ['song.facts', factsSystemPrompt]
 ] as const
 
 describe('prompts de la ficha (ADR 0012 D9)', () => {
@@ -55,6 +57,23 @@ describe('prompts de la ficha (ADR 0012 D9)', () => {
     })
     expect(estimate.typicalUsd).toBeLessThan(DEFAULT_EXPENSIVE_THRESHOLD_USD)
     expect(estimate.expensive).toBe(false)
+  })
+
+  it('song.facts: pide solo los datos que faltan y admite no encontrarlos (SONA-52)', () => {
+    const data = {
+      title: 'Zombie',
+      artist: 'YUNGBLUD',
+      album: null,
+      year: null,
+      durationSeconds: null,
+      key: 'E minor',
+      tempoBpm: null,
+      timeSignature: null
+    }
+    expect(factsPrompt(data, ['tempo', 'timeSignature'])).toMatch(
+      /give only: tempo, time signature\.$/
+    )
+    expect(factsSystemPrompt('es', 'solfege')).toContain('omit its tag')
   })
 
   it('acordes y rellenar piden el ámbito en sonido real y admiten no saberlo (H-037)', () => {

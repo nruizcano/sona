@@ -48,6 +48,7 @@ type SongsChannels =
   | 'songs:generateChords'
   | 'songs:generateContext'
   | 'songs:fillWithAi'
+  | 'songs:findFactsWithAi'
   | 'songs:getAiCost'
 
 /**
@@ -145,6 +146,8 @@ export function createSongsHandlers(deps: SongsHandlersDeps): Pick<IpcHandlers, 
       deps.sheet.generateWithAi('context', songId, options),
     'songs:fillWithAi': ({ songId, ...options }) =>
       deps.sheet.generateWithAi('fill', songId, options),
+    'songs:findFactsWithAi': ({ songId, ...options }) =>
+      deps.sheet.generateWithAi('facts', songId, options),
     'songs:getAiCost': ({ id }) => deps.spend.getSongCost(id)
   }
 }

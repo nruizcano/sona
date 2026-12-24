@@ -1,4 +1,8 @@
-import type { AiGenerationKind, SongSheet } from '@shared/domain/songSheet'
+import {
+  AI_GENERATION_KINDS,
+  type AiGenerationKind,
+  type SongSheet
+} from '@shared/domain/songSheet'
 import type { IpcError } from '@shared/ipc/errors'
 import type { SheetEntry } from '../stores/songSheetStore'
 import { endedGenerations } from './sheetState'
@@ -38,7 +42,7 @@ export function describeAiChanges(previous: SheetEntry, next: SheetEntry): AiCha
   const changes: AiChange[] = after.aiGenerations
     .filter(({ kind }) => !before.aiGenerations.some((other) => other.kind === kind))
     .map(({ kind }) => ({ kind, status: 'started' }))
-  for (const kind of ['chords', 'context', 'fill'] as const) {
+  for (const kind of AI_GENERATION_KINDS) {
     const result = next.aiResults[kind]
     if (!result || result === previous.aiResults[kind]) continue
     changes.push(

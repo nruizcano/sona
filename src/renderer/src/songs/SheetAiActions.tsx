@@ -1,9 +1,13 @@
 import { clsx } from 'clsx'
-import { useId, useRef } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { AiFeature } from '@shared/ai/spend'
-import type { AiGenerationKind } from '@shared/domain/songSheet'
+import {
+  missingMusicalFacts,
+  type AiGenerationKind,
+  type SongSheet
+} from '@shared/domain/songSheet'
 import type { IpcError } from '@shared/ipc/errors'
 import { AiKeyRequiredNotice } from '../ai/AiKeyRequiredNotice'
 import { AiPausedNotice } from '../ai/AiPausedNotice'
@@ -17,13 +21,15 @@ import { Button } from '../ui/Button'
 import { Sparkles } from '../ui/icons'
 import { LightLoader } from '../ui/LightLoader'
 import { useSheetAi, type SheetAi } from './sheetAiContext'
+import { useMusicalFactList } from './useMusicalFactList'
 import { useSongAiCost } from './useSongAiCost'
 
 /** Tipo de acción de IA de cada generación (para estimar su coste). */
 const FEATURES = {
   chords: 'song.chords',
   context: 'song.context',
-  fill: 'song.fill'
+  fill: 'song.fill',
+  facts: 'song.facts'
 } as const satisfies Record<AiGenerationKind, AiFeature>
 
 /** Aspecto de un botón de IA que no se puede usar pero conserva el foco (`aria-disabled`). */
@@ -65,6 +71,8 @@ interface AiActionProps {
   hasAiValues: boolean
   /** Hay algún dato: se explica qué no cambia. */
   hasValues: boolean
+  /** Qué hace, si no basta el texto fijo de su tipo. */
+  hint?: string
 }
 
 /**
@@ -73,7 +81,7 @@ interface AiActionProps {
  * (`aria-describedby`). El botón usa `aria-disabled`, no `disabled`: así
  * conserva el foco al empezar y el lector de pantalla puede leer el motivo.
  */
-function AiAction({ ai, kind, hasAiValues, hasValues }: AiActionProps): React.JSX.Element {
+function AiAction({ ai, kind, hasAiValues, hasValues, hint }: AiActionProps): React.JSX.Element {
   const { t } = useTranslation('song')
   const generate = useSongSheets((state) => state.generateWithAi)
   const failAi = useSongSheets((state) => state.failAi)
@@ -125,7 +133,8 @@ function AiAction({ ai, kind, hasAiValues, hasValues }: AiActionProps): React.JS
     if (pauseReason) return text(t('ai.unavailable.paused'))
     return (
       <p id={descriptionId} className="text-sm text-muted">
-        {t(`ai.hint.${kind}`)} {hasValues && <span>{t('ai.keeps')}</span>}
+        {hint ?? (kind !== 'facts' && t(`ai.hint.${kind}`))}{' '}
+        {hasValues && <span>{t('ai.keeps')}</span>}
       </p>
     )
   }
@@ -150,7 +159,7 @@ function AiAction({ ai, kind, hasAiValues, hasValues }: AiActionProps): React.JS
         >
           {isRunning
             ? t(`ai.running.${kind}`)
-            : hasAiValues && kind !== 'fill'
+            : hasAiValues && kind !== 'fill' && kind !== 'facts'
               ? t(`ai.regenerate.${kind}`)
               : t(`ai.generate.${kind}`)}
         </Button>
@@ -183,6 +192,76 @@ export function AiSectionAction({ kind, values }: AiSectionActionProps): React.J
         hasAiValues={values.some((value) => value.provenance.kind === 'ai')}
         hasValues={values.length > 0}
       />
+    </div>
+  )
+}
+
+/**
+ * "Buscar con IA lo que falta" (SONA-52), al final de "Datos musicales": la
+ * tonalidad, el tempo y el compás que no tienen las fuentes de un cover de la
+ * búsqueda (en uno introducido a mano ya lo hace "Rellenar la ficha con IA"). No
+ * está si no falta nada ni hasta que contestan las fuentes, que son gratis.
+ */
+export function AiFactsAction({
+  sheet,
+  sourcePending,
+  onFocusLost
+}: {
+  sheet: SongSheet
+  sourcePending: boolean
+  /** El botón tenía el foco y desaparece: ya están todos los datos. */
+  onFocusLost: () => void
+}): React.JSX.Element | null {
+  const { t } = useTranslation('song')
+  const factList = useMusicalFactList()
+  const ai = useSheetAi()
+  const missing = missingMusicalFacts(sheet)
+  if (!ai || sheet.song.mbid === null) return null
+  const isRunning = ai.running.has('facts')
+  const waiting = sourcePending || sheet.sourceFetch.status === 'never'
+  if (!isRunning && (missing.length === 0 || waiting)) return null
+  const fields = factList(missing)
+  return (
+    <KeepFocusOnRemoval onFocusLost={onFocusLost}>
+      {ai.results.facts?.status === 'done' && !isRunning && (
+        // Sin rol vivo: lo anuncia la región de la pantalla.
+        <Alert tone="info" live="off">
+          {t('ai.factsNotFound', { fields })}
+        </Alert>
+      )}
+      <AiAction
+        ai={ai}
+        kind="facts"
+        hasAiValues={false}
+        hasValues={false}
+        hint={t('ai.factsHint', { fields })}
+      />
+    </KeepFocusOnRemoval>
+  )
+}
+
+/** Avisa si al quitarse de la pantalla tenía el foco dentro, para llevarlo a otro sitio. */
+function KeepFocusOnRemoval({
+  onFocusLost,
+  children
+}: {
+  onFocusLost: () => void
+  children: React.ReactNode
+}): React.JSX.Element {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const latest = useRef(onFocusLost)
+  useLayoutEffect(() => {
+    latest.current = onFocusLost
+  })
+  useLayoutEffect(() => {
+    const container = containerRef.current
+    return () => {
+      if (container?.contains(document.activeElement)) latest.current()
+    }
+  }, [])
+  return (
+    <div ref={containerRef} className="flex flex-col gap-4 border-t-thin border-border pt-4">
+      {children}
     </div>
   )
 }

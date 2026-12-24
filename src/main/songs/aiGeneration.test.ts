@@ -549,6 +549,91 @@ describe('rellenar (H-022 CA2)', () => {
   })
 })
 
+describe('tonalidad, tempo y compás que faltan (SONA-52)', () => {
+  function createFromSearch() {
+    const result = songs.createCoverFromRecording({
+      mbid: 'b1a9c0e9-d987-4042-ae91-78d6a3267d69',
+      title: 'Zombie',
+      artist: 'YUNGBLUD',
+      album: null,
+      year: null,
+      durationMs: null
+    })
+    if (result.status !== 'created') throw new Error('no se ha creado')
+    return result.song.id
+  }
+  const answer = (text: string) => create.mockResolvedValueOnce(message([SEARCH, textBlock(text)]))
+
+  it('los busca en internet y los guarda por verificar, con las fuentes que tengan', async () => {
+    const id = createFromSearch()
+    answer(`<status>known</status>
+<key confidence="high">E minor <source>${WIKI}</source></key>
+<tempo confidence="medium">83 <source>https://invented.example</source></tempo>
+<time confidence="low">4/4</time>`)
+    const { fields } = await service.generateWithAi('facts', id, expensive)
+    expect(create.mock.calls[0]?.[0].tools).toHaveLength(1)
+    expect(fields.key).toMatchObject([
+      {
+        value: { tonic: 'E', mode: 'minor' },
+        provenance: { kind: 'ai' },
+        citations: [{ url: WIKI }],
+        verifiedAt: null,
+        isSelected: true
+      }
+    ])
+    // Una fuente inventada no se guarda; el dato, sí.
+    expect(fields.tempo).toMatchObject([{ value: { bpm: 83 }, citations: null, confidence: 0.6 }])
+    expect(fields.timeSignature).toMatchObject([{ value: { beats: 4, beatType: 4 } }])
+    expect(connection.db.select().from(aiUsage).all()).toMatchObject([
+      { feature: 'song.facts', songId: id }
+    ])
+  })
+
+  it('pide y guarda solo los que faltan, aunque la IA dé más', async () => {
+    const id = createFromSearch()
+    service.editFieldValue({ songId: id, field: 'key', value: { tonic: 'F', mode: 'major' } })
+    answer(
+      '<status>known</status><key confidence="high">E minor</key><tempo confidence="high">83</tempo><time confidence="high">no lo sé</time>'
+    )
+    const { fields } = await service.generateWithAi('facts', id, expensive)
+    expect(JSON.stringify(create.mock.calls[0]?.[0].messages)).toContain(
+      'give only: tempo, time signature.'
+    )
+    expect(fields.key).toMatchObject([{ provenance: { kind: 'user' } }])
+    expect(fields.tempo).toHaveLength(1)
+    expect(fields.timeSignature).toEqual([])
+  })
+
+  it.each([
+    ['AI_SONG_UNKNOWN', '<status>unknown</status>'],
+    ['AI_SONG_UNKNOWN', '<status>known</status>'],
+    ['AI_RESPONSE_UNUSABLE', 'No he seguido el formato.']
+  ])('%s sin guardar nada: «%s»', async (code, text) => {
+    const id = createFromSearch()
+    answer(text)
+    await expectError(service.generateWithAi('facts', id, expensive), code)
+    expect(values()).toEqual([])
+  })
+
+  it('no gasta si falta confirmar, si no falta ningún dato o si se introdujo a mano', async () => {
+    const id = createFromSearch()
+    await expectError(service.generateWithAi('facts', id), 'CONFIRMATION_REQUIRED')
+    service.editFieldValue({ songId: id, field: 'key', value: { tonic: 'E', mode: 'minor' } })
+    service.editFieldValue({ songId: id, field: 'tempo', value: { bpm: 83 } })
+    service.editFieldValue({
+      songId: id,
+      field: 'timeSignature',
+      value: { beats: 4, beatType: 4 }
+    })
+    await expectError(service.generateWithAi('facts', id, expensive), 'AI_NOT_APPLICABLE')
+    await expectError(
+      service.generateWithAi('facts', createCover(), expensive),
+      'AI_NOT_APPLICABLE'
+    )
+    expect(create).not.toHaveBeenCalled()
+  })
+})
+
 describe('generación en marcha', () => {
   it('la ficha lo dice al empezar y al acabar, y una petición igual no gasta dos veces', async () => {
     const id = createCover()

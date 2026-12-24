@@ -22,8 +22,8 @@
  * Se puede corregir mientras hay una consulta en marcha: la ficha que se
  * devuelve sigue «consultando».
  *
- * **Generar con IA** (SONA-38 y SONA-39: H-033, H-035, H-037, H-022 CA2), solo en covers y solo
- * cuando lo pide la autora. Todo pasa por la pasarela (ADR 0006):
+ * **Generar con IA** (SONA-38, SONA-39 y SONA-52: H-033, H-035, H-037, H-022 CA2), solo
+ * en covers y solo cuando lo pide la autora. Todo pasa por la pasarela (ADR 0006):
  * - Mientras la API trabaja, la ficha lo dice en `aiGenerations` (desde que la
  *   llamada sale de verdad: si falta la clave o la confirmación, no llega a
  *   verse) y se avisa al empezar y al acabar, bien o mal.
@@ -35,6 +35,7 @@
  */
 import type { UpdateSongHeaderInput } from '@shared/domain/song'
 import {
+  missingMusicalFacts,
   SHEET_SOURCE_NAMES,
   type AiGenerationKind,
   type EditableSheetField,
@@ -48,6 +49,7 @@ import type { Locale, NoteNaming } from '@shared/i18n/locales'
 import { AiResponseError, type AiGateway, type AiResult } from '../ai/gateway'
 import { chordsPrompt, chordsSystemPrompt } from '../ai/prompts/chords'
 import { contextPrompt, contextSystemPrompt } from '../ai/prompts/context'
+import { factsPrompt, factsSystemPrompt } from '../ai/prompts/facts'
 import { fillPrompt, fillSystemPrompt } from '../ai/prompts/fill'
 import { toPromptSongData } from '../ai/prompts/songData'
 import type {
@@ -61,6 +63,7 @@ import {
   AiChordsSchema,
   chordsValues,
   contextValues,
+  factsValues,
   fillValues,
   type AiValuesResult,
   type SheetFacts
@@ -83,7 +86,8 @@ export interface SongSheetService {
   /** @throws AppError NOT_FOUND; INVALID_INPUT si el artista no encaja con el tipo de canción */
   updateHeader(input: UpdateSongHeaderInput): SongSheet
   /**
-   * Genera (o regenera) acordes, contexto o la ficha entera con la IA.
+   * Genera (o regenera) acordes, contexto, los datos musicales que faltan o la ficha
+   * entera con la IA.
    * @throws AppError NOT_FOUND, AI_NOT_APPLICABLE, AI_SONG_UNKNOWN, AI_NO_SOURCES,
    * AI_RESPONSE_UNUSABLE y los de la pasarela
    */
@@ -323,6 +327,16 @@ export function createSongSheetService(deps: SongSheetServiceDeps): SongSheetSer
         })
         return { response, result: fillValues(response.content, response.locale, facts) }
       }
+      case 'facts': {
+        const missing = missingMusicalFacts(sheet)
+        const response = await deps.ai.run({
+          ...base,
+          feature: 'song.facts',
+          system: (locale) => factsSystemPrompt(locale, noteNaming),
+          prompt: factsPrompt(data, missing)
+        })
+        return { response, result: factsValues(response.content, missing) }
+      }
     }
   }
 
@@ -411,7 +425,12 @@ export function createSongSheetService(deps: SongSheetServiceDeps): SongSheetSer
       if (same) return same.promise
 
       const sheet = getSheet(songId)
-      if (sheet.song.kind === 'original' || (kind === 'fill' && sheet.song.mbid !== null)) {
+      const typedByHand = sheet.song.mbid === null
+      if (
+        sheet.song.kind === 'original' ||
+        (kind === 'fill' && !typedByHand) ||
+        (kind === 'facts' && (typedByHand || missingMusicalFacts(sheet).length === 0))
+      ) {
         throw new AppError('AI_NOT_APPLICABLE', `La IA no puede generar ${kind} en esta canción`)
       }
       const state: Pick<RunningGeneration, 'startedAt'> = { startedAt: null }
