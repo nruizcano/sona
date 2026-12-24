@@ -52,21 +52,49 @@ function message(content: unknown[], stopReason = 'end_turn'): BetaMessage {
     usage: { input_tokens: 1_000, output_tokens: 1_000 }
   } as unknown as BetaMessage
 }
-const chordsMessage = (sections: unknown[], status = 'known', melodyRange: unknown = null) =>
-  message([textBlock(JSON.stringify({ status, sections, melodyRange }))])
-const range = (lowest: string, highest: string, confidence = 'low') => ({
-  lowest,
-  highest,
-  confidence
-})
-const section = (progression: string | null, overrides: object = {}) => ({
-  type: 'verse',
-  occurrence: 1,
-  key: null,
-  progression,
-  confidence: 'high',
-  ...overrides
-})
+const sources = (urls: readonly string[]) => urls.map((url) => `<source>${url}</source>`).join('')
+interface RangeAnswer {
+  lowest: string
+  highest: string
+  confidence: string
+  urls: readonly string[]
+}
+const range = (
+  lowest: string,
+  highest: string,
+  confidence = 'low',
+  ...urls: string[]
+): RangeAnswer => ({ lowest, highest, confidence, urls })
+const section = (progression: string | null, overrides: object = {}) => {
+  const { type, occurrence, key, confidence } = {
+    type: 'verse',
+    occurrence: 1,
+    key: null as string | null,
+    confidence: 'high',
+    ...overrides
+  }
+  return `<section type="${type}" occurrence="${occurrence}" key="${key ?? ''}" confidence="${confidence}">${progression ?? ''}</section>`
+}
+/** Respuesta a la petición de acordes, con `chordUrls` como fuentes de los acordes. */
+const chordsMessage = (
+  sections: readonly string[],
+  status = 'known',
+  melodyRange: RangeAnswer | null = null,
+  chordUrls: readonly string[] = []
+) =>
+  message([
+    SEARCH,
+    textBlock(
+      [
+        `<status>${status}</status>`,
+        melodyRange &&
+          `<range confidence="${melodyRange.confidence}">${melodyRange.lowest} - ${melodyRange.highest}${sources(melodyRange.urls)}</range>`,
+        `<chords>${sections.join('\n')}${sources(chordUrls)}</chords>`
+      ]
+        .filter(Boolean)
+        .join('\n')
+    )
+  ])
 
 let connection: DatabaseConnection
 let songs: SongsRepository
@@ -142,7 +170,7 @@ describe('acordes (H-033)', () => {
         section('| F♯m |', { key: 'A major', confidence: 'medium' })
       ])
     )
-    const sheet = await service.generateWithAi('chords', id)
+    const sheet = await service.generateWithAi('chords', id, expensive)
     expect(sheet.fields.chords).toEqual([
       expect.objectContaining({
         value: {
@@ -187,7 +215,7 @@ describe('acordes (H-033)', () => {
       value: { instrumental: false, text: 'letra privada' }
     })
     create.mockResolvedValue(chordsMessage([section('| F |')]))
-    await service.generateWithAi('chords', id)
+    await service.generateWithAi('chords', id, expensive)
     const body = JSON.stringify(create.mock.calls[0]?.[0])
     expect(body).toContain('F major')
     expect(body).not.toContain('letra privada')
@@ -204,9 +232,9 @@ describe('acordes (H-033)', () => {
   ])('si la IA %s → AI_SONG_UNKNOWN y conserva lo que había', async (_case, response) => {
     const id = createCover()
     create.mockResolvedValueOnce(chordsMessage([section('| F |')]))
-    await service.generateWithAi('chords', id)
+    await service.generateWithAi('chords', id, expensive)
     create.mockResolvedValueOnce(response())
-    await expectError(service.generateWithAi('chords', id), 'AI_SONG_UNKNOWN')
+    await expectError(service.generateWithAi('chords', id, expensive), 'AI_SONG_UNKNOWN')
     expect(service.getSheet(id).fields.chords).toHaveLength(1)
   })
 
@@ -214,7 +242,7 @@ describe('acordes (H-033)', () => {
     const id = createCover()
     const only = chordsMessage([section(null), section('| Hm |')])
     create.mockResolvedValueOnce(only)
-    const { fields } = await service.generateWithAi('chords', id)
+    const { fields } = await service.generateWithAi('chords', id, expensive)
     expect(fields.chords[0]?.value.sections).toMatchObject([
       { occurrence: 1, progression: null },
       { occurrence: 2, progression: null }
@@ -223,17 +251,17 @@ describe('acordes (H-033)', () => {
 
     // Unos acordes de verdad sí sustituyen a la estructura sola.
     create.mockResolvedValueOnce(chordsMessage([section('| F |')]))
-    const next = await service.generateWithAi('chords', id)
+    const next = await service.generateWithAi('chords', id, expensive)
     expect(next.fields.chords.map(({ value }) => value.sections[0]?.progression)).toEqual(['| F |'])
   })
 
   it('borrar la canción conserva el gasto, también si la IA aún no había respondido (SONA-50)', async () => {
     const id = createCover()
     create.mockResolvedValueOnce(chordsMessage([section('| F |')]))
-    await service.generateWithAi('chords', id)
+    await service.generateWithAi('chords', id, expensive)
     let respond: (response: BetaMessage) => void = () => undefined
     create.mockReturnValueOnce(new Promise((resolve) => (respond = resolve)))
-    const pending = service.generateWithAi('chords', id)
+    const pending = service.generateWithAi('chords', id, expensive)
     await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2))
     expect(songs.deleteSong(id)).toBe(true)
     respond(chordsMessage([section('| C |')]))
@@ -245,16 +273,76 @@ describe('acordes (H-033)', () => {
     expect(values()).toEqual([])
   })
 
+  it('busca en internet, puede abrir páginas y pide confirmar el coste (SONA-56)', async () => {
+    const id = createCover()
+    await expectError(service.generateWithAi('chords', id), 'CONFIRMATION_REQUIRED')
+    expect(create).not.toHaveBeenCalled()
+    create.mockResolvedValue(chordsMessage([section('| F |')]))
+    await service.generateWithAi('chords', id, expensive)
+    const body = create.mock.calls[0]?.[0]
+    expect(body?.tools).toMatchObject([
+      { name: 'web_search', max_uses: 3 },
+      { name: 'web_fetch', max_uses: 3, max_content_tokens: 8_000 }
+    ])
+    // Con salida estructurada se perderían las fuentes.
+    expect(body?.output_config).not.toHaveProperty('format')
+  })
+
+  it('enlaza las páginas reales de los acordes y del ámbito, cada uno las suyas (SONA-56)', async () => {
+    const opened = 'https://example.com/opened'
+    const response = chordsMessage([section('| F |')], 'known', range('A3', 'E5', 'medium', WIKI), [
+      INTERVIEW,
+      opened,
+      'https://example.com/invented',
+      'https://example.com/failed'
+    ])
+    response.content.unshift(
+      ...([
+        {
+          type: 'web_fetch_tool_result',
+          tool_use_id: 'srvtoolu_2',
+          content: {
+            type: 'web_fetch_result',
+            url: opened,
+            retrieved_at: null,
+            content: { type: 'document', title: null }
+          }
+        },
+        {
+          type: 'web_fetch_tool_result',
+          tool_use_id: 'srvtoolu_3',
+          content: { type: 'web_fetch_tool_result_error', error_code: 'url_not_allowed' }
+        }
+      ] as unknown as BetaMessage['content'])
+    )
+    create.mockResolvedValue(response)
+    const { fields } = await service.generateWithAi('chords', createCover(), expensive)
+    expect(fields.chords[0]?.citations).toEqual([
+      { url: INTERVIEW, title: 'Interview' },
+      { url: opened, title: opened }
+    ])
+    expect(fields.chords[0]?.value.sections[0]?.progression).toBe('| F |')
+    expect(fields.melodyRange[0]?.citations).toEqual([{ url: WIKI, title: 'Yesterday (song)' }])
+  })
+
+  it('sin el formato pedido → AI_RESPONSE_UNUSABLE', async () => {
+    create.mockResolvedValue(message([textBlock('Los acordes son F y C.')]))
+    await expectError(
+      service.generateWithAi('chords', createCover(), expensive),
+      'AI_RESPONSE_UNUSABLE'
+    )
+  })
+
   it('una sola sección sin acordes no dice nada: AI_SONG_UNKNOWN', async () => {
     create.mockResolvedValueOnce(chordsMessage([section(null)]))
-    await expectError(service.generateWithAi('chords', createCover()), 'AI_SONG_UNKNOWN')
+    await expectError(service.generateWithAi('chords', createCover(), expensive), 'AI_SONG_UNKNOWN')
   })
 
   it('regenerar sustituye el valor de la IA, pero no el verificado ni el de la autora', async () => {
     const id = createCover()
     const generate = (progression: string) => {
       create.mockResolvedValueOnce(chordsMessage([section(progression)]))
-      return service.generateWithAi('chords', id)
+      return service.generateWithAi('chords', id, expensive)
     }
     const progressions = (sheet: SongSheet) =>
       sheet.fields.chords.map(({ value }) => value.sections[0]?.progression)
@@ -281,9 +369,9 @@ describe('acordes (H-033)', () => {
 })
 
 describe('ámbito de la melodía (H-037)', () => {
-  const generate = (id: string, sections: unknown[], melodyRange: unknown) => {
+  const generate = (id: string, sections: string[], melodyRange: RangeAnswer | null) => {
     create.mockResolvedValueOnce(chordsMessage(sections, 'known', melodyRange))
-    return service.generateWithAi('chords', id)
+    return service.generateWithAi('chords', id, expensive)
   }
 
   it('llega con los acordes en una sola llamada, en MIDI y con su propia confianza', async () => {
@@ -311,6 +399,8 @@ describe('ámbito de la melodía (H-037)', () => {
     // La octava va con la letra: Cb4 es si3 y B#3 es do4.
     ['Cb4', 'B#4', 59, 72],
     ['A0', 'A3', 21, 57],
+    // En minúsculas también (SONA-56): la segunda «b» es el bemol.
+    ['d3', 'bb3', 50, 58],
     // Tres octavas justas.
     ['C3', 'C6', 48, 84]
   ])('%s – %s → %i – %i', async (lowest, highest, low, high) => {
@@ -345,7 +435,7 @@ describe('ámbito de la melodía (H-037)', () => {
     ['dice que no la conoce, aunque dé un ámbito', 'unknown', range('A3', 'E5')]
   ])('AI_SONG_UNKNOWN si %s', async (_case, status, melodyRange) => {
     create.mockResolvedValue(chordsMessage([], status, melodyRange))
-    await expectError(service.generateWithAi('chords', createCover()), 'AI_SONG_UNKNOWN')
+    await expectError(service.generateWithAi('chords', createCover(), expensive), 'AI_SONG_UNKNOWN')
     expect(values()).toEqual([])
   })
 
@@ -544,7 +634,7 @@ describe('rellenar (H-022 CA2)', () => {
       service.generateWithAi('fill', recording.song.id, expensive),
       'AI_NOT_APPLICABLE'
     )
-    await expectError(service.generateWithAi('chords', crypto.randomUUID()), 'NOT_FOUND')
+    await expectError(service.generateWithAi('chords', crypto.randomUUID(), expensive), 'NOT_FOUND')
     expect(create).not.toHaveBeenCalled()
   })
 })
@@ -643,8 +733,8 @@ describe('generación en marcha', () => {
         respond = resolve
       })
     )
-    const first = service.generateWithAi('chords', id)
-    const second = service.generateWithAi('chords', id)
+    const first = service.generateWithAi('chords', id, expensive)
+    const second = service.generateWithAi('chords', id, expensive)
     await flush()
     const running = [{ kind: 'chords', startedAt: NOW.toISOString() }]
     expect(events.map((sheet) => sheet.aiGenerations)).toEqual([running])
@@ -664,7 +754,7 @@ describe('generación en marcha', () => {
     )
     await Promise.all([
       service.generateWithAi('fill', id, expensive),
-      service.generateWithAi('chords', id),
+      service.generateWithAi('chords', id, expensive),
       service.generateWithAi('context', id)
     ])
     expect(create).toHaveBeenCalledOnce()
@@ -674,7 +764,7 @@ describe('generación en marcha', () => {
     const id = createCover()
     await expectError(service.generateWithAi('context', id), 'CONFIRMATION_REQUIRED')
     apiKey = undefined
-    await expectError(service.generateWithAi('chords', id), 'NO_API_KEY')
+    await expectError(service.generateWithAi('chords', id, expensive), 'NO_API_KEY')
     expect(events).toEqual([])
     expect(create).not.toHaveBeenCalled()
   })
@@ -689,10 +779,10 @@ describe('generación en marcha', () => {
         new Headers()
       )
     )
-    await expectError(service.generateWithAi('chords', id), 'CREDIT_EXHAUSTED')
+    await expectError(service.generateWithAi('chords', id, expensive), 'CREDIT_EXHAUSTED')
     expect(events.map((sheet) => sheet.aiGenerations.length)).toEqual([1, 0])
     create.mockResolvedValueOnce(chordsMessage([section('| F |')]))
-    expect((await service.generateWithAi('chords', id)).fields.chords).toHaveLength(1)
+    expect((await service.generateWithAi('chords', id, expensive)).fields.chords).toHaveLength(1)
   })
 
   it('si la canción se borra mientras tanto → NOT_FOUND', async () => {
@@ -701,6 +791,6 @@ describe('generación en marcha', () => {
       connection.sqlite.prepare('delete from songs where id = ?').run(id)
       return Promise.resolve(chordsMessage([section('| F |')]))
     })
-    await expectError(service.generateWithAi('chords', id), 'NOT_FOUND')
+    await expectError(service.generateWithAi('chords', id, expensive), 'NOT_FOUND')
   })
 })

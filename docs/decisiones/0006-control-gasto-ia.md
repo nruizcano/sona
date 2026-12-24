@@ -93,7 +93,7 @@ Por tipo de acción, en `src/main/ai/estimates.ts`:
 
 ### D4. Acción "cara"
 
-Cara si se cumple cualquiera: usa búsqueda web; usa Opus; o la estimación típica supera `ai.expensiveThresholdUsd` (0,05 USD por defecto). En M1, eso significa: **generar o regenerar el contexto** (con búsqueda web) y "rellenar la ficha con IA" de una canción introducida a mano (H-022 CA2).
+Cara si se cumple cualquiera: usa búsqueda web; usa Opus; o la estimación típica supera `ai.expensiveThresholdUsd` (0,05 USD por defecto). En M1, eso significa: **generar o regenerar el contexto** (con búsqueda web) y "rellenar la ficha con IA" de una canción introducida a mano (H-022 CA2). Desde SONA-56, también los acordes, que buscan en internet.
 
 ### D5. Coste estimado por ficha (para M1)
 
@@ -242,7 +242,7 @@ GetSongBPM no tenía 2 de las 4 canciones de la prueba del MVP-1 (SONA-51). `son
 
 ## Prueba de acordes y ámbito con búsqueda web (SONA-53, 2026-12-24)
 
-Cuatro canciones de tres maneras, con Sonnet 5.5 y esfuerzo `medium`. Tope acordado: 3 USD; gasto: **0,75 USD**. Las llamadas las lanzó la autora con `npm run spike:chords` (`scripts/chords-spike/`), que lleva su propio tope y no pasa por la pasarela ni apunta en `ai_usage`, para no falsear la estimación de `song.chords`.
+Cuatro canciones de tres maneras, con Sonnet 5.5 y esfuerzo `medium`. Tope acordado: 3 USD; gasto: **0,75 USD**. Las llamadas las lanzó la autora con `npm run spike:chords` (`scripts/chords-spike/`, retirada en SONA-56; queda en el historial de git), que lleva su propio tope y no pasa por la pasarela ni apunta en `ai_usage`, para no falsear la estimación de `song.chords`.
 
 Secciones con acordes, ámbito y coste en USD:
 
@@ -259,7 +259,15 @@ Secciones con acordes, ámbito y coste en USD:
 - **Cambio de tonalidad:** B dio el paso a la mayor del final de "Welcome to the Black Parade"; C, no.
 - **Sin probar:** Opus, más esfuerzo y el esqueleto de la letra (`ficha.md` §4.1). La búsqueda resuelve el problema principal sin ellos.
 
-**Decisión (aceptada por la autora, 2026-12-24):** `song.chords` buscará en internet y podrá abrir páginas, con las fuentes enlazadas, y seguirá dando el ámbito en la misma llamada. Pasa de ≈ 0,01 a 0,06–0,14 USD por llamada: será una acción cara (D4), con aviso previo. No se prueban Opus ni el esqueleto de la letra. Se implementa en SONA-56; hasta entonces, la app sigue pidiendo los acordes de memoria.
+**Decisión (aceptada por la autora, 2026-12-24):** `song.chords` buscará en internet y podrá abrir páginas, con las fuentes enlazadas, y seguirá dando el ámbito en la misma llamada. Pasa de ≈ 0,01 a 0,06–0,14 USD por llamada: será una acción cara (D4), con aviso previo. No se prueban Opus ni el esqueleto de la letra. Se implementa en SONA-56.
+
+## Acordes con búsqueda web: implementación (SONA-56, 2026-12-24)
+
+- **Límites de `song.chords`:** Sonnet 5.5, 10.000 tokens de salida, esfuerzo `medium`, 3 búsquedas y 3 páginas de hasta 8.000 tokens (`web_fetch_20250910`, sin ejecución de código). Abrir páginas no tiene tarifa propia: solo se pagan los tokens leídos.
+- **Estimación:** típica ≈ 0,14 USD y peor caso ≈ 0,23 USD. Las páginas solo cuentan en el peor caso.
+- **Recalibrado (precisión de D3):** en las acciones con búsqueda, la mediana solo usa llamadas que buscaron. Si no, los acordes pedidos antes de memoria (≈ 0,01 USD) harían que el aviso se quedara muy corto.
+- **Sin salida estructurada:** la respuesta va con etiquetas, como «rellenar», para conservar las fuentes. Vale como fuente una página que salió en la búsqueda o que se abrió de verdad.
+- **Prueba de la autora en la app (2026-12-24):** "Zombie", acordes y ámbito por 0,09 USD; "Ya no siento nada", acordes sin ámbito por 0,08 USD. Con "Live Forever", los acordes ya verificados se conservaron al volver a pedirlos.
 
 ## Dependencias
 

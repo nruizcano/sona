@@ -14,7 +14,7 @@ import { SongHeaderEditor } from '../songs/SongHeaderEditor'
 import { SheetAiBar, SongAiCostLine } from '../songs/SheetAiActions'
 import { useMusicalFactList } from '../songs/useMusicalFactList'
 import { SheetAiProvider } from '../songs/SheetAiProvider'
-import { describeAiChanges, type AiChange } from '../songs/sheetAiState'
+import { describeAiChanges, notFoundWithChords, type AiChange } from '../songs/sheetAiState'
 import { describeSheetChange, httpsUrl, isOffline } from '../songs/sheetState'
 import { songFromLocationState } from '../songs/songLocationState'
 import { Spoken } from '../songs/Spoken'
@@ -275,6 +275,10 @@ function useSheetAnnouncement(
       case 'done': {
         const done = t(`announce.aiDone.${change.kind}`)
         const sheet = entry.view.status === 'ready' ? entry.view.sheet : null
+        if (change.kind === 'chords' && sheet) {
+          const notFound = notFoundWithChords(sheet).map((field) => t(`ai.notFound.${field}`))
+          return [done, ...notFound].join(' ')
+        }
         const missing = change.kind === 'facts' && sheet ? missingMusicalFacts(sheet) : []
         return missing.length > 0
           ? `${done} ${t('ai.factsNotFound', { fields: factList(missing) })}`

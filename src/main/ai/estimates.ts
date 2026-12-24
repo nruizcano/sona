@@ -7,6 +7,8 @@
  *   (tokenizador nuevo). No se usa el endpoint de conteo de tokens.
  * - Salida: `max_tokens` × 0,6 (típica) y × 1 (peor caso).
  * - Búsqueda web: `max_uses` × 0,01 USD + `max_uses` × 8.000 tokens de entrada.
+ * - Lectura de páginas: `max_uses` × `max_content_tokens`, solo en el peor caso
+ *   (en la prueba de SONA-53 casi nunca abrió ninguna).
  * - Recalibrado: con ≥ 5 registros correctos de la `feature` y el idioma (o, si
  *   no, de la `feature`; ADR 0012 D9), la típica pasa a ser la **mediana real**.
  *   El peor caso nunca baja de la típica.
@@ -68,7 +70,7 @@ export function pickCalibrationSamples(
 }
 
 export interface EstimateInput {
-  spec: Pick<AiActionSpec, 'maxTokens' | 'webSearch' | 'alwaysExpensive'>
+  spec: Pick<AiActionSpec, 'maxTokens' | 'webSearch' | 'webFetch' | 'alwaysExpensive'>
   /** Modelo que se va a usar (el de la acción o el pedido, p. ej. Opus). */
   model: string
   /** Longitud del prompt construido (sistema + bloque común + petición + esquema). */
@@ -84,11 +86,12 @@ export function estimateCost(input: EstimateInput): CostEstimate {
   const { spec, model, promptChars, samples = [], expensiveThresholdUsd, logger } = input
   const searches = spec.webSearch?.maxUses ?? 0
   const inputTokens = estimateInputTokens(promptChars) + searches * WEB_SEARCH_INPUT_TOKENS_PER_USE
-  const cost = (outputTokens: number): number =>
+  const fetchTokens = (spec.webFetch?.maxUses ?? 0) * (spec.webFetch?.maxContentTokens ?? 0)
+  const cost = (outputTokens: number, extraInputTokens = 0): number =>
     tokenCostUsd(
       model,
       {
-        inputTokens,
+        inputTokens: inputTokens + extraInputTokens,
         outputTokens,
         cacheWrite5mTokens: 0,
         cacheWrite1hTokens: 0,
@@ -98,7 +101,7 @@ export function estimateCost(input: EstimateInput): CostEstimate {
     ) + webSearchCostUsd(searches)
 
   const heuristicTypical = cost(Math.ceil(spec.maxTokens * TYPICAL_OUTPUT_RATIO))
-  const heuristicWorst = cost(spec.maxTokens)
+  const heuristicWorst = cost(spec.maxTokens, fetchTokens)
 
   const calibratedTypical =
     samples.length >= RECALIBRATION_MIN_SAMPLES ? median(samples) : undefined

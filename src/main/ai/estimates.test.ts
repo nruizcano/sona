@@ -29,7 +29,7 @@ describe('median', () => {
 })
 
 describe('estimateCost', () => {
-  const chords = AI_ACTIONS['song.chords']
+  const chords = AI_ACTIONS['song.structure']
 
   it('típica = max_tokens × 0,6 de salida; peor caso = max_tokens', () => {
     const estimate = estimateCost({

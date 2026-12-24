@@ -20,6 +20,16 @@ export function runningGenerations(
   return new Set([...sheet.aiGenerations.map(({ kind }) => kind), ...requesting])
 }
 
+/** Lo que propone la petición de acordes. */
+export type ChordsRequestField = 'chords' | 'melodyRange'
+
+/** Lo que la IA no ha encontrado tras pedir los acordes: de eso no hay ningún valor suyo. */
+export function notFoundWithChords(sheet: SongSheet): ChordsRequestField[] {
+  return (['chords', 'melodyRange'] as const).filter((field) =>
+    sheet.fields[field].every(({ provenance }) => provenance.kind !== 'ai')
+  )
+}
+
 /** Algo que anunciar sobre una generación. */
 export type AiChange =
   | { kind: AiGenerationKind; status: 'started' | 'done' | 'ended' }

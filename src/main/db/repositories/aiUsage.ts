@@ -7,7 +7,7 @@
  * Las fechas son ISO 8601 UTC en texto: comparar cadenas equivale a comparar
  * fechas, así que los rangos se filtran con `>=` y `<`.
  */
-import { and, desc, eq, gte, lt, sql, sum } from 'drizzle-orm'
+import { and, desc, eq, gt, gte, lt, sql, sum } from 'drizzle-orm'
 import type { SonaDatabase } from '../client'
 import {
   aiUsage,
@@ -52,11 +52,13 @@ export interface AiUsageRepository {
   songCost(songId: string): { totalUsd: number; calls: number }
   /**
    * Costes de las últimas `limit` llamadas correctas de una `feature` (y de un
-   * idioma, si se indica), de la más reciente a la más antigua.
+   * idioma, si se indica), de la más reciente a la más antigua. Con
+   * `webSearch`, solo las que buscaron en internet: las de antes de que la acción
+   * buscara costaban mucho menos y falsearían la mediana (SONA-56).
    */
   recentCosts(
     feature: AiFeature,
-    options: { locale?: AiUsageRecord['locale']; limit: number }
+    options: { locale?: AiUsageRecord['locale']; webSearch?: boolean; limit: number }
   ): number[]
 }
 
@@ -132,9 +134,10 @@ export function createAiUsageRepository(
       return { totalUsd: toNumber(row?.total), calls: toNumber(row?.calls) }
     },
 
-    recentCosts(feature, { locale, limit }) {
+    recentCosts(feature, { locale, webSearch, limit }) {
       const conditions = [eq(aiUsage.feature, feature), eq(aiUsage.status, 'ok')]
       if (locale !== undefined) conditions.push(eq(aiUsage.locale, locale))
+      if (webSearch) conditions.push(gt(aiUsage.webSearchRequests, 0))
       return db
         .select({ cost: aiUsage.costUsd })
         .from(aiUsage)

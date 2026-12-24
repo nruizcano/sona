@@ -199,7 +199,7 @@ describe('AiGateway.run: clave (ADR 0006 D1 paso 1)', () => {
     secret = undefined
     const client = fakeClient()
     await expectAppError(
-      gateway(client).run({ feature: 'song.chords', prompt: 'p', schema: ChordsSchema }),
+      gateway(client).run({ feature: 'song.structure', prompt: 'p', schema: ChordsSchema }),
       'NO_API_KEY'
     )
     expect(client.fake.options).toHaveLength(0)
@@ -214,7 +214,7 @@ describe('AiGateway.run: clave (ADR 0006 D1 paso 1)', () => {
 
   it('cliente con la clave, baseURL fijo y sin log del SDK', async () => {
     const client = fakeClient()
-    await gateway(client).run({ feature: 'song.chords', prompt: 'p', schema: ChordsSchema })
+    await gateway(client).run({ feature: 'song.structure', prompt: 'p', schema: ChordsSchema })
     expect(client.fake.options).toEqual([
       expect.objectContaining({ apiKey: API_KEY, baseURL: ANTHROPIC_API_BASE_URL, logLevel: 'off' })
     ])
@@ -230,7 +230,7 @@ describe('AiGateway.run: llamada y contabilidad', () => {
     const client = fakeClient()
 
     const result = await gateway(client).run({
-      feature: 'song.chords',
+      feature: 'song.structure',
       songId: song.id,
       system: (lang) => `System in English. Output language: ${lang}`,
       prompt: 'Chords, please',
@@ -248,7 +248,7 @@ describe('AiGateway.run: llamada y contabilidad', () => {
     expect(rows()).toEqual([
       expect.objectContaining({
         id: result.usageId,
-        feature: 'song.chords',
+        feature: 'song.structure',
         songId: song.id,
         model: AI_MODELS.sonnet,
         inputTokens: 2_000,
@@ -269,10 +269,10 @@ describe('AiGateway.run: llamada y contabilidad', () => {
     const params = client.fake.create.mock.calls[0]?.[0]
     expect(params).toMatchObject({
       model: AI_MODELS.sonnet,
-      max_tokens: AI_ACTIONS['song.chords'].maxTokens,
+      max_tokens: AI_ACTIONS['song.structure'].maxTokens,
       system: 'System in English. Output language: en-GB',
       output_config: {
-        effort: AI_ACTIONS['song.chords'].effort,
+        effort: AI_ACTIONS['song.structure'].effort,
         format: {
           type: 'json_schema',
           schema: expect.objectContaining({ type: 'object' }) as object
@@ -323,7 +323,7 @@ describe('AiGateway.run: llamada y contabilidad', () => {
     )
     const run = gateway(client)
     await run.run({
-      feature: 'song.chords',
+      feature: 'song.structure',
       sharedPrefix: 'DATOS',
       prompt: 'p',
       schema: ChordsSchema
@@ -389,7 +389,7 @@ describe('AiGateway.run: llamada y contabilidad', () => {
       })
     )
     const result = await gateway(client).run({
-      feature: 'song.chords',
+      feature: 'song.structure',
       prompt: 'p',
       schema: ChordsSchema
     })
@@ -573,7 +573,7 @@ describe('AiGateway.run: respuestas que no sirven', () => {
     async (stop, reason) => {
       const client = fakeClient(() => message({ stop_reason: stop }))
       const error: unknown = await gateway(client)
-        .run({ feature: 'song.chords', prompt: 'p', schema: ChordsSchema })
+        .run({ feature: 'song.structure', prompt: 'p', schema: ChordsSchema })
         .catch((reason: unknown) => reason)
       expect(error).toBeInstanceOf(AiResponseError)
       expect((error as AiResponseError).reason).toBe(reason)
@@ -649,7 +649,7 @@ describe('AiGateway.run: respuestas que no sirven', () => {
   ])('salida estructurada que %s → invalid_output', async (_case, text) => {
     const client = fakeClient(() => message({ content: [{ type: 'text', text, citations: null }] }))
     const error: unknown = await gateway(client)
-      .run({ feature: 'song.chords', prompt: 'p', schema: ChordsSchema })
+      .run({ feature: 'song.structure', prompt: 'p', schema: ChordsSchema })
       .catch((reason: unknown) => reason)
     expect(error).toBeInstanceOf(AiResponseError)
     expect((error as AiResponseError).reason).toBe('invalid_output')

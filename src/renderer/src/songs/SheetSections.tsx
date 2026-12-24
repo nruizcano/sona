@@ -53,6 +53,7 @@ import {
 import { SheetFieldValues, type SheetValueLike } from './SheetFieldValues'
 import { FIELD_TEXT_ID, httpsUrl, lyricsText, sourceStatus, type SourceStatus } from './sheetState'
 import { beatUnitOf } from './songFacts'
+import { notFoundWithChords } from './sheetAiState'
 import { SourceList } from './SourceList'
 import { Spoken } from './Spoken'
 import { useSongSheets } from '../stores/songSheetStore'
@@ -461,7 +462,11 @@ function ChordsSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
         }}
       />
       {/* La misma petición propone también el ámbito (H-037). */}
-      <AiSectionAction kind="chords" values={[...values, ...sheet.fields.melodyRange]} />
+      <AiSectionAction
+        kind="chords"
+        values={[...values, ...sheet.fields.melodyRange]}
+        notFound={notFoundWithChords(sheet)}
+      />
     </SheetSection>
   )
 }

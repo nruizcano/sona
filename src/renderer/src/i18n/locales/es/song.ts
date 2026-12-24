@@ -358,7 +358,7 @@ export const song = {
     },
     hint: {
       chords:
-        'La IA propone las secciones de la canción con sus acordes y el ámbito de la melodía. Puede equivocarse: compruébalo con tu oído. Cada vez gasta un poco de saldo.',
+        'La IA busca en internet las secciones de la canción con sus acordes y el ámbito de la melodía, con sus fuentes. Puede equivocarse, sobre todo en cuánto dura cada acorde: compruébalo con tu oído. Cada vez gasta un poco de saldo.',
       context:
         'La IA busca en internet y prepara los tres textos a la vez: de qué trata, cómo se compuso y curiosidades, con sus fuentes. Cada vez gasta un poco de saldo.',
       fill: 'La IA busca la tonalidad, el tempo, el compás, los acordes, el ámbito de la melodía y el contexto, todo a la vez. Cada vez gasta un poco de saldo.'
@@ -369,12 +369,19 @@ export const song = {
       'La IA busca en internet los datos que faltan: {{fields}}. Los demás no cambian. Cada vez gasta un poco de saldo.',
     factsNotFound:
       'La IA no ha encontrado estos datos: {{fields}}. Puedes volver a intentarlo o escribirlos a mano.',
+    // Tras pedir los acordes, lo que no ha aparecido.
+    notFound: {
+      chords:
+        'La IA no ha encontrado los acordes. Puedes volver a intentarlo o escribirlos a mano.',
+      melodyRange:
+        'La IA no ha encontrado el ámbito de la melodía. Puedes volver a intentarlo o escribirlo a mano.'
+    },
     // Tras la pista, si ya hay algún dato.
     keeps:
       'Lo nuevo sustituye a lo anterior de la IA. No cambia nada de lo que tú hayas editado, elegido o verificado.',
     progress: {
       chords:
-        'La IA está buscando los acordes y el ámbito de la melodía. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
+        'La IA está buscando en internet los acordes y el ámbito de la melodía. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
       context:
         'La IA está buscando en internet y preparando los tres textos. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
       fill: 'La IA está rellenando la ficha. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',

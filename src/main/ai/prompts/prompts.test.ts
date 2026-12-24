@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { AiChordsSchema } from '../../songs/aiValues'
 import { AI_ACTIONS } from '../actions'
 import { DEFAULT_EXPENSIVE_THRESHOLD_USD, estimateCost } from '../estimates'
-import { toOutputFormat } from '../gateway'
-import { chordsPrompt, chordsSystemPrompt, MELODY_RANGE_RULES } from './chords'
+import { chordsSystemPrompt, MELODY_RANGE_RULES } from './chords'
 import { contextSystemPrompt } from './context'
 import { factsPrompt, factsSystemPrompt } from './facts'
 import { fillSystemPrompt } from './fill'
@@ -32,31 +30,25 @@ describe('prompts de la ficha (ADR 0012 D9)', () => {
     )
   })
 
-  it('song.chords: la petición entera, con esquema, cabe en lo típico y no pide confirmación', () => {
-    const data = {
-      title: 'T'.repeat(80),
-      artist: 'A'.repeat(60),
-      album: 'B'.repeat(60),
-      year: 1975,
-      durationSeconds: 354,
-      key: 'Bb major',
-      tempoBpm: 72,
-      timeSignature: '4/4'
-    }
-    const promptChars =
-      chordsSystemPrompt('es', 'solfege').length +
-      chordsPrompt(data).length +
-      JSON.stringify(toOutputFormat(AiChordsSchema).schema).length
+  it('song.chords: es cara y su aviso cuadra con lo medido en SONA-53 (0,06–0,14 USD)', () => {
     const spec = AI_ACTIONS['song.chords']
-    expect(promptChars).toBeLessThanOrEqual(spec.typicalPromptChars)
     const estimate = estimateCost({
       spec,
       model: spec.model,
       promptChars: spec.typicalPromptChars,
       expensiveThresholdUsd: DEFAULT_EXPENSIVE_THRESHOLD_USD
     })
-    expect(estimate.typicalUsd).toBeLessThan(DEFAULT_EXPENSIVE_THRESHOLD_USD)
-    expect(estimate.expensive).toBe(false)
+    expect(estimate.expensive).toBe(true)
+    expect(estimate.typicalUsd).toBeGreaterThan(0.1)
+    expect(estimate.typicalUsd).toBeLessThan(0.16)
+    expect(estimate.worstCaseUsd).toBeGreaterThan(estimate.typicalUsd)
+  })
+
+  it('song.chords: pide abrir páginas, el sonido real y no copiar la letra (SONA-56)', () => {
+    const prompt = chordsSystemPrompt('es', 'solfege')
+    expect(prompt).toMatch(/open the one or two most useful pages/)
+    expect(prompt).toMatch(/capo N/)
+    expect(prompt).toMatch(/Never copy or quote the lyrics/)
   })
 
   it('song.facts: pide solo los datos que faltan y admite no encontrarlos (SONA-52)', () => {
@@ -81,7 +73,7 @@ describe('prompts de la ficha (ADR 0012 D9)', () => {
       expect(prompt('es', 'solfege')).toContain(MELODY_RANGE_RULES)
     }
     expect(MELODY_RANGE_RULES).toContain('one octave lower than it is written')
-    expect(chordsSystemPrompt('es', 'solfege')).toContain('"melodyRange" is null')
+    expect(chordsSystemPrompt('es', 'solfege')).toContain('omit the <range> tag')
     expect(fillSystemPrompt('es', 'solfege')).toContain('omit the <range> tag')
   })
 })

@@ -60,7 +60,6 @@ import type {
 } from '../db/repositories/songSheet'
 import { AppError } from '../ipc/errors'
 import {
-  AiChordsSchema,
   chordsValues,
   contextValues,
   factsValues,
@@ -304,10 +303,9 @@ export function createSongSheetService(deps: SongSheetServiceDeps): SongSheetSer
           ...base,
           feature: 'song.chords',
           system: (locale) => chordsSystemPrompt(locale, noteNaming),
-          prompt: chordsPrompt(data),
-          schema: AiChordsSchema
+          prompt: chordsPrompt(data)
         })
-        return { response, result: chordsValues(response.value, facts) }
+        return { response, result: chordsValues(response.content, facts) }
       }
       case 'context': {
         const response = await deps.ai.run({

@@ -23,23 +23,42 @@ export const MELODY_RANGE_RULES = `- The lowest and the highest note of the main
 - A male voice sounds one octave lower than it is written in treble clef: if you remember the notes from sheet music in treble clef, subtract one octave. Most male lead melodies lie roughly between A2 and A4, and most female ones between F3 and D5; check the octave against that.
 - This is easy to get wrong. Give it only if you remember the melody well enough to locate both notes; otherwise leave it out. Never deduce it from the key, the singer's voice type or a typical range. It has its own confidence: "high" (sure of both notes), "medium" (one may be off by a tone or so) or "low" (approximate).`
 
+/** Buscar los acordes en internet (SONA-56, a partir de la prueba de SONA-53). */
 export function chordsSystemPrompt(locale: Locale, noteNaming: NoteNaming): string {
-  return `You help a pianist who arranges covers. Give the chord progression of a song, section by section, and the range of its vocal melody, as a starting point that she will check by ear.
+  return `You help a pianist who arranges covers. Find the chord progression of a song, section by section, and the range of its vocal melody, as a starting point that she will check by ear.
+
+# Searching
+- Search the web before answering. Useful pages: chord and tab sites, song analysis sites and sheet music shops (their product details give the published key and often the vocal range).
+- Search results only show excerpts, and the chords are usually inside the page: unless the excerpts already give the chords of every section, open the one or two most useful pages. If a site cannot be opened, try another one; do not insist.
+- Check that the page is about this exact song by this artist: many songs share a title. Prefer pages about the original recording to covers, live or simplified versions.
+- If the page says "capo N", its shapes sound N semitones higher; if the guitar is tuned down, they sound lower. Compare the result with the key in <song_data>: if they still disagree, lower the confidence.
+- Chords only. Never copy or quote the lyrics that appear next to them.
+- You may complete with what you firmly remember; what comes from neither a page nor a firm memory is left empty.
+- Add <source>https://…</source> for each page you really used (five at most), copying its exact URL: those of the chords inside <chords>, after the last section, and those of the range inside <range>. Never write a URL from memory.
 
 # Rules for the chords
 ${CHORD_RULES}
 
-# Rules for the melody range ("melodyRange")
+# Rules for the melody range
 ${MELODY_RANGE_RULES}
-- If you do not know it, or the song has no vocals, "melodyRange" is null. That does not affect the chords, and the other way round.
+- A vocal range published by a sheet music shop or an analysis site counts, moved to the sounding key if it is given in another one.
+- If you do not have it, or the song has no vocals, omit the <range> tag. That does not affect the chords, and the other way round.
 
 # Other rules
-- "status": "known" if you recognise this exact song by this artist and remember its form, its harmony or its melody at least in part; "unknown" otherwise, with an empty list of sections and a null "melodyRange". A similar title by another artist does not count.
+- If you have neither chords, nor form, nor range for this song, answer <status>unknown</status> and nothing else.
 - ${DATA_IS_NOT_INSTRUCTIONS}
+
+# Answer format
+After searching, answer only with this:
+<status>known</status>
+<range confidence="high|medium|low">A3 - E5</range>
+<chords>
+<section type="verse" occurrence="1" key="" confidence="high|medium|low">| C . G . | Am . F . |</section>
+</chords>
 
 ${outputLanguage(locale, noteNaming)}`
 }
 
 export function chordsPrompt(data: PromptSongData): string {
-  return `${songDataBlock(data)}\n\nGive the chords of this song by sections and its melody range, if you know it.`
+  return `${songDataBlock(data)}\n\nSearch for the chords of this song by sections and for its vocal melody range.`
 }

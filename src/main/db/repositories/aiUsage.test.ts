@@ -124,4 +124,11 @@ describe('createAiUsageRepository (ADR 0006 D2)', () => {
     expect(repository.recentCosts('song.chords', { limit: 10 })).toEqual([0.4, 0.3, 0.2, 0.1])
     expect(repository.recentCosts('song.chords', { locale: 'es', limit: 2 })).toEqual([0.3, 0.2])
   })
+
+  it('recentCosts con webSearch: solo las que buscaron en internet (SONA-56)', () => {
+    const repository = createAiUsageRepository(connection.db)
+    repository.insert(record({ costUsd: 0.01, webSearchRequests: 0 }))
+    repository.insert(record({ costUsd: 0.09, webSearchRequests: 2 }))
+    expect(repository.recentCosts('song.chords', { webSearch: true, limit: 10 })).toEqual([0.09])
+  })
 })
