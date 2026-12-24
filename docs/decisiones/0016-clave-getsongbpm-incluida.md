@@ -86,6 +86,8 @@ Cambios en `createSecretStore`:
   ```
   Solo se dispara por *tag* o a mano (`workflow_dispatch`) en el repo de la autora, nunca en `pull_request`. GitHub oculta el valor en los logs.
 
+> **Implementado (2026-12-24, SONA-13):** `.github/workflows/release.yml`, solo al subir una etiqueta `vX.Y.Z` de `main` (`develop` es el trabajo en curso y `main`, lo publicado). Deja el instalador en una Release en **borrador**, que solo ven quienes pueden escribir en el repositorio (decisión de la autora), y falla si falta el secreto. El instalador no se sube con `actions/upload-artifact`: en un repositorio público lo podría descargar cualquiera con cuenta de GitHub. Antes de hacer pública una versión hay que decidir la licencia, revisar los avisos legales de las librerías y volver a aceptar el riesgo de D7.
+
 ### D7. Riesgo asumido
 
 - **Cualquier clave incluida en una app Electron es extraíble** del instalador (`app.asar` se puede abrir; los *fuses* y la integridad del `asar` de la ADR 0010 impiden modificarlo, no leerlo). Si alguien abusa de ella, GetSongBPM puede suspender la cuenta.

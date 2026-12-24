@@ -47,6 +47,9 @@ nsis:
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
+  # `elevate.exe` solo sirve para autoactualizar instalaciones para todos los
+  # usuarios (electron-updater), y Sona no se autoactualiza (SONA-13).
+  packElevateHelper: false
   # Instalador en español o en inglés según el idioma de Windows, sin selector
   # (ADR 0012 D6). en_GB no se puede usar: NSIS no tiene tabla de inglés
   # británico y no compila; el inglés es el estándar (en_US).
@@ -74,5 +77,6 @@ electronFuses:
   onlyLoadAppFromAsar: true
   grantFileProtocolExtraPrivileges: false
 
-# Sin autoactualización por ahora.
+# Sin autoactualización por ahora. El instalador lo sube a GitHub Releases el
+# workflow `release.yml`, no electron-builder (SONA-13).
 publish: null

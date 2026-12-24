@@ -1,0 +1,85 @@
+# Publica una versión de Sona (SONA-13): al subir una etiqueta `vX.Y.Z` de `main`, crea el
+# instalador de Windows y lo deja en una GitHub Release en BORRADOR, que solo ven
+# quienes pueden escribir en el repositorio. Hacerla pública es una decisión de la
+# autora y se hace a mano en GitHub.
+#
+# El instalador lleva dentro la clave de GetSongBPM (ADR 0016). No se sube nunca
+# con `actions/upload-artifact`: en un repositorio público, esos ficheros los puede
+# descargar cualquiera con cuenta de GitHub. Por eso va todo en un solo job.
+name: Publicar versión
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Instalador y borrador
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Con el historial, para comprobar que la etiqueta sale de main.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Comprobar la etiqueta
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error title=Versión distinta::La etiqueta es $GITHUB_REF_NAME, pero package.json dice $version."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error title=Fuera de main::La etiqueta debe apuntar a un commit de main."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          # Sin caché: lo que se publica se instala desde cero.
+          package-manager-cache: false
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tests
+        run: npm run test
+
+      - name: Módulo nativo con Electron
+        run: npm run check:native
+
+      # Incluye typecheck, compilación y `check:secret`.
+      - name: Crear el instalador
+        env:
+          MAIN_VITE_GETSONGBPM_API_KEY: ${{ secrets.GETSONGBPM_API_KEY }}
+        run: |
+          if [[ -z "$MAIN_VITE_GETSONGBPM_API_KEY" ]]; then
+            echo "::error title=Falta la clave::El secreto GETSONGBPM_API_KEY está vacío: la app saldría sin GetSongBPM."
+            exit 1
+          fi
+          npm run build:win -- --publish never
+
+      - name: Dejar el instalador en un borrador
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          installer="release/$version/sona-$version-setup.exe"
+          gh release create "$GITHUB_REF_NAME" "$installer" \
+            --draft --verify-tag --generate-notes --title "Sona $version"
