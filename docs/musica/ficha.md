@@ -22,6 +22,7 @@ Distinciones que la ficha debe hacer explícitas:
 - **Afinación del original.** Muchas grabaciones de rock suenan medio tono abajo (guitarras en mi♭). La tonalidad que suena es la que vale para el piano; si las fuentes dan las dos (mi y mi♭), mostrar ambas con la nota "suena medio tono abajo".
 - **Cejilla.** Los acordes de guitarra con cejilla no son los que suenan. Al LLM se le pide siempre **acordes en sonido real** (ver sección 5).
 - **Tempo doble o mitad.** GetSongBPM puede dar 140 donde se siente 70. Mostrar el valor con la alternativa ("70 / 140") si el LLM o la autora lo indican.
+- **Si GetSongBPM no los tiene** (2026-12-24, SONA-52): en un cover de la búsqueda, la autora puede pedir a la IA la tonalidad, el tempo y el compás que falten. Los busca en internet para esa grabación concreta, en sonido real, y corrige el tempo si una web da el doble o la mitad. Se guardan como «IA, por verificar», con sus fuentes si las hay. Lo que no encuentra se queda vacío.
 
 ## 2. Formato de la tonalidad
 
