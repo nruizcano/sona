@@ -108,6 +108,8 @@ LRCLIB devuelve muchas letras con marca de tiempo por línea (LRC). Con ellas se
 - Con búsqueda web la fiabilidad mejora en canciones conocidas, pero las webs de acordes suelen dar acordes de guitarra con cejilla: hay que pedir explícitamente el sonido real.
 
 > **Medido (2026-12-24, SONA-53)** con 4 canciones. De memoria, la IA dio acordes solo en "Live Forever". Buscando en internet los dio en las 4 y el ámbito en 3, y a la autora le suenan bien los principales. La duración de los acordes, las repeticiones y las secciones del final siguen siendo aproximadas. Tabla y costes en la [ADR 0006](../decisiones/0006-control-gasto-ia.md).
+>
+> **Implementado (SONA-56):** la petición de acordes busca en internet, puede abrir páginas, pide transportar los acordes con cejilla o afinación más grave y enlaza sus fuentes. No se piden ni se guardan las letras que acompañen a los acordes. El ámbito se lee también en minúsculas (`d3`).
 
 ### 4.3 Instrucciones mínimas para el LLM (contenido, no prompt final)
 - Responder en el esquema JSON de 3.1 (salida estructurada).

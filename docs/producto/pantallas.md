@@ -115,7 +115,7 @@ flowchart LR
 - **Contenido:**
   - **Cabecera:** título, artista, álbum, año y duración.
   - **Datos musicales:** tonalidad, tempo y compás (los originales de la canción), cada uno con su procedencia. Si las fuentes no coinciden, se muestran todas. En un cover de la búsqueda, si falta alguno, "Buscar con IA lo que falta" (SONA-52) lo busca en internet, con aviso de coste, y dice qué no ha encontrado.
-  - **Acordes:** progresión sugerida, por secciones si es posible ("IA, por verificar").
+  - **Acordes:** progresión sugerida, por secciones si es posible ("IA, por verificar"). La IA la busca en internet junto con el ámbito, avisando antes del coste, y cada dato enlaza sus fuentes. Si no encuentra los acordes o el ámbito, lo dice (SONA-56).
   - **Estructura y acordes** van en una sola sección (SONA-40): la lista de secciones, con sus acordes si se conocen.
   - **Ámbito de la melodía:** nota más grave y más aguda, con su procedencia.
   - **Selector "Ver en"**: la tonalidad original, la de cada arreglo de la canción u otra. Transporta los acordes y el ámbito solo en la vista, con un aviso visible ("Vista en Re mayor; original en Fa mayor").
