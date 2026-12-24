@@ -66,6 +66,28 @@ npm run build:win
 - Usa siempre el prefijo `MAIN_VITE_`: nunca `VITE_` ni `RENDERER_VITE_`, que la llevarían al renderer. La clave de Claude nunca se incluye en el build.
 - No escribas claves en ningún fichero versionado.
 
+### Publicar una versión
+
+El workflow `release.yml` crea el instalador y lo deja en una Release de GitHub **en borrador** (solo la ve quien puede escribir en el repositorio):
+
+`develop` es el trabajo en curso y `main`, lo publicado.
+
+1. En una PR a `develop`, sube la versión: `npm version X.Y.Z --no-git-tag-version` (cambia `package.json` y `package-lock.json`).
+2. Abre una PR de `develop` a `main` con el título "[SONA-N] Publicar X.Y.Z" y mergéala con un commit de merge (sin *squash* ni *rebase*, para que las dos ramas compartan historial).
+3. Crea la etiqueta en `main` y súbela:
+
+   ```powershell
+   git fetch origin
+   git tag vX.Y.Z origin/main
+   git push origin vX.Y.Z
+   ```
+
+4. Al terminar el workflow, descarga el instalador del borrador en [Releases](https://github.com/nruizcano/sona/releases) y pruébalo.
+
+La etiqueta debe coincidir con la versión de `package.json` y apuntar a un commit de `main`; si no, el workflow falla sin publicar nada. El instalador no está firmado, así que Windows avisa al abrirlo.
+
+Antes de hacer público un borrador, mira la [ADR 0016](docs/decisiones/0016-clave-getsongbpm-incluida.md) (D6 y D7): el instalador lleva la clave de GetSongBPM.
+
 ## Estructura
 
 - `src/main/` — proceso principal (back).
