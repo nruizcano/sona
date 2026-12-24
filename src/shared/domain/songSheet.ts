@@ -257,9 +257,19 @@ export type SourceFetchState = z.infer<typeof SourceFetchStateSchema>
  * - `context` (`songs:generateContext`): los tres textos de contexto (H-035).
  * - `fill` (`songs:fillWithAi`): todo lo anterior más tonalidad, tempo y compás,
  *   solo en covers introducidos a mano (H-022 CA2).
+ * - `facts` (`songs:findFactsWithAi`): la tonalidad, el tempo y el compás que
+ *   falten, solo en covers de la búsqueda (SONA-52).
  */
-export const AI_GENERATION_KINDS = ['chords', 'context', 'fill'] as const
+export const AI_GENERATION_KINDS = ['chords', 'context', 'fill', 'facts'] as const
 export type AiGenerationKind = (typeof AI_GENERATION_KINDS)[number]
+
+/** Datos musicales básicos: los de GetSongBPM o, si no los tiene, los de la IA. */
+export const MUSICAL_FACT_FIELDS = [
+  'key',
+  'tempo',
+  'timeSignature'
+] as const satisfies readonly SheetFieldName[]
+export type MusicalFactField = (typeof MUSICAL_FACT_FIELDS)[number]
 
 /** Datos que puede rellenar cada generación (para saber qué secciones están «generando»). */
 export const AI_GENERATION_FIELDS = {
@@ -274,8 +284,16 @@ export const AI_GENERATION_FIELDS = {
     'context.about',
     'context.composition',
     'context.trivia'
-  ]
+  ],
+  facts: MUSICAL_FACT_FIELDS
 } as const satisfies Record<AiGenerationKind, readonly SheetFieldName[]>
+
+/** Datos musicales básicos sin ningún valor: los que se pueden pedir con `facts`. */
+export function missingMusicalFacts(sheet: {
+  fields: Record<MusicalFactField, readonly unknown[]>
+}): MusicalFactField[] {
+  return MUSICAL_FACT_FIELDS.filter((field) => sheet.fields[field].length === 0)
+}
 
 /** Una generación en marcha. */
 export const AiGenerationSchema = z.object({
@@ -288,7 +306,7 @@ export type AiGeneration = z.infer<typeof AiGenerationSchema>
  * Ficha completa: salida de `songs:getSheet`, `songs:fetchSheetFacts`,
  * `songs:selectFieldValue`, `songs:editFieldValue`, `songs:removeFieldEdit`,
  * `songs:setFieldValueVerified`, `songs:updateHeader`, `songs:generateChords`,
- * `songs:generateContext` y `songs:fillWithAi`, y payload de `songs:sheetChanged`.
+ * `songs:generateContext`, `songs:fillWithAi` y `songs:findFactsWithAi`, y payload de `songs:sheetChanged`.
  */
 export const SongSheetSchema = z.object({
   song: SheetSongSchema,
@@ -315,7 +333,7 @@ export type SelectFieldValueInput = z.infer<typeof SelectFieldValueInputSchema>
 
 /**
  * Pedir algo a la IA (`songs:generateChords`, `songs:generateContext`,
- * `songs:fillWithAi`). `confirmedExpensive`: la autora ya ha aceptado el aviso de
+ * `songs:fillWithAi`, `songs:findFactsWithAi`). `confirmedExpensive`: la autora ya ha aceptado el aviso de
  * acción cara (ADR 0006 D1 paso 3).
  */
 export const GenerateWithAiInputSchema = z.strictObject({

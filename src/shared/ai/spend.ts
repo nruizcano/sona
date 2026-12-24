@@ -22,6 +22,7 @@ export const AI_FEATURES = [
   'song.chords',
   'song.structure',
   'song.fill',
+  'song.facts',
   'normalize',
   'chat',
   'suggestion'

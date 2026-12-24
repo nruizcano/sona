@@ -10,6 +10,7 @@ import { createSonaMock, err, ok } from '../test/sonaMock'
 import {
   COVER_SHEET,
   done,
+  fetching,
   noAiCost,
   ORIGINAL_SHEET,
   SHEET_SONG_ID,
@@ -109,6 +110,7 @@ async function openSheet(sheet: SongSheet, { songs, ai, locale }: Overrides = {}
     generateChords: vi.fn<Songs['generateChords']>(never),
     generateContext: vi.fn<Songs['generateContext']>(never),
     fillWithAi: vi.fn<Songs['fillWithAi']>(never),
+    findFactsWithAi: vi.fn<Songs['findFactsWithAi']>(never),
     getAiCost: noAiCost,
     ...songs
   }
@@ -464,6 +466,115 @@ describe('P3 Rellenar la ficha con IA (H-022 CA2)', () => {
       expect(fake.fillWithAi).not.toHaveBeenCalled()
     }
   )
+})
+
+describe('P3 Datos musicales que no tienen las fuentes (SONA-52)', () => {
+  const NAME = 'Buscar con IA lo que falta'
+  const KEY = sheetValue({ tonic: 'E', mode: 'minor' } as const, { provenance: AI })
+  const TEMPO = sheetValue({ bpm: 83 }, { provenance: AI })
+  const TIME = sheetValue({ beats: 4, beatType: 4 } as const, { provenance: AI })
+  const EMPTY = sheetWith(SHEET, { fields: { key: [], tempo: [], timeSignature: [] } })
+  const ALL = sheetWith(EMPTY, {
+    fields: { key: [KEY], tempo: [TEMPO], timeSignature: [TIME] }
+  })
+
+  it('avisa del coste, los pide y, al llegar todos, el foco pasa al encabezado', async () => {
+    const answer = Promise.withResolvers<SheetResult>()
+    const findFactsWithAi = vi.fn<Songs['findFactsWithAi']>(() => answer.promise)
+    const { user, emit } = await openSheet(EMPTY, {
+      songs: { findFactsWithAi },
+      ai: { estimate: estimate(true) }
+    })
+    const musical = section('Datos musicales')
+    const ask = within(musical).getByRole('button', { name: NAME })
+    expect(ask).toHaveAccessibleDescription(/la tonalidad, el tempo y el compás/)
+    await user.click(ask)
+    const dialog = await screen.findByRole('alertdialog', {
+      name: '¿Buscar con IA los datos que faltan?'
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'Buscar' }))
+    expect(findFactsWithAi).toHaveBeenCalledExactlyOnceWith({
+      songId: SHEET_SONG_ID,
+      confirmedExpensive: true
+    })
+    await vi.waitFor(() => expect(ask).toHaveFocus())
+
+    emit(running(EMPTY, 'facts'))
+    expect(ask).toHaveTextContent('Buscando lo que falta…')
+    expect(liveRegion()).toHaveTextContent('La IA está buscando los datos que faltan.')
+    // Los acordes se pueden pedir a la vez.
+    expect(button('Sugerir acordes con IA')).not.toHaveAttribute('aria-disabled')
+    await expectNoAxeViolations(document.body, { region: true })
+
+    emit(ALL)
+    await act(async () => {
+      answer.resolve(ok(ALL))
+      await answer.promise
+    })
+    expect(screen.queryByRole('button', { name: NAME })).toBeNull()
+    expect(within(musical).getAllByText('IA, por verificar')).toHaveLength(3)
+    expect(within(musical).getByRole('heading', { name: 'Datos musicales' })).toHaveFocus()
+    expect(liveRegion()).toHaveTextContent(/^La IA ha terminado de buscar los datos musicales\.$/)
+  })
+
+  it('dice qué no ha encontrado, en la sección y al lector de pantalla', async () => {
+    const found = sheetWith(EMPTY, { fields: { key: [KEY] } })
+    const { user } = await openSheet(EMPTY, {
+      songs: { findFactsWithAi: () => Promise.resolve(ok(found)) }
+    })
+    await user.click(button(NAME))
+    const message = /La IA no ha encontrado estos datos: el tempo y el compás\./
+    expect(await within(section('Datos musicales')).findByText(message)).toBeVisible()
+    expect(liveRegion()).toHaveTextContent(message)
+    expect(button(NAME)).toHaveFocus()
+    expect(button(NAME)).toHaveAccessibleDescription(/que faltan: el tempo y el compás\./)
+    await expectNoAxeViolations(document.body, { region: true })
+  })
+
+  it('si no encuentra ninguno, lo dice con lo que ha pasado con el saldo', async () => {
+    const { user } = await openSheet(EMPTY, {
+      songs: { findFactsWithAi: () => Promise.resolve(err('AI_SONG_UNKNOWN')) }
+    })
+    await user.click(button(NAME))
+    const musical = section('Datos musicales')
+    expect(
+      await within(musical).findByText('No se han podido encontrar los datos que faltan.')
+    ).toBeVisible()
+    expect(within(musical).getByText(PAID)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['no falta ninguno', ALL],
+    ['se introdujo a mano', sheetWith(MANUAL, { fields: EMPTY.fields })],
+    [
+      'las fuentes aún no han contestado',
+      sheetWith(EMPTY, { sourceFetch: fetching(['GetSongBPM']) })
+    ],
+    ['es una composición propia', ORIGINAL_SHEET]
+  ])('no se ofrece si %s', async (_case, sheet) => {
+    await openSheet(sheet)
+    expect(screen.queryByRole('button', { name: NAME })).toBeNull()
+  })
+
+  it('enlaza las fuentes de cada dato que las tenga', async () => {
+    const citations = [{ url: 'https://example.com/zombie', title: 'Zombie: key and BPM' }]
+    await openSheet(sheetWith(ALL, { fields: { key: [{ ...KEY, citations }], tempo: [TEMPO] } }))
+    const key = screen.getByRole('group', { name: 'Tonalidad' })
+    const sources = within(key).getByRole('list', { name: 'Fuentes' })
+    expect(within(sources).getByRole('link')).toHaveAccessibleName(
+      /^Zombie: key and BPM \(example\.com\)/
+    )
+    const tempo = screen.getByRole('group', { name: 'Tempo' })
+    expect(within(tempo).queryByRole('list', { name: 'Fuentes' })).toBeNull()
+    await expectNoAxeViolations(document.body, { region: true })
+  })
+
+  it('está en inglés', async () => {
+    await openSheet(EMPTY, { locale: 'en-GB' })
+    expect(button('Find what is missing with AI')).toHaveAccessibleDescription(
+      /the key, the tempo and the time signature/
+    )
+  })
 })
 
 describe('P3 IA no disponible', () => {

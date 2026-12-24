@@ -40,7 +40,7 @@ import {
 } from './keyView'
 import { KeyViewSelector, TransposedNote } from './KeyViewSelector'
 import { MelodyRangeEditor, MelodyRangeHints, MelodyRangeText } from './MelodyRange'
-import { AiFillProgress, AiRangeNote, AiSectionAction } from './SheetAiActions'
+import { AiFactsAction, AiFillProgress, AiRangeNote, AiSectionAction } from './SheetAiActions'
 import { useSheetAnnouncer } from './sheetAnnouncer'
 import {
   ContextEditor,
@@ -51,15 +51,9 @@ import {
   type ContextField
 } from './SheetFieldEditors'
 import { SheetFieldValues, type SheetValueLike } from './SheetFieldValues'
-import {
-  FIELD_TEXT_ID,
-  httpsUrl,
-  lyricsText,
-  readableTitle,
-  sourceStatus,
-  type SourceStatus
-} from './sheetState'
+import { FIELD_TEXT_ID, httpsUrl, lyricsText, sourceStatus, type SourceStatus } from './sheetState'
 import { beatUnitOf } from './songFacts'
+import { SourceList } from './SourceList'
 import { Spoken } from './Spoken'
 import { useSongSheets } from '../stores/songSheetStore'
 
@@ -72,11 +66,18 @@ interface SheetSectionProps {
    * minutos y un lector de pantalla podría saltarse la sección mientras tanto.
    */
   busy?: boolean
+  /** Para llevar el foco al encabezado por código. */
+  headingRef?: React.Ref<HTMLHeadingElement>
   children: ReactNode
 }
 
 /** Sección de la ficha: `<section>` con su `<h2>` y su tarjeta. Siempre visible (H-030 CA1). */
-function SheetSection({ title, busy = false, children }: SheetSectionProps): React.JSX.Element {
+function SheetSection({
+  title,
+  busy = false,
+  headingRef,
+  children
+}: SheetSectionProps): React.JSX.Element {
   const headingId = useId()
   return (
     <section
@@ -84,7 +85,12 @@ function SheetSection({ title, busy = false, children }: SheetSectionProps): Rea
       aria-busy={busy || undefined}
       className="flex flex-col gap-3"
     >
-      <h2 id={headingId} className="text-lg">
+      <h2
+        id={headingId}
+        ref={headingRef}
+        tabIndex={headingRef ? -1 : undefined}
+        className="text-lg"
+      >
         {title}
       </h2>
       <Card className="flex flex-col gap-4">{children}</Card>
@@ -329,7 +335,7 @@ function selectedValue<V>(values: readonly SheetValueLike<V>[]): V | null {
   return (values.find((value) => value.isSelected) ?? values[0])?.value ?? null
 }
 
-/** Datos musicales (tonalidad, tempo y compás), de GetSongBPM o de la autora. */
+/** Datos musicales (tonalidad, tempo y compás), de GetSongBPM, de la IA o de la autora. */
 function MusicalDataSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
   const { t } = useTranslation('song')
   const fmt = useMusicFormatter()
@@ -341,9 +347,10 @@ function MusicalDataSection({ sheet }: { sheet: SongSheet }): React.JSX.Element 
   const beatUnit = selectedTime ? beatUnitOf(selectedTime) : { base: 4 as const, dots: 0 as const }
   const id = sheet.song.id
   const canRemoveEdit = sheet.song.kind === 'cover'
+  const headingRef = useRef<HTMLHeadingElement>(null)
 
   return (
-    <SheetSection title={t('sections.musicalData')} busy={status.pending}>
+    <SheetSection title={t('sections.musicalData')} busy={status.pending} headingRef={headingRef}>
       <AiFillProgress />
       <SourceFailureNotice status={status} source={source} />
       <Field
@@ -413,6 +420,11 @@ function MusicalDataSection({ sheet }: { sheet: SongSheet }): React.JSX.Element 
             />
           )
         }}
+      />
+      <AiFactsAction
+        sheet={sheet}
+        sourcePending={status.pending}
+        onFocusLost={() => headingRef.current?.focus()}
       />
     </SheetSection>
   )
@@ -564,23 +576,6 @@ function contextLinks({ value, provenance, citations }: ContextTextProps): Citat
   ]
 }
 
-/** Enlace a una fuente: su título y su web ("Yesterday (en.wikipedia.org)"). */
-function CitationLink({ citation }: { citation: Citation }): React.JSX.Element | null {
-  const { t } = useTranslation('song')
-  const href = httpsUrl(citation.url)
-  if (!href) return null
-  const site = new URL(href).host.replace(/^www\./, '')
-  // Si el título es la propia dirección, basta con la web.
-  const title = citation.title.trim()
-  return (
-    <ExternalLink href={href}>
-      {title === href || title.includes(site)
-        ? title.replace(/^https:\/\//, '')
-        : t('context.citation', { title: readableTitle(title), site })}
-    </ExternalLink>
-  )
-}
-
 /**
  * Texto de contexto con sus fuentes enlazadas (H-031 CA3, H-035 CA2) y la
  * licencia junto al texto (CC BY-SA en Wikipedia). "Curiosidades" es una
@@ -591,7 +586,6 @@ function ContextText(props: ContextTextProps): React.JSX.Element {
   const { value, field, locale, provenance } = props
   const { t } = useTranslation('song')
   const uiLocale = useLocale()
-  const sourcesId = useId()
   const links = contextLinks(props)
   const licenseUrl = httpsUrl(value.licenseUrl)
   const otherLocale = locale !== null && locale !== uiLocale ? locale : null
@@ -617,20 +611,7 @@ function ContextText(props: ContextTextProps): React.JSX.Element {
       {otherLocale && provenance.kind === 'ai' && (
         <p className="text-sm text-muted">{t(`context.generatedIn.${otherLocale}`)}</p>
       )}
-      {links.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <p id={sourcesId} className="text-sm font-strong">
-            {t('context.sources')}
-          </p>
-          <ul aria-labelledby={sourcesId} className="flex flex-col gap-1 text-sm">
-            {links.map((citation) => (
-              <li key={citation.url}>
-                <CitationLink citation={citation} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <SourceList citations={links} />
       {value.license && (
         <p className="text-sm">
           {licenseUrl ? (

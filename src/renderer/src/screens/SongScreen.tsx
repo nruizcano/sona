@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { SongIdInputSchema } from '@shared/domain/song'
-import { AI_GENERATION_FIELDS, type SongSheet } from '@shared/domain/songSheet'
+import { AI_GENERATION_FIELDS, missingMusicalFacts, type SongSheet } from '@shared/domain/songSheet'
 import { useFormatters } from '../i18n/format'
 import { useErrorMessage } from '../lib/errorMessages'
 import { paths } from '../router/paths'
@@ -12,6 +12,7 @@ import { SheetAnnouncerContext, useSheetAnnouncer } from '../songs/sheetAnnounce
 import { SheetSections } from '../songs/SheetSections'
 import { SongHeaderEditor } from '../songs/SongHeaderEditor'
 import { SheetAiBar, SongAiCostLine } from '../songs/SheetAiActions'
+import { useMusicalFactList } from '../songs/useMusicalFactList'
 import { SheetAiProvider } from '../songs/SheetAiProvider'
 import { describeAiChanges, type AiChange } from '../songs/sheetAiState'
 import { describeSheetChange, httpsUrl, isOffline } from '../songs/sheetState'
@@ -263,6 +264,7 @@ function useSheetAnnouncement(
   const { t } = useTranslation('song')
   const fmt = useFormatters()
   const errorMessage = useErrorMessage()
+  const factList = useMusicalFactList()
   const [previousEntry, setPreviousEntry] = useState(entry)
   const [message, setMessage] = useState('')
 
@@ -270,8 +272,14 @@ function useSheetAnnouncement(
     switch (change.status) {
       case 'started':
         return t(`announce.aiStarted.${change.kind}`)
-      case 'done':
-        return t(`announce.aiDone.${change.kind}`)
+      case 'done': {
+        const done = t(`announce.aiDone.${change.kind}`)
+        const sheet = entry.view.status === 'ready' ? entry.view.sheet : null
+        const missing = change.kind === 'facts' && sheet ? missingMusicalFacts(sheet) : []
+        return missing.length > 0
+          ? `${done} ${t('ai.factsNotFound', { fields: factList(missing) })}`
+          : done
+      }
       case 'ended':
         return t('announce.aiEnded')
       case 'failed': {

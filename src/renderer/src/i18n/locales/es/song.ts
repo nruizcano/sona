@@ -80,14 +80,16 @@ export const song = {
       chords:
         'La IA está buscando los acordes y el ámbito de la melodía. Puede tardar un par de minutos.',
       context: 'La IA está preparando el contexto. Puede tardar un par de minutos.',
-      fill: 'La IA está rellenando la ficha. Puede tardar un par de minutos.'
+      fill: 'La IA está rellenando la ficha. Puede tardar un par de minutos.',
+      facts: 'La IA está buscando los datos que faltan. Puede tardar un par de minutos.'
     },
     aiDone: {
       // Neutro: puede traer solo los acordes o solo el ámbito.
       chords:
         'La IA ha terminado de buscar los acordes y el ámbito de la melodía. Revisa la ficha para ver qué ha encontrado.',
       context: 'Ya está el contexto generado por la IA.',
-      fill: 'La IA ha terminado de rellenar la ficha.'
+      fill: 'La IA ha terminado de rellenar la ficha.',
+      facts: 'La IA ha terminado de buscar los datos musicales.'
     },
     // Ha terminado, pero no se sabe si bien o mal (la ventana se recargó a mitad).
     aiEnded: 'La IA ha terminado. Revisa la ficha para ver el resultado.',
@@ -340,7 +342,8 @@ export const song = {
     generate: {
       chords: 'Sugerir acordes con IA',
       context: 'Generar el contexto con IA',
-      fill: 'Rellenar la ficha con IA'
+      fill: 'Rellenar la ficha con IA',
+      facts: 'Buscar con IA lo que falta'
     },
     regenerate: {
       chords: 'Volver a sugerir los acordes con IA',
@@ -350,7 +353,8 @@ export const song = {
     running: {
       chords: 'Buscando los acordes…',
       context: 'Generando el contexto…',
-      fill: 'Rellenando la ficha…'
+      fill: 'Rellenando la ficha…',
+      facts: 'Buscando lo que falta…'
     },
     hint: {
       chords:
@@ -359,6 +363,12 @@ export const song = {
         'La IA busca en internet y prepara los tres textos a la vez: de qué trata, cómo se compuso y curiosidades, con sus fuentes. Cada vez gasta un poco de saldo.',
       fill: 'La IA busca la tonalidad, el tempo, el compás, los acordes, el ámbito de la melodía y el contexto, todo a la vez. Cada vez gasta un poco de saldo.'
     },
+    // Tonalidad, tempo y compás. `{{fields}}` es una lista de `factNames`: "el tempo y el compás".
+    factNames: { key: 'la tonalidad', tempo: 'el tempo', timeSignature: 'el compás' },
+    factsHint:
+      'La IA busca en internet los datos que faltan: {{fields}}. Los demás no cambian. Cada vez gasta un poco de saldo.',
+    factsNotFound:
+      'La IA no ha encontrado estos datos: {{fields}}. Puedes volver a intentarlo o escribirlos a mano.',
     // Tras la pista, si ya hay algún dato.
     keeps:
       'Lo nuevo sustituye a lo anterior de la IA. No cambia nada de lo que tú hayas editado, elegido o verificado.',
@@ -368,6 +378,8 @@ export const song = {
       context:
         'La IA está buscando en internet y preparando los tres textos. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
       fill: 'La IA está rellenando la ficha. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
+      facts:
+        'La IA está buscando en internet los datos que faltan. Puede tardar un par de minutos; mientras tanto, puedes seguir usando Sona.',
       // En la sección del ámbito, mientras se piden los acordes.
       range: 'La IA está buscando el ámbito a la vez que los acordes.',
       // En cada sección que se está rellenando.
@@ -387,12 +399,14 @@ export const song = {
     confirm: {
       chords: { title: '¿Sugerir los acordes y el ámbito con IA?', action: 'Sugerir' },
       context: { title: '¿Generar el contexto con IA?', action: 'Generar' },
-      fill: { title: '¿Rellenar la ficha con IA?', action: 'Rellenar' }
+      fill: { title: '¿Rellenar la ficha con IA?', action: 'Rellenar' },
+      facts: { title: '¿Buscar con IA los datos que faltan?', action: 'Buscar' }
     },
     failed: {
       chords: 'No se han podido sugerir los acordes ni el ámbito de la melodía.',
       context: 'No se ha podido generar el contexto.',
-      fill: 'No se ha podido rellenar la ficha.'
+      fill: 'No se ha podido rellenar la ficha.',
+      facts: 'No se han podido encontrar los datos que faltan.'
     },
     // Suma de todo lo pedido a la IA en esta ficha (ADR 0006 D5).
     cost: 'Coste de IA de esta ficha: ≈ {{amount}} (aprox.)',

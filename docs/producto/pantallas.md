@@ -114,7 +114,7 @@ flowchart LR
 - **Propósito:** tener en un solo sitio lo que hoy se busca a mano. Se ve junto a la lista de Mi librería, también al crear una canción (SONA-54); "Cerrar ficha" vuelve a la lista sola. Si hay una edición sin guardar, avisa antes de cambiar de canción, cerrar la ficha o ir a otra pantalla. En P4 aparece un resumen en el panel lateral.
 - **Contenido:**
   - **Cabecera:** título, artista, álbum, año y duración.
-  - **Datos musicales:** tonalidad, tempo y compás (los originales de la canción), cada uno con su procedencia. Si las fuentes no coinciden, se muestran todas.
+  - **Datos musicales:** tonalidad, tempo y compás (los originales de la canción), cada uno con su procedencia. Si las fuentes no coinciden, se muestran todas. En un cover de la búsqueda, si falta alguno, "Buscar con IA lo que falta" (SONA-52) lo busca en internet, con aviso de coste, y dice qué no ha encontrado.
   - **Acordes:** progresión sugerida, por secciones si es posible ("IA, por verificar").
   - **Estructura y acordes** van en una sola sección (SONA-40): la lista de secciones, con sus acordes si se conocen.
   - **Ámbito de la melodía:** nota más grave y más aguda, con su procedencia.

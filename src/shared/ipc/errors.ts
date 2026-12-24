@@ -25,7 +25,7 @@ export const IPC_ERROR_CODES = [
   'AI_SONG_UNKNOWN', // la IA dice que no conoce la canción o no ha dado ningún dato válido
   'AI_NO_SOURCES', // hay texto de contexto, pero ninguno con una fuente comprobada
   'AI_RESPONSE_UNUSABLE', // rechazo, respuesta cortada o ilegible (details.reason)
-  'AI_NOT_APPLICABLE', // composición propia, o rellenar un cover que viene de MusicBrainz
+  'AI_NOT_APPLICABLE', // composición propia, rellenar un cover que viene de MusicBrainz o pedir datos que no faltan
   // Secretos (SONA-29): `safeStorage` no puede cifrar ni descifrar, así que la
   // clave no se guarda ni se lee.
   'ENCRYPTION_UNAVAILABLE',

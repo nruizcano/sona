@@ -1,6 +1,6 @@
 # 0006 — Control del gasto de IA
 Estado: aceptada
-Fecha: 2026-12-04 (propuesta y aceptación), 2026-12-22 (precisiones: acordes, contexto y rellenar la ficha, SONA-38)
+Fecha: 2026-12-04 (propuesta y aceptación), 2026-12-22 (precisiones: acordes, contexto y rellenar la ficha, SONA-38), 2026-12-24 (acción nueva `song.facts`, SONA-52)
 
 > Documento del agente `arquitecto`. Diseño técnico de H-073 (MVP parte 1), validado a nivel de producto por la autora en `mvp.md` ("Control del gasto de IA"). Completa la ADR 0001 (D6).
 > Precios y comportamiento comprobados el 2026-12-04 en https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/api/errors y en la documentación del Admin API. Tipo de cambio de referencia del BCE comprobado el mismo día (1 EUR = 1,0801 USD).
@@ -67,7 +67,7 @@ Errores del proveedor que paran la IA (la autora **recarga los créditos a mano*
 ai_usage
   id                  text pk
   created_at          text      -- ISO UTC
-  feature             text      -- 'song.context' | 'song.chords' | 'song.structure' | 'song.fill' | 'normalize' | (F3) 'chat' | 'suggestion'
+  feature             text      -- 'song.context' | 'song.chords' | 'song.structure' | 'song.fill' | 'song.facts' | 'normalize' | (F3) 'chat' | 'suggestion'
   song_id             fk songs null (ON DELETE SET NULL)  -- para el coste por ficha
   model               text
   input_tokens, output_tokens, cache_write_5m_tokens, cache_write_1h_tokens, cache_read_tokens  int
@@ -218,6 +218,27 @@ Primeras llamadas reales con Sonnet 5.5, leídas de `ai_usage` (1 € = 1,069 US
 | Acordes de una canción inventada («no la conozco») | 1 | 1.612 / 17 | 0 | 0,003 USD |
 
 Una ficha (acordes y contexto una vez, o rellenar) cuesta **≈ 0,10–0,11 USD ≈ 0,09–0,10 €**: dentro de lo previsto en D5 (0,10–0,20 USD), en la parte baja. Con 20 fichas al mes, unos 2 €, sin contar regeneraciones.
+
+## Acción nueva: datos musicales que faltan (SONA-52, 2026-12-24)
+
+GetSongBPM no tenía 2 de las 4 canciones de la prueba del MVP-1 (SONA-51). `song.facts` pide a la IA la tonalidad, el tempo y el compás que falten en un cover de la búsqueda (`songs:findFactsWithAi`).
+
+- **Configuración:** Sonnet 5.5, búsqueda web con `max_uses = 3`, 5.000 tokens de salida y esfuerzo `medium`. Texto con etiquetas, como el contexto.
+- **Coste estimado:** ≈ 0,11 USD típico y ≈ 0,13 USD en el peor caso. Casi todo son las búsquedas y sus resultados. El coste real salió más bajo (tabla de abajo).
+- **D4:** es una acción cara (usa búsqueda web), así que pide confirmación. Con ella, una ficha que no tenga estos datos en GetSongBPM cuesta más: con las llamadas repetidas de la prueba, ≈ 0,24 USD.
+- **Solo lo que falta:** se piden y se guardan los datos sin ningún valor. Si no falta ninguno, no se llama a la IA (`AI_NOT_APPLICABLE`).
+- **Fuentes opcionales,** como en `song.fill`: un dato sin página que lo apoye se guarda solo si la IA dice conocerlo con seguridad, y siempre por verificar. Si no, lo deja vacío.
+
+**Prueba de la autora (2026-12-24)**, con las dos canciones que GetSongBPM no tenía. Costes leídos de `ai_usage`:
+
+| Canción | Datos musicales | Llamadas | Coste de esas llamadas | Total del día en la ficha |
+|---|---|---|---|---|
+| "Zombie" (YUNGBLUD) | 1.ª: tempo y compás; 2.ª: tonalidad. Todos correctos | 2 | 0,077 + 0,078 USD | 0,247 USD |
+| "Ya no siento nada" (Alizzz) | 1.ª: tonalidad y tempo, correctos; 2.ª: nada nuevo (sin compás) | 2 | 0,069 + 0,082 USD | 0,237 USD |
+
+- Cada llamada cuesta ≈ 0,07–0,08 USD, con 2 búsquedas, por debajo de los 0,11 USD estimados. Con 5 llamadas correctas, la estimación pasa a usar la mediana real (D3).
+- El contexto (≈ 0,08 USD) salió bien en las dos.
+- Los acordes no salieron en ninguna: sin búsqueda web, la IA contesta que no conoce la canción (≈ 0,005 USD cada vez). Se estudia en SONA-53.
 
 ## Dependencias
 

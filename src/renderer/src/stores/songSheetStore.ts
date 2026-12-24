@@ -194,7 +194,8 @@ const DEFAULT_DEPS: SongSheetStoreDeps = {
 const AI_CHANNELS = {
   chords: 'generateChords',
   context: 'generateContext',
-  fill: 'fillWithAi'
+  fill: 'fillWithAi',
+  facts: 'findFactsWithAi'
 } as const satisfies Record<AiGenerationKind, keyof SonaApi['songs']>
 
 /** Quita una clave de los resultados de la IA. */

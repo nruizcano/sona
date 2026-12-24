@@ -6,7 +6,7 @@
 import type { BetaContentBlock } from '@anthropic-ai/sdk/resources/beta/messages/messages'
 import { Note } from 'tonal'
 import * as z from 'zod'
-import type { Citation, SheetFieldName } from '@shared/domain/songSheet'
+import type { Citation, MusicalFactField, SheetFieldName } from '@shared/domain/songSheet'
 import {
   CONFIDENCE_LEVELS,
   CONFIDENCE_VALUES,
@@ -273,7 +273,7 @@ export function contextValues(
   return response.section('status') ? { ok: false, reason: 'noSources' } : null
 }
 
-// --- Rellenar la ficha -----------------------------------------------------------------
+// --- Tonalidad, tempo y compás ----------------------------------------------------------
 
 function readFact(
   response: TaggedResponse,
@@ -316,6 +316,31 @@ function readTimeSignature(text: string): unknown {
   })
 }
 
+const FACT_READERS = {
+  key: { tag: 'key', read: readKey },
+  tempo: { tag: 'tempo', read: readTempo },
+  timeSignature: { tag: 'time', read: readTimeSignature }
+} as const satisfies Record<MusicalFactField, { tag: string; read: (text: string) => unknown }>
+
+function readMusicalFact(response: TaggedResponse, field: MusicalFactField): AiFieldValue[] {
+  const { tag, read } = FACT_READERS[field]
+  return readFact(response, tag, field, read)
+}
+
+/** Solo los datos pedidos, aunque la IA dé más. `null` si no tiene el formato pedido. */
+export function factsValues(
+  content: readonly BetaContentBlock[],
+  requested: readonly MusicalFactField[]
+): AiValuesResult | null {
+  const response = readTaggedResponse(content)
+  if (isUnknown(response)) return { ok: false, reason: 'unknownSong' }
+  const values = requested.flatMap((field) => readMusicalFact(response, field))
+  if (values.length > 0) return { ok: true, values }
+  return response.section('status') ? { ok: false, reason: 'unknownSong' } : null
+}
+
+// --- Rellenar la ficha -----------------------------------------------------------------
+
 function readChordSections(response: TaggedResponse): RawSection[] {
   const chords = response.section('chords')
   if (!chords) return []
@@ -339,7 +364,7 @@ export function fillValues(
 ): AiValuesResult | null {
   const response = readTaggedResponse(content)
   if (isUnknown(response)) return { ok: false, reason: 'unknownSong' }
-  const key = readFact(response, 'key', 'key', readKey)
+  const key = readMusicalFact(response, 'key')
   const chords = toChords(readChordSections(response), {
     ...facts,
     songKey: facts.songKey ?? (key[0]?.value as KeyValue | undefined) ?? null
@@ -347,8 +372,8 @@ export function fillValues(
   const context = readContext(response, locale)
   const values = [
     ...key,
-    ...readFact(response, 'tempo', 'tempo', readTempo),
-    ...readFact(response, 'time', 'timeSignature', readTimeSignature),
+    ...readMusicalFact(response, 'tempo'),
+    ...readMusicalFact(response, 'timeSignature'),
     ...readFact(response, 'range', 'melodyRange', readMelodyRangeText),
     ...(chords ? [chords] : []),
     ...context.values

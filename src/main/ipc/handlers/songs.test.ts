@@ -112,10 +112,27 @@ const RECORDING_INPUT = {
 }
 
 describe('handlers de la IA de la ficha (SONA-38)', () => {
+  async function createByHand(all: ReturnType<typeof handlers>) {
+    const song = await dispatch(
+      'songs:createCover',
+      [{ title: 'Yesterday', artist: 'The Beatles' }],
+      all,
+      strict
+    )
+    if (!song.ok) throw new Error('songs:createCover ha fallado')
+    return song.value
+  }
+  async function createFromRecording(all: ReturnType<typeof handlers>) {
+    const result = await dispatch('songs:createCoverFromRecording', [RECORDING_INPUT], all, strict)
+    if (!result.ok) throw new Error('songs:createCoverFromRecording ha fallado')
+    return result.value
+  }
+
   it.each([
     ['songs:generateChords', 'song.chords'],
     ['songs:generateContext', 'song.context'],
-    ['songs:fillWithAi', 'song.fill']
+    ['songs:fillWithAi', 'song.fill'],
+    ['songs:findFactsWithAi', 'song.facts']
   ] as const)(
     '%s pide %s con la confirmación y conserva el error tipado de la pasarela',
     async (channel, feature) => {
@@ -124,22 +141,15 @@ describe('handlers de la IA de la ficha (SONA-38)', () => {
         Promise.reject(new AppError('CONFIRMATION_REQUIRED', 'cara', details))
       )
       const all = handlers(noSources, noFacts, () => undefined, { run })
-      const song = await dispatch(
-        'songs:createCover',
-        [{ title: 'Yesterday', artist: 'The Beatles' }],
-        all,
-        strict
-      )
-      if (!song.ok) throw new Error('songs:createCover ha fallado')
-      const result = await dispatch(
-        channel,
-        [{ songId: song.value.id, confirmedExpensive: false }],
-        all,
-        strict
-      )
+      // Los datos que faltan solo se piden en un cover de la búsqueda (SONA-52).
+      const { id: songId } =
+        channel === 'songs:findFactsWithAi'
+          ? await createFromRecording(all)
+          : await createByHand(all)
+      const result = await dispatch(channel, [{ songId, confirmedExpensive: false }], all, strict)
       expect(result).toMatchObject({ ok: false, error: { code: 'CONFIRMATION_REQUIRED', details } })
       expect(run).toHaveBeenCalledWith(
-        expect.objectContaining({ feature, songId: song.value.id, confirmedExpensive: false })
+        expect.objectContaining({ feature, songId, confirmedExpensive: false })
       )
     }
   )
