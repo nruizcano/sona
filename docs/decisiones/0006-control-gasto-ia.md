@@ -1,6 +1,6 @@
 # 0006 — Control del gasto de IA
 Estado: aceptada
-Fecha: 2026-12-04 (propuesta y aceptación), 2026-12-22 (precisiones: acordes, contexto y rellenar la ficha, SONA-38), 2026-12-24 (acción nueva `song.facts`, SONA-52)
+Fecha: 2026-12-04 (propuesta y aceptación), 2026-12-22 (precisiones: acordes, contexto y rellenar la ficha, SONA-38), 2026-12-24 (acción nueva `song.facts`, SONA-52; prueba de acordes con búsqueda, SONA-53)
 
 > Documento del agente `arquitecto`. Diseño técnico de H-073 (MVP parte 1), validado a nivel de producto por la autora en `mvp.md` ("Control del gasto de IA"). Completa la ADR 0001 (D6).
 > Precios y comportamiento comprobados el 2026-12-04 en https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/api/errors y en la documentación del Admin API. Tipo de cambio de referencia del BCE comprobado el mismo día (1 EUR = 1,0801 USD).
@@ -239,6 +239,27 @@ GetSongBPM no tenía 2 de las 4 canciones de la prueba del MVP-1 (SONA-51). `son
 - Cada llamada cuesta ≈ 0,07–0,08 USD, con 2 búsquedas, por debajo de los 0,11 USD estimados. Con 5 llamadas correctas, la estimación pasa a usar la mediana real (D3).
 - El contexto (≈ 0,08 USD) salió bien en las dos.
 - Los acordes no salieron en ninguna: sin búsqueda web, la IA contesta que no conoce la canción (≈ 0,005 USD cada vez). Se estudia en SONA-53.
+
+## Prueba de acordes y ámbito con búsqueda web (SONA-53, 2026-12-24)
+
+Cuatro canciones de tres maneras, con Sonnet 5.5 y esfuerzo `medium`. Tope acordado: 3 USD; gasto: **0,75 USD**. Las llamadas las lanzó la autora con `npm run spike:chords` (`scripts/chords-spike/`), que lleva su propio tope y no pasa por la pasarela ni apunta en `ai_usage`, para no falsear la estimación de `song.chords`.
+
+Secciones con acordes, ámbito y coste en USD:
+
+| Canción | A: de memoria (como ahora) | B: buscando | C: buscando y pudiendo abrir páginas |
+|---|---|---|---|
+| "Live Forever" (Oasis) | 9 de 10, sin ámbito · 0,010 | 8 de 9, con ámbito · 0,093 | 9 de 9, sin ámbito · 0,062 |
+| "Ya no siento nada" (Alizzz) | no la conoce · 0,005 | 2 de 3, sin ámbito · 0,081 | 10 de 11, sin ámbito · 0,138 |
+| "Zombie" (YUNGBLUD) | no la conoce · 0,005 | 8 de 8, con ámbito · 0,088 | 8 de 9, con ámbito · 0,093 |
+| "Welcome to the Black Parade" (My Chemical Romance) | 0 de 7, sin ámbito · 0,012 | 7 de 7, con ámbito · 0,093 | 3 de 7, con ámbito · 0,066 |
+
+- **De oído:** la autora comprobó los acordes principales y los ámbitos, y le suenan bien. No distinguió entre B y C donde difieren (la estrofa de "Welcome to the Black Parade" y la duración de los acordes en la de "Live Forever").
+- **Abrir páginas:** la IA solo abrió una, la de "Ya no siento nada", y de ahí salió el estribillo que faltaba en B. En las demás, la diferencia entre B y C puede ser variación entre intentos: hay uno por casilla.
+- **Ámbito:** casi siempre lo deja vacío la IA. En "Live Forever" (A) lo dio en minúsculas (`d3`) y Sona lo descartó: es un fallo de lectura.
+- **Cambio de tonalidad:** B dio el paso a la mayor del final de "Welcome to the Black Parade"; C, no.
+- **Sin probar:** Opus, más esfuerzo y el esqueleto de la letra (`ficha.md` §4.1). La búsqueda resuelve el problema principal sin ellos.
+
+**Decisión (aceptada por la autora, 2026-12-24):** `song.chords` buscará en internet y podrá abrir páginas, con las fuentes enlazadas, y seguirá dando el ámbito en la misma llamada. Pasa de ≈ 0,01 a 0,06–0,14 USD por llamada: será una acción cara (D4), con aviso previo. No se prueban Opus ni el esqueleto de la letra. Se implementa en SONA-56; hasta entonces, la app sigue pidiendo los acordes de memoria.
 
 ## Dependencias
 
