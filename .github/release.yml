@@ -1,0 +1,18 @@
+# Categorías de las notas de versión que genera GitHub a partir de las PR (SONA-13).
+# Cada PR sale en la primera categoría que coincida con una de sus etiquetas.
+changelog:
+  exclude:
+    authors:
+      - dependabot
+      - dependabot[bot]
+  categories:
+    - title: Novedades y mejoras
+      labels: [frontend, backend, shared, i18n, accessibility, enhancement]
+    - title: Correcciones
+      labels: [bug]
+    - title: Mantenimiento
+      labels: [ci, tooling, dependencies]
+    - title: Documentación
+      labels: [documentation, adr]
+    - title: Otros cambios
+      labels: ['*']
