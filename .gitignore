@@ -8,6 +8,9 @@ release/
 coverage/
 *.tsbuildinfo
 
+# Resultados de pruebas con la IA (SONA-53)
+.spike/
+
 # Cachés y logs
 .eslintcache
 *.log

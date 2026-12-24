@@ -37,7 +37,7 @@
 > - **Por confirmar:** "Welcome to the Black Parade" (My Chemical Romance): faltaron los acordes y el ámbito.
 > - **Coste real de la IA por ficha,** con acordes y contexto: entre 0,085 y 0,103 USD.
 >
-> Antes de repetir la prueba: pedir a la IA la tonalidad, el tempo y el compás que falten (SONA-52) y estudiar cómo mejorar los acordes y el ámbito (SONA-53).
+> Antes de repetir la prueba: pedir a la IA la tonalidad, el tempo y el compás que falten (SONA-52) y buscar en internet los acordes y el ámbito (SONA-56, según lo decidido en SONA-53).
 
 ## MVP, parte 2: "Tocar y que quede en partitura"
 

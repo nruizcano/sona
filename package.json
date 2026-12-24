@@ -26,6 +26,7 @@
     "check:native": "node scripts/check-native.mjs",
     "check:secret": "node scripts/check-bundled-secret.mjs",
     "logo:icons": "electron scripts/logo-icons.mjs",
+    "spike:chords": "vite build -c scripts/chords-spike/vite.config.mts && electron out/spike/main.mjs",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "build:unpack": "npm run build && electron-builder --dir",

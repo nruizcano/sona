@@ -6,6 +6,8 @@
     "vitest.config.mts",
     "i18next.config.ts",
     "drizzle.config.ts",
+    "scripts/**/*.ts",
+    "scripts/**/*.mts",
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*"
