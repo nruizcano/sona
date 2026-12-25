@@ -163,6 +163,7 @@ La autora aceptó todas las recomendaciones.
 
 1. ¿Aceptas **jsdom** (más usado) en lugar de happy-dom (algo más rápido)? Respuesta: **jsdom**.
 2. ¿Dejamos la decisión sobre tests en Chromium real (*Browser Mode*) para el *spike* S1 de VexFlow? Respuesta: **sí**.
+   > **Decisión tras S1 (2026-12-25, SONA-12; aceptada por la autora):** de momento, **sin *Browser Mode***. Los errores vistos en S1 (un puntillo tapado, un silencio en otra línea, la tinta negra en el tema oscuro) se detectan mirando la partitura, no con aserciones; las capturas automáticas añadirían Playwright y otro Chromium a la CI. Las reglas (alteraciones, barras, ligaduras, clic) son puras y ya tienen tests. El dibujo se revisa en la página `#/ui-catalog/score`. Se replantea si aparecen regresiones de dibujo.
 
 ---
 

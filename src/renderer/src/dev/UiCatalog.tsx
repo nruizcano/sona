@@ -15,6 +15,7 @@ import { createI18n } from '../i18n'
 import { useFormatters } from '../i18n/format'
 import { LOCALE_NATIVE_NAMES } from '../i18n/localeNames'
 import { useLocale } from '../i18n/useLocale'
+import { paths } from '../router/paths'
 import { usePageTitle } from '../router/usePageTitle'
 import { FONT_NAMES } from '../theme/appearance'
 import { useAppearanceStore } from '../theme/useAppearance'
@@ -195,6 +196,10 @@ function CatalogContent({
           {t('title')}
         </h1>
         <p className="text-muted">{t('intro')}</p>
+        {/* Enlace normal: la app navega por `#` y esta página se prueba sin router. */}
+        <a href={`#${paths.scoreSample()}`} className="self-start text-accent underline">
+          {t('scoreSample.link')}
+        </a>
       </header>
 
       <Section title={t('appearance.title')}>

@@ -131,6 +131,65 @@ export const uiCatalog = {
     selection: 'Selección (caja de fondo)',
     draft: 'Borrador en vista previa'
   },
+  scoreSample: {
+    title: 'Prueba de la partitura',
+    link: 'Abrir la prueba de la partitura',
+    intro:
+      'Solo en desarrollo. Casos difíciles dibujados con VexFlow para decidir si sirve para Sona. Haz clic en una nota para ver cuál reconoce.',
+    fontError: 'No se ha podido cargar la fuente musical.',
+    selected: 'Nota reconocida: {{noteId}}',
+    noSelection: 'Ninguna nota seleccionada',
+    draftMark: 'Toma 3',
+    ballad: {
+      title: 'Ocho compases con dos voces por mano',
+      text: 'Barras por voz, puntillos, alteraciones y ligaduras que cruzan la barra y el final de línea. El compás 3 está en vista previa, con su marca encima.'
+    },
+    second: {
+      title: 'Notas vecinas a la vez',
+      text: 'La nota de la voz 2 se aparta a la derecha.'
+    },
+    unison: {
+      title: 'La misma nota en las dos voces',
+      text: 'Compás 1: una sola cabeza con dos plicas. Compás 2: figuras distintas, dos cabezas juntas.'
+    },
+    rests: {
+      title: 'Silencios de cada voz',
+      text: 'Los de la voz 1, arriba; los de la voz 2, abajo, también debajo de notas agudas.'
+    },
+    hiddenRest: {
+      title: 'Silencios ocultos',
+      text: 'Los dos compases suenan igual. En el segundo, los silencios de la voz 2 están ocultos.'
+    },
+    sharedRests: {
+      title: 'Silencios compartidos y voz 1 vacía',
+      text: 'Compás 1: si las dos voces callan a la vez, un solo silencio centrado. Compás 2: el silencio de la voz 1 queda arriba.'
+    },
+    dots: {
+      title: 'Puntillos',
+      text: 'El de la voz 2 baja al espacio de abajo. Compás 2: los puntillos quedan a la derecha de las dos cabezas.'
+    },
+    chordTie: {
+      title: 'Ligaduras',
+      text: 'Compás 1: solo una nota del acorde está ligada. Compás 2: cada voz curva hacia su lado.'
+    },
+    triplet: {
+      title: 'Tresillos importados',
+      text: 'De corcheas y de negras en la voz 1, con la voz 2 debajo.'
+    },
+    compound: {
+      title: 'Compás de 6/8',
+      text: 'Barras de tres en tres y silencio de compás centrado.'
+    },
+    times: {
+      title: 'Tiempos',
+      text: 'Con una partitura de {{count, number}} compases. La ventana se para un momento mientras mide.',
+      measure: 'Medir tiempos',
+      layoutCold: 'Repartir todos los compases: {{ms}} ms (objetivo: menos de 300)',
+      layoutCached: 'Repartir otra vez al cambiar el ancho: {{ms}} ms',
+      drawAll: 'Dibujar la partitura entera: {{ms}} ms',
+      drawSystem: 'Redibujar una línea: {{ms}} ms (objetivo: menos de 16)'
+    }
+  },
   loaders: {
     title: 'Indicadores de carga con luz',
     text: 'Decorativos: van siempre junto a un texto. Con movimiento reducido o alto contraste no se muestran y queda solo el texto.',
