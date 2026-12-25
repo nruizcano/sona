@@ -3,6 +3,7 @@ import { createAiHandlers, type AiHandlersDeps } from './handlers/ai'
 import { createAiSpendHandlers, type AiSpendHandlersDeps } from './handlers/aiSpend'
 import { createAppHandlers, type AppHandlersDeps } from './handlers/app'
 import { createAppearanceHandlers, type AppearanceHandlersDeps } from './handlers/appearance'
+import { createArrangementsHandlers, type ArrangementsHandlersDeps } from './handlers/arrangements'
 import { createBackupsHandlers, type BackupsHandlersDeps } from './handlers/backups'
 import { createI18nHandlers, type I18nHandlersDeps } from './handlers/i18n'
 import { createMidiHandlers, type MidiHandlersDeps } from './handlers/midi'
@@ -18,6 +19,7 @@ export interface IpcHandlersDeps {
   ai: AiHandlersDeps
   aiSpend: AiSpendHandlersDeps
   songs: SongsHandlersDeps
+  arrangements: ArrangementsHandlersDeps
   backups: BackupsHandlersDeps
   midi: MidiHandlersDeps
 }
@@ -31,6 +33,7 @@ export function createIpcHandlers(deps: IpcHandlersDeps): IpcHandlers {
     ...createAiHandlers(deps.ai),
     ...createAiSpendHandlers(deps.aiSpend),
     ...createSongsHandlers(deps.songs),
+    ...createArrangementsHandlers(deps.arrangements),
     ...createBackupsHandlers(deps.backups),
     ...createMidiHandlers(deps.midi)
   }

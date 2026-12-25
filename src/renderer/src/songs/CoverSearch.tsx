@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import {
   SONG_TEXT_MAX_LENGTH,
   type CreateCoverFromRecordingInput,
@@ -8,10 +8,12 @@ import {
   type SearchRecordingsInput
 } from '@shared/domain/song'
 import type { IpcError } from '@shared/ipc/errors'
+import { NewArrangement } from '../arrangements/NewArrangement'
 import { useFormatters } from '../i18n/format'
 import { useErrorMessage } from '../lib/errorMessages'
 import { paths } from '../router/paths'
 import { DATA_SOURCES } from '../settings/dataSources'
+import { AccessibleLabel } from '../ui/AccessibleLabel'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { buttonClasses } from '../ui/buttonStyles'
@@ -350,16 +352,6 @@ function searchStatusText(
   }
 }
 
-/** Texto visible y nombre accesible más completo, que lo contiene (WCAG 2.5.3). */
-function AccessibleLabel({ visible, spoken }: { visible: string; spoken: string }) {
-  return (
-    <>
-      <span aria-hidden="true">{visible}</span>
-      <span className="sr-only">{spoken}</span>
-    </>
-  )
-}
-
 interface RecordingRowProps {
   recording: RecordingSearchResult
   /** Canción de la librería con este MBID, o `null`. */
@@ -373,7 +365,7 @@ interface RecordingRowProps {
  * Un resultado: título (encabezado) y artista; debajo, álbum · año · duración
  * y la aclaración de MusicBrainz ("live", "acoustic"…), para distinguir
  * versiones. La acción es "Crear cover" o, si ya está en la librería,
- * "Abrir su ficha".
+ * "Abrir su ficha" y "Nuevo arreglo" (H-020 CA3).
  */
 function RecordingRow({
   recording,
@@ -384,6 +376,7 @@ function RecordingRow({
 }: RecordingRowProps): React.JSX.Element {
   const { t } = useTranslation('newSong')
   const fmt = useFormatters()
+  const navigate = useNavigate()
   const descriptionId = useId()
   const names = { title: recording.title, artist: recording.artist }
 
@@ -437,13 +430,19 @@ function RecordingRow({
       }
       actions={
         existingSongId ? (
-          <Link
-            to={paths.song(existingSongId)}
-            aria-describedby={hasMeta ? descriptionId : undefined}
-            className={buttonClasses('secondary')}
-          >
-            <AccessibleLabel visible={t('search.open')} spoken={t('search.openName', names)} />
-          </Link>
+          <div className="flex flex-wrap gap-control-gap">
+            <Link
+              to={paths.song(existingSongId)}
+              aria-describedby={hasMeta ? descriptionId : undefined}
+              className={buttonClasses('secondary')}
+            >
+              <AccessibleLabel visible={t('search.open')} spoken={t('search.openName', names)} />
+            </Link>
+            <NewArrangement
+              song={{ id: existingSongId, title: recording.title }}
+              onCreated={() => void navigate(paths.song(existingSongId))}
+            />
+          </div>
         ) : (
           <Button
             loading={creating}

@@ -15,6 +15,7 @@ import { useErrorMessage } from '../lib/errorMessages'
 import { useDebouncedValue } from '../lib/useDebouncedValue'
 import { paths } from '../router/paths'
 import { Page } from '../shell/Page'
+import { SheetAnnouncerContext } from '../songs/sheetAnnouncer'
 import { useLibraryFilters } from '../stores/libraryFiltersStore'
 import { useSongs } from '../stores/songsStore'
 import { Alert } from '../ui/Alert'
@@ -76,6 +77,7 @@ function FilteredSongList({
   const filters = useLibraryFilters((state) => state.filters)
   const update = useLibraryFilters((state) => state.update)
   const searchRef = useRef<HTMLInputElement>(null)
+  const [announcement, setAnnouncement] = useState('')
 
   const keyOptions = useMemo(() => libraryKeyOptions(library), [library])
   const keyFilter = effectiveKeyFilter(filters, keyOptions)
@@ -102,21 +104,27 @@ function FilteredSongList({
       <p role="status" className="text-muted">
         {announcedCount === 0 ? t('noResults.title') : t('results', { count: announcedCount })}
       </p>
+      {/* Lo que se hace con los arreglos: crear, renombrar, duplicar y borrar (SONA-27). */}
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       {songs.length > 0 ? (
         // Con "Última edición", el orden llega hecho de `main` (H-010 CA4).
-        <ul aria-label={t('songsLabel')} className="flex flex-col gap-4">
-          {songs.map(({ song, arrangements, hiddenArrangements }) => (
-            <LibrarySongItem
-              key={song.id}
-              song={song}
-              arrangements={arrangements}
-              hiddenArrangements={hiddenArrangements}
-              nested={openSongId !== undefined}
-              selected={song.id === openSongId}
-              routeFocus={song.id === returnFocusTo}
-            />
-          ))}
-        </ul>
+        <SheetAnnouncerContext value={setAnnouncement}>
+          <ul aria-label={t('songsLabel')} className="flex flex-col gap-4">
+            {songs.map(({ song, arrangements, hiddenArrangements }) => (
+              <LibrarySongItem
+                key={song.id}
+                song={song}
+                arrangements={arrangements}
+                hiddenArrangements={hiddenArrangements}
+                nested={openSongId !== undefined}
+                selected={song.id === openSongId}
+                routeFocus={song.id === returnFocusTo}
+              />
+            ))}
+          </ul>
+        </SheetAnnouncerContext>
       ) : (
         <Card className="flex flex-col items-start gap-3">
           <p>{t('noResults.text')}</p>

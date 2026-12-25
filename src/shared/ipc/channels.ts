@@ -75,6 +75,13 @@ export const IPC_CHANNELS = {
     findFactsWithAi: 'songs:findFactsWithAi',
     getAiCost: 'songs:getAiCost'
   },
+  // Arreglos de una canción (SONA-27, H-025).
+  arrangements: {
+    create: 'arrangements:create',
+    rename: 'arrangements:rename',
+    duplicate: 'arrangements:duplicate',
+    delete: 'arrangements:delete'
+  },
   // Copias de seguridad en Ajustes (SONA-41, ADR 0017 D5). Sin rutas: cada
   // copia tiene un id opaco. `restore` reinicia Sona tras responder.
   backups: {

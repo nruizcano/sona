@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { LibraryArrangement } from '@shared/domain/library'
 import { beatUnitOf } from '@shared/domain/score'
 import type {
   ChordsValue,
@@ -20,6 +19,11 @@ import type {
   SongSheet,
   SourceFailure
 } from '@shared/domain/songSheet'
+import {
+  ArrangementActions,
+  type ArrangementActionsProps
+} from '../arrangements/ArrangementActions'
+import { NewArrangement } from '../arrangements/NewArrangement'
 import { useFormatters } from '../i18n/format'
 import { useLocale } from '../i18n/useLocale'
 import { useMusicFormatter } from '../i18n/useMusicFormatter'
@@ -701,12 +705,12 @@ function ContextSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
   )
 }
 
-function ArrangementItem({ arrangement }: { arrangement: LibraryArrangement }): React.JSX.Element {
+function ArrangementItem({ arrangement, ...actions }: ArrangementActionsProps): React.JSX.Element {
   const { t } = useTranslation('song')
   const fmt = useFormatters()
   const music = useMusicFormatter()
   const { key } = arrangement
-  // Los arreglos aún no se abren (P4 llega en M2): sin enlace.
+  // Los arreglos aún no se abren (P4 llega con SONA-60): sin enlace.
   return (
     <li className="flex flex-col gap-1 border-t-thin border-border pt-3 first:border-t-0 first:pt-0">
       <h3 className="font-strong wrap-break-word">{arrangement.name}</h3>
@@ -730,24 +734,42 @@ function ArrangementItem({ arrangement }: { arrangement: LibraryArrangement }): 
           </dd>
         </div>
       </dl>
+      <ArrangementActions arrangement={arrangement} {...actions} />
     </li>
   )
 }
 
-/** Arreglos de la canción (H-030 CA4). En M1, vacío; "Nuevo arreglo" llega en M2. */
+/** Arreglos de la canción (H-030 CA4), con sus acciones y "Nuevo arreglo" (H-025). */
 function ArrangementsSection({ sheet }: { sheet: SongSheet }): React.JSX.Element {
-  const { t } = useTranslation('song')
+  const { t } = useTranslation(['song', 'arrangements'])
+  const announce = useSheetAnnouncer()
+  const newArrangementRef = useRef<HTMLButtonElement>(null)
+  const { song, arrangements } = sheet
   return (
     <SheetSection title={t('sections.arrangements')}>
-      {sheet.arrangements.length > 0 ? (
+      {arrangements.length > 0 ? (
         <ul className="flex flex-col gap-3">
-          {sheet.arrangements.map((arrangement) => (
-            <ArrangementItem key={arrangement.id} arrangement={arrangement} />
+          {arrangements.map((arrangement) => (
+            <ArrangementItem
+              key={arrangement.id}
+              songId={song.id}
+              arrangement={arrangement}
+              siblings={arrangements}
+              afterDeleteRef={newArrangementRef}
+            />
           ))}
         </ul>
       ) : (
         <p className="text-muted">{t('empty.arrangements')}</p>
       )}
+      <div>
+        <NewArrangement
+          song={song}
+          sheet={sheet}
+          buttonRef={newArrangementRef}
+          onCreated={({ name }) => announce(t('arrangements:create.done', { name }))}
+        />
+      </div>
     </SheetSection>
   )
 }

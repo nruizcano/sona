@@ -30,7 +30,7 @@ const CONTROL_CHARACTERS = /\p{Cc}/u
  * `trim` no cambia el tipo (sigue siendo `string`): no es una transformación
  * en el sentido de la ADR 0008 D3.
  */
-const SongTextInputSchema = z
+export const SongTextInputSchema = z
   .string()
   .trim()
   .min(1)

@@ -118,7 +118,7 @@ describe('P1 Mi librería (SONA-25, H-010)', () => {
     expect(within(cover).getByText('Sin tonalidad')).toHaveClass('sr-only')
     expect(within(cover).getByText('hace 3 horas')).toHaveAttribute('datetime', COVER.lastEditedAt)
     // Sin arreglos no hay nada que desplegar.
-    expect(within(cover).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(cover).queryByRole('button', { name: /arreglos$/ })).not.toBeInTheDocument()
 
     // CA1: composición propia con tonalidad y arreglos.
     expect(within(original).getByText('Composición propia')).toBeInTheDocument()
@@ -328,7 +328,8 @@ function main(): HTMLElement {
 }
 
 function resultsStatus(): HTMLElement {
-  return within(main()).getByRole('status')
+  // Detrás va, oculta, la de las acciones con los arreglos.
+  return within(main()).getAllByRole('status')[0]!
 }
 
 /** Títulos (`<h2>`) de las canciones que se ven, en orden. */

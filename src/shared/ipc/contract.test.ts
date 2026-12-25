@@ -2,7 +2,8 @@ import * as z from 'zod'
 import { describe, expect, it } from 'vitest'
 import type { AiCostEstimate, AiSpend, AiSpendSettings } from '../ai/spend'
 import type { BackupEntry } from '../backups/schema'
-import type { LibrarySong } from '../domain/library'
+import type { CreateArrangementInput } from '../domain/arrangementInput'
+import type { LibraryArrangement, LibrarySong } from '../domain/library'
 import type {
   CreateCoverFromRecordingInput,
   CreateOriginalInput,
@@ -313,6 +314,37 @@ const SHEET_FETCHING: SongSheet = {
     failures: [{ source: 'Wikipedia', code: 'RATE_LIMITED', retryAfterMs: 2000 }]
   }
 }
+
+/** Arreglo nuevo de una canción (SONA-27). */
+const NEW_ARRANGEMENT: CreateArrangementInput = {
+  songId: SONG_ID,
+  name: 'Arreglo 1',
+  key: { tonic: 'Eb', mode: 'major' },
+  timeSignature: { beats: 6, beatType: 8 },
+  tempo: { bpm: 72 }
+}
+
+const ARRANGEMENT: LibraryArrangement = {
+  id: SONG_ID,
+  name: 'Arreglo 1',
+  origin: 'created',
+  key: { tonic: 'Eb', mode: 'major' },
+  updatedAt: '2026-12-25T10:00:00.000Z'
+}
+
+/** Renombrar y duplicar un arreglo tienen la misma entrada y salida (SONA-27). */
+const namedArrangement = () => ({
+  validInputs: [{ id: SONG_ID, name: 'Versión fácil' }],
+  invalidInputs: [
+    undefined,
+    { id: SONG_ID },
+    { id: 'abc', name: 'Versión fácil' },
+    { id: SONG_ID, name: '' },
+    { id: SONG_ID, name: 'x'.repeat(201) }
+  ],
+  validOutputs: [ARRANGEMENT],
+  invalidOutputs: [undefined, null, { ...ARRANGEMENT, origin: 'copied' }]
+})
 
 /** Los tres canales que piden algo a la IA tienen la misma entrada y salida (SONA-38). */
 const generateWithAi = () => ({
@@ -1292,6 +1324,27 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       { totalUsd: 0.1, calls: 1 },
       { totalUsd: -1, totalEur: 0, calls: 0 }
     ]
+  },
+  'arrangements:create': {
+    validInputs: [NEW_ARRANGEMENT, { ...NEW_ARRANGEMENT, tempo: { bpm: 72.5 } }],
+    invalidInputs: [
+      undefined,
+      { ...NEW_ARRANGEMENT, songId: 'abc' },
+      { ...NEW_ARRANGEMENT, name: '  ' },
+      { ...NEW_ARRANGEMENT, key: { tonic: 'D', mode: 'dorian' } },
+      { ...NEW_ARRANGEMENT, tempo: { bpm: 5 } },
+      { ...NEW_ARRANGEMENT, origin: 'imported' }
+    ],
+    validOutputs: [ARRANGEMENT],
+    invalidOutputs: [undefined, null, { ...ARRANGEMENT, name: '' }]
+  },
+  'arrangements:rename': namedArrangement(),
+  'arrangements:duplicate': namedArrangement(),
+  'arrangements:delete': {
+    validInputs: [{ id: SONG_ID }],
+    invalidInputs: [undefined, {}, { id: 'abc' }, { songId: SONG_ID }],
+    validOutputs: [null],
+    invalidOutputs: [undefined, {}, true]
   },
   'backups:list': {
     validInputs: [undefined],

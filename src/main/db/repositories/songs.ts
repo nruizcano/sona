@@ -7,8 +7,8 @@
  * valores se copian a las columnas de `songs` para listar y filtrar. Todo en una
  * transacción.
  *
- * En M1 se crea solo la canción con su ficha: ningún arreglo (decisión de la
- * autora, 2026-12-07). Los covers a mano no comprueban duplicados; los creados
+ * Una canción nace solo con su ficha: los arreglos se crean aparte
+ * (`arrangements.ts`). Los covers a mano no comprueban duplicados; los creados
  * desde MusicBrainz (H-020, SONA-28) no se duplican: `songs.mbid` es único.
  *
  * Título, artista, álbum, año y duración de una grabación de MusicBrainz se
@@ -17,8 +17,7 @@
  * procedencia de esa cabecera es el propio `mbid` (fuente MusicBrainz; la URL
  * pública sale de `musicBrainzRecordingUrl(mbid)`).
  *
- * La librería (H-010, SONA-25) ya devuelve los arreglos de cada canción, para
- * que la interfaz los muestre en M2 sin cambiar el contrato.
+ * La librería (H-010, SONA-25) devuelve cada canción con sus arreglos.
  */
 import { asc, eq, inArray, sql } from 'drizzle-orm'
 import type { Library, LibraryArrangement, LibrarySong } from '@shared/domain/library'

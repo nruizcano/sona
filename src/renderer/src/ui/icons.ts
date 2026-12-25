@@ -8,6 +8,7 @@ export {
   ArrowUp,
   BadgeCheck,
   ClipboardPaste,
+  Copy,
   Download,
   FilePlus,
   House,

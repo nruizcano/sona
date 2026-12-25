@@ -1,7 +1,7 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { buttonClasses, type ButtonVariant } from './buttonStyles'
 import { Icon, type IconComponent } from './Icon'
@@ -47,7 +47,7 @@ function ConfirmPopup({
   restoreFocus
 }: ConfirmContentProps & {
   onConfirm: () => void
-  restoreFocus?: () => boolean
+  restoreFocus?: () => boolean | HTMLElement | null
 }): React.JSX.Element {
   const { t } = useTranslation('ui')
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -107,8 +107,11 @@ export interface ControlledConfirmDialogProps extends ConfirmContentProps {
   onConfirm: () => void
   /** Cancelar, `Escape` o clic fuera. */
   onCancel: () => void
-  /** `false` si al cerrarse el foco no debe volver a donde estaba (se cambia de pantalla). */
-  restoreFocus?: () => boolean
+  /**
+   * `false` si al cerrarse el foco no debe volver a donde estaba (se cambia de
+   * pantalla), o el elemento al que debe ir (el de antes va a desaparecer).
+   */
+  restoreFocus?: () => boolean | HTMLElement | null
 }
 
 /**
@@ -140,6 +143,10 @@ export interface DialogProps extends TriggerProps {
   title: ReactNode
   description?: ReactNode
   children?: ReactNode
+  triggerRef?: Ref<HTMLButtonElement>
+  /** Con `onOpenChange`, lo abre y lo cierra quien lo usa (p. ej. al guardar su formulario). */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
 /**
@@ -152,12 +159,15 @@ export function Dialog({
   triggerIcon,
   title,
   description,
-  children
+  children,
+  triggerRef,
+  open,
+  onOpenChange
 }: DialogProps): React.JSX.Element {
   const { t } = useTranslation('ui')
   return (
-    <BaseDialog.Root>
-      <BaseDialog.Trigger className={buttonClasses(triggerVariant)}>
+    <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
+      <BaseDialog.Trigger ref={triggerRef} className={buttonClasses(triggerVariant)}>
         {triggerIcon && <Icon icon={triggerIcon} />}
         {triggerLabel}
       </BaseDialog.Trigger>

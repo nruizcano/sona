@@ -266,7 +266,7 @@ describe('P2 › Buscar el cover (H-020)', () => {
 
     const first = within(resultItems()[0]!)
     expect(first.getByText('Ya está en tu librería.')).toBeInTheDocument()
-    expect(first.queryByRole('button')).toBeNull()
+    expect(first.queryByRole('button', { name: /Crear/ })).toBeNull()
     await expectNoAxeViolations(document.body, { region: true })
 
     await user.click(
@@ -299,7 +299,7 @@ describe('P2 › Buscar el cover (H-020)', () => {
     // La fila también lo dice, sin volver a ofrecer crearla.
     const first = within(resultItems()[0]!)
     expect(first.getByText('Ya está en tu librería.')).toBeInTheDocument()
-    expect(first.queryByRole('button')).toBeNull()
+    expect(first.queryByRole('button', { name: /Crear/ })).toBeNull()
     expect(router.state.location.pathname).toBe('/new')
     await expectNoAxeViolations(document.body, { region: true })
 

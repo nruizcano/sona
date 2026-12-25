@@ -16,6 +16,7 @@ import { readStartupAppearance } from './appearance/preferences'
 import { createAppearanceService } from './appearance/service'
 import { runStorageRecovery } from './db/failureDialog'
 import { showRestoreResult } from './db/restoreDialog'
+import { createArrangementsRepository } from './db/repositories/arrangements'
 import { createSongSheetRepository } from './db/repositories/songSheet'
 import { createSongsRepository } from './db/repositories/songs'
 import { createSongSources } from './sources/service'
@@ -229,6 +230,7 @@ if (!app.requestSingleInstanceLock()) {
           sheet: songSheet,
           spend: ai.spend
         },
+        arrangements: { repository: createArrangementsRepository(storage.database.db) },
         // Copias de seguridad en Ajustes (ADR 0017). Restaurar reinicia Sona:
         // `quit` (no `exit`) para que `will-quit` cierre la BD limpiamente.
         backups: {
