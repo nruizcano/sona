@@ -57,7 +57,7 @@ La autora arregla canciones a piano. Muchas de las pequeñas tareas del proceso 
 - [x] Control del gasto de IA → límite mensual opcional en euros (vacío al principio), contador y aviso antes de las acciones caras (0,05 USD o más); cuenta individual con recarga manual (H-073, ADR 0006). La cifra se propondrá con el coste real del MVP parte 1 y no bloquea el desarrollo
 
 **Abiertas**
-- [ ] **¿Dividir M2 en dos entregas?** La estimación del arquitecto es de ≈15–21,5 semanas a tiempo completo (las dos voces suman +1,5–2,5). Faltan las opciones de corte y la dedicación semanal de la autora (ver `docs/producto/historias.md`, "Preguntas pendientes") (autora)
+- [x] ¿Dividir M2 en dos entregas? → sí, con las dos voces por mano en la primera (autora, 2026-12-24; ver `docs/producto/mvp.md`, "Dos entregas")
 - [x] ADRs 0002–0007 → aceptadas por la autora el 2026-12-04
 - [ ] FP-30X: verificar en su PC que funciona como interfaz de audio USB y MIDI a la vez (*spike* de la F2, ADR 0007) (`arquitecto`)
 - [ ] Uso del piano a la vez con otras apps (autora; no bloquea)

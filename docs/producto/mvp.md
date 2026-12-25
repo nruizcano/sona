@@ -101,7 +101,14 @@ La autora pidió que grabar sobre compases con notas no los sobrescriba y que la
 
 ### Tamaño de M2 (estimación del arquitecto)
 
-**≈15–21,5 semanas** a tiempo completo, de las que las dos voces suman +1,5–2,5. El desglose está en ADR 0003, en "Consecuencias". Es mucho más que M1 y que la F2 (≈3–4 semanas, ADR 0007). **Pregunta abierta a la autora:** ¿se divide M2 en dos entregas? (ver `historias.md`, "Preguntas pendientes"). El corte no cambia hasta que ella responda.
+**≈15–21,5 semanas** a tiempo completo, de las que las dos voces suman +1,5–2,5. El desglose está en ADR 0003, en "Consecuencias". Es mucho más que M1 y que la F2 (≈3–4 semanas, ADR 0007).
+
+### Dos entregas (decisión de la autora, 2026-12-24)
+
+- **Entrega 1:** ver, editar (con las dos voces por mano), reproducir, grabar con metrónomo, borradores, calibrar el metrónomo y exportar MusicXML y MIDI. Ya permite llevar a MuseScore lo que toca.
+- **Entrega 2:** importar MusicXML y MIDI, grabación libre, Ajustar pulso y "Tomas de este arreglo".
+
+Las dos voces van en la primera porque sus covers las necesitan para leerse bien. Cada entrega se cierra con una prueba de la autora. El criterio de "hecho" de abajo es el de M2 completo; lo que toca la grabación libre y la importación se comprueba en la entrega 2.
 
 **Criterio de "hecho":** la autora graba 8 compases de un cover, con metrónomo y libre, y los deja correctos con el ratón sin rehacerlos desde cero, incluido un pasaje con melodía y acompañamiento en la misma mano. Vuelve a grabar un fragmento, elige entre borradores y acepta uno. Lo abre en MuseScore desde el MusicXML exportado y se ve igual. Importa un MusicXML exportado desde MuseScore y lo edita.
 
