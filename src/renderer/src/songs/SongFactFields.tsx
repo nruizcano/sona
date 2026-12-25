@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
+import { beatUnitOf } from '@shared/domain/score'
 import { SONG_TEXT_MAX_LENGTH } from '@shared/domain/song'
 import {
   BEAT_TYPES,
@@ -11,7 +12,7 @@ import {
 import { useMusicFormatter } from '../i18n/useMusicFormatter'
 import { TextField } from '../ui/Field'
 import { Select } from '../ui/Select'
-import { beatUnitOf, encodeKeyChoice, KEY_CHOICES } from './songFacts'
+import { encodeKeyChoice, KEY_CHOICES } from './songFacts'
 import { parseBeats, parseBeatType, type SongTextError } from './songForm'
 
 /**

@@ -224,7 +224,7 @@ export const arrangements = sqliteTable(
     /** Pasa a 'created' en la primera edición (H-012). */
     origin: text('origin', { enum: ARRANGEMENT_ORIGINS }).notNull(),
     importedFormat: text('imported_format', { enum: IMPORTED_FORMATS }),
-    /** ScoreDocument (src/shared/domain/score.ts, pendiente). */
+    /** ScoreDocument (src/shared/domain/score.ts). */
     document: text('document', { mode: 'json' }).$type<unknown>().notNull(),
     /** = document.schemaVersion */
     schemaVersion: integer('schema_version').notNull(),
@@ -263,7 +263,7 @@ export const midiTakes = sqliteTable(
     mode: text('mode', { enum: TAKE_MODES }).notNull(),
     recordedAt: text('recorded_at').notNull().$defaultFn(nowIso),
     deviceName: text('device_name'),
-    /** RawMidiEvent[] (src/shared/domain/take.ts, pendiente). */
+    /** RawMidiEvent[] (src/shared/domain/take.ts). */
     events: text('events', { mode: 'json' }).$type<unknown>().notNull(),
     durationMs: real('duration_ms'),
     /** Solo en modo 'metronome'. */

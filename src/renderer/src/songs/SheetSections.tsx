@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LibraryArrangement } from '@shared/domain/library'
+import { beatUnitOf } from '@shared/domain/score'
 import type {
   ChordsValue,
   ContextTextValue,
@@ -52,7 +53,6 @@ import {
 } from './SheetFieldEditors'
 import { SheetFieldValues, type SheetValueLike } from './SheetFieldValues'
 import { FIELD_TEXT_ID, httpsUrl, lyricsText, sourceStatus, type SourceStatus } from './sheetState'
-import { beatUnitOf } from './songFacts'
 import { notFoundWithChords } from './sheetAiState'
 import { SourceList } from './SourceList'
 import { Spoken } from './Spoken'
