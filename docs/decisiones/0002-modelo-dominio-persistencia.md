@@ -293,6 +293,12 @@ Reglas del modelo:
 > - `parseScoreDocument` lee un documento guardado: rechaza campos desconocidos (al volver a guardar se perderían) y no toca los de una versión más nueva de Sona. Las migraciones irán ahí.
 > - La unidad de pulso del tempo sale de `beatUnitOf`, la misma función que usa la ficha: así "90" significa lo mismo en la ficha y en la partitura.
 
+> **Precisión (2026-12-25, SONA-27): crear y duplicar arreglos.** Sin migración. Código: `src/main/db/repositories/arrangements.ts`, canales `arrangements:*`.
+> - Un arreglo nace con 16 compases en silencio (`NEW_ARRANGEMENT_MEASURES`) y los datos que elige la autora, que empiezan siendo los de la ficha. Cambiar después la ficha no cambia el arreglo, ni al revés.
+> - Un arreglo solo se escribe en mayor o menor. Si la ficha está en otro modo, la interfaz propone el que comparte su tercera, con la misma tónica (re dórico → re menor).
+> - Duplicar copia la partitura, sus borradores y sus tomas. Las tomas de la copia tienen id propio y sus `takeId` apuntan a ellas: borrar el original no afecta a la copia. `revision` vuelve a 0.
+> - Los nombres por defecto ("Arreglo 1", "Sencillo (copia)") los pone la interfaz en su idioma (ADR 0012). `main` no comprueba que no se repitan.
+
 ### D3. Tomas en crudo (`src/shared/domain/take.ts`)
 
 ```ts
