@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 import type { StoreApi } from 'zustand/vanilla'
+import { documentStore } from '../stores/documentStore'
 import { editorUiStore } from '../stores/editorUiStore'
 import { libraryFiltersStore } from '../stores/libraryFiltersStore'
 import { songSheetStore } from '../stores/songSheetStore'
@@ -20,6 +21,7 @@ function resetStore<T>(store: StoreApi<T>): void {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  resetStore(documentStore)
   resetStore(editorUiStore)
   resetStore(libraryFiltersStore)
   resetStore(songsStore)

@@ -5,6 +5,7 @@ import type { OpenArrangement } from '@shared/domain/openArrangement'
 import type { ScoreDocument } from '@shared/domain/score'
 import { balladSample } from '../dev/score/samples'
 import { drawSystem } from '../score/drawSystem'
+import { documentStore } from '../stores/documentStore'
 import { editorUiStore } from '../stores/editorUiStore'
 import { expectNoAxeViolations } from '../test/axe'
 import { createFakeMidiInputAccess, createTestMidiStore } from '../test/midi'
@@ -38,12 +39,14 @@ const arrangement = (document: ScoreDocument): OpenArrangement => ({
 })
 
 const get = vi.fn<Window['sona']['arrangements']['get']>()
+const saveDocument = vi.fn<Window['sona']['arrangements']['saveDocument']>()
 
 beforeEach(() => {
   stubTextMeasurement()
   vi.mocked(drawSystem).mockClear()
   get.mockReset().mockResolvedValue(ok(arrangement(balladSample)))
-  vi.stubGlobal('sona', createSonaMock({ arrangements: { get } }))
+  vi.stubGlobal('sona', createSonaMock({ arrangements: { get, saveDocument } }))
+  saveDocument.mockReset().mockResolvedValue(ok({ revision: 1 }))
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -190,6 +193,93 @@ describe('espacio de trabajo (SONA-60)', () => {
       'href',
       '/library'
     )
+  })
+
+  describe('guardado automático (SONA-61)', () => {
+    const edit = (): void =>
+      act(() =>
+        documentStore.getState().commit(({ measures }) => {
+          measures[0]!.tempo!.bpm += 1
+        })
+      )
+
+    it('dice «Guardando…» y «Guardado», y solo anuncia el final', async () => {
+      const { user } = await open()
+      expect(screen.getByText('Guardado')).not.toHaveAttribute('role')
+      edit()
+      expect(screen.getByText('Guardando…')).not.toHaveAttribute('role')
+      expect(document.querySelector('[data-loader=ring]')).toBeInTheDocument()
+      expect(saveDocument).not.toHaveBeenCalled()
+      // Cambiar de modo guarda sin esperar.
+      await user.click(mode('Editar'))
+      expect(await screen.findByText('Guardado', { selector: '[role=status]' })).toBeInTheDocument()
+      expect(saveDocument).toHaveBeenCalledTimes(1)
+    })
+
+    it('guarda al perder el foco la ventana y antes de cerrarla', async () => {
+      const close = vi.spyOn(window, 'close').mockImplementation(() => {})
+      await open()
+      edit()
+      fireEvent.blur(window)
+      await waitFor(() => expect(screen.queryByText('Guardando…')).not.toBeInTheDocument())
+      expect(saveDocument).toHaveBeenCalledTimes(1)
+      // Sin nada pendiente se cierra sin más.
+      expect(fireEvent(window, new Event('beforeunload', { cancelable: true }))).toBe(true)
+
+      edit()
+      expect(fireEvent(window, new Event('beforeunload', { cancelable: true }))).toBe(false)
+      await waitFor(() => expect(close).toHaveBeenCalledTimes(1))
+      expect(saveDocument).toHaveBeenCalledTimes(2)
+    })
+
+    it('al salir guarda primero', async () => {
+      const { user, router } = await open()
+      edit()
+      await user.click(screen.getByRole('link', { name: 'Ajustes' }))
+      await waitFor(() => expect(router.state.location.pathname).toBe('/settings/piano'))
+      expect(saveDocument).toHaveBeenCalledTimes(1)
+    })
+
+    it('si no puede guardar avisa, deja reintentar y pregunta antes de salir', async () => {
+      saveDocument.mockResolvedValue(err('INTERNAL'))
+      const { user, router, container } = await open()
+      edit()
+      fireEvent.blur(window)
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('No se han podido guardar los últimos cambios')
+      expect(screen.getByText('Sin guardar')).toBeInTheDocument()
+      await expectNoAxeViolations(container)
+
+      await user.click(screen.getByRole('link', { name: 'Ajustes' }))
+      const dialog = await screen.findByRole('alertdialog', { name: '¿Salir sin guardar?' })
+      await user.click(within(dialog).getByRole('button', { name: 'Seguir aquí' }))
+      expect(router.state.location.pathname).toBe(`/library/arrangements/${ID}`)
+      await waitFor(() => expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveFocus())
+
+      saveDocument.mockResolvedValue(ok({ revision: 1 }))
+      await user.click(await screen.findByRole('button', { name: 'Volver a guardar' }))
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    })
+
+    it('se puede salir perdiendo los cambios', async () => {
+      saveDocument.mockResolvedValue(err('INTERNAL'))
+      const { user, router } = await open()
+      edit()
+      await user.click(screen.getByRole('link', { name: 'Ajustes' }))
+      await user.click(await screen.findByRole('button', { name: 'Salir y perderlos' }))
+      await waitFor(() => expect(router.state.location.pathname).toBe('/settings/piano'))
+    })
+
+    it('si hay una versión guardada más nueva, ofrece abrirla', async () => {
+      saveDocument.mockResolvedValue(err('CONFLICT', { currentRevision: 9 }))
+      const { user } = await open()
+      edit()
+      fireEvent.blur(window)
+      await user.click(await screen.findByRole('button', { name: 'Descartar y abrir la guardada' }))
+      await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+      expect(await screen.findByText('Guardado')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
   })
 
   it('la barra lateral se pliega y se despliega a mano', async () => {

@@ -1364,6 +1364,17 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
       { ...OPEN_ARRANGEMENT, document: { ...OPEN_ARRANGEMENT.document, measures: [] } }
     ]
   },
+  'arrangements:saveDocument': {
+    validInputs: [{ id: SONG_ID, document: OPEN_ARRANGEMENT.document, baseRevision: 0 }],
+    invalidInputs: [
+      undefined,
+      { id: SONG_ID, document: OPEN_ARRANGEMENT.document },
+      { id: SONG_ID, document: OPEN_ARRANGEMENT.document, baseRevision: -1 },
+      { id: SONG_ID, document: { schemaVersion: 1, measures: [], drafts: [] }, baseRevision: 0 }
+    ],
+    validOutputs: [{ revision: 1 }],
+    invalidOutputs: [null, {}, { revision: 0 }]
+  },
   'arrangements:rename': namedArrangement(),
   'arrangements:duplicate': namedArrangement(),
   'arrangements:delete': {

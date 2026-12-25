@@ -52,8 +52,8 @@ type RestoreFeedback = { kind: 'restarting' } | { kind: 'error'; error: IpcError
  *   `backups:restore`: `main` deja un marcador y reinicia Sona; la
  *   sustitución se hace en el siguiente arranque (D3). Aquí solo se anuncia
  *   "Reiniciando Sona…". **No** se registra ningún `beforeunload`: cancelaría
- *   el `app.quit()` del reinicio. Cuando exista el autoguardado del editor, hay
- *   que vaciar los guardados pendientes antes de llamar a `restore`.
+ *   el `app.quit()` del reinicio. No hay guardados pendientes de una partitura:
+ *   del espacio de trabajo no se sale sin guardar (`SaveGuard`).
  * - "Abrir la carpeta de copias" (`backups:openFolder`): el renderer nunca
  *   maneja rutas (D4).
  */

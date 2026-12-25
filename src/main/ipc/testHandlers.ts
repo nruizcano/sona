@@ -42,6 +42,7 @@ export function failingHandlers(overrides: Partial<IpcHandlers> = {}): IpcHandle
     'songs:findFactsWithAi': fail('songs:findFactsWithAi'),
     'songs:getAiCost': fail('songs:getAiCost'),
     'arrangements:get': fail('arrangements:get'),
+    'arrangements:saveDocument': fail('arrangements:saveDocument'),
     'arrangements:create': fail('arrangements:create'),
     'arrangements:rename': fail('arrangements:rename'),
     'arrangements:duplicate': fail('arrangements:duplicate'),

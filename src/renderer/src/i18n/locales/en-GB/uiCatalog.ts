@@ -2,6 +2,7 @@ import type { CatalogShape } from '@shared/i18n/catalog'
 import type { uiCatalog as esUiCatalog } from '../es/uiCatalog'
 
 export const uiCatalog = {
+  testEdit: 'Raise the tempo (test)',
   title: 'Interface sample page',
   intro:
     'Development only. The appearance controls change this window locally: they do not touch the saved settings.',
@@ -209,7 +210,7 @@ export const uiCatalog = {
     use: {
       wave: 'For whole screens or large areas: search, data sources and filling in the song sheet.',
       wheel: 'For small boxes: AI chords and context.',
-      ring: 'Kept for other small boxes. Not used yet.',
+      ring: 'While the score is being saved, at a small size.',
       line: 'Kept for other places. Not used yet.'
     }
   },

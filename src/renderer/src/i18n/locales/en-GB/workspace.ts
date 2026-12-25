@@ -8,6 +8,23 @@ export const workspace = {
   retry: 'Try again',
   backToLibrary: 'Go to My library',
   songLink: 'Song sheet for {{title}}',
+  save: {
+    saved: 'Saved',
+    saving: 'Saving…',
+    error: 'Not saved',
+    errorTitle: 'Your latest changes could not be saved',
+    conflict: 'There is a newer saved version than the one you are looking at.',
+    stillHere:
+      'They are still on screen, but you will lose them if you close Sona or leave without saving them.',
+    retry: 'Save again',
+    reload: 'Discard and open the saved one'
+  },
+  leave: {
+    title: 'Leave without saving?',
+    description: 'Your latest changes could not be saved. If you leave now, you will lose them.',
+    discard: 'Leave and lose them',
+    stay: 'Stay here'
+  },
   modes: {
     label: 'Mode',
     play: 'Play/Record',

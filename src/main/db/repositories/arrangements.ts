@@ -12,6 +12,7 @@ import {
 } from '@shared/domain/arrangementInput'
 import { createEmptyScore } from '@shared/domain/createScore'
 import type { LibraryArrangement } from '@shared/domain/library'
+import type { SaveDocumentInput } from '@shared/domain/openArrangement'
 import type { SonaDatabase } from '../client'
 import { arrangements, midiTakes, songs } from '../schema'
 import { toKey } from './songs'
@@ -28,6 +29,12 @@ export interface StoredArrangement {
 export interface ArrangementsRepository {
   /** `undefined` si el arreglo no existe. */
   get(id: string): StoredArrangement | undefined
+  /**
+   * Guarda la partitura y al día lo que copia la librería. Devuelve la revisión
+   * que queda guardada; `undefined` si el arreglo no existe. Si no partía de la
+   * última (`saved: false`), no escribe nada.
+   */
+  saveDocument(input: SaveDocumentInput): { saved: boolean; revision: number } | undefined
   /** Arreglo con una partitura vacía, o `undefined` si la canción no existe. */
   create(input: CreateArrangementInput): LibraryArrangement | undefined
   /** `undefined` si el arreglo no existe. */
@@ -66,6 +73,38 @@ export function createArrangementsRepository(
         .innerJoin(songs, eq(songs.id, arrangements.songId))
         .where(eq(arrangements.id, id))
         .get()
+    },
+
+    saveDocument({ id, document, baseRevision }) {
+      return db.transaction((tx) => {
+        const stored = tx
+          .select({ revision: arrangements.revision })
+          .from(arrangements)
+          .where(eq(arrangements.id, id))
+          .get()
+        if (!stored) return undefined
+        if (stored.revision !== baseRevision) return { saved: false, revision: stored.revision }
+        const revision = baseRevision + 1
+        const first = document.measures[0]
+        tx.update(arrangements)
+          .set({
+            document,
+            schemaVersion: document.schemaVersion,
+            revision,
+            // Un arreglo importado deja de serlo en cuanto se edita (H-012).
+            origin: 'created',
+            keyTonic: first?.key?.tonic ?? null,
+            keyMode: first?.key?.mode ?? null,
+            tempoBpm: first?.tempo?.bpm ?? null,
+            timeBeats: first?.time?.beats ?? null,
+            timeBeatType: first?.time?.beatType ?? null,
+            pendingDrafts: document.drafts.length,
+            updatedAt: now().toISOString()
+          })
+          .where(eq(arrangements.id, id))
+          .run()
+        return { saved: true, revision }
+      })
     },
 
     create({ songId, name, key, timeSignature, tempo }) {
