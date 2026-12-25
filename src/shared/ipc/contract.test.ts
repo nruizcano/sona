@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import type { AiCostEstimate, AiSpend, AiSpendSettings } from '../ai/spend'
 import type { BackupEntry } from '../backups/schema'
 import type { CreateArrangementInput } from '../domain/arrangementInput'
+import { createEmptyScore } from '../domain/createScore'
 import type { LibraryArrangement, LibrarySong } from '../domain/library'
+import type { OpenArrangement } from '../domain/openArrangement'
 import type {
   CreateCoverFromRecordingInput,
   CreateOriginalInput,
@@ -82,6 +84,20 @@ const ORIGINAL_SUMMARY: SongSummary = {
 }
 
 const ARRANGEMENT_ID = '7d1e2f3a-4b5c-4d6e-8f70-819a2b3c4d5e'
+
+const OPEN_ARRANGEMENT: OpenArrangement = {
+  id: ARRANGEMENT_ID,
+  name: 'Sencillo',
+  song: { id: SONG_ID, title: 'Clair de lune' },
+  revision: 0,
+  document: createEmptyScore({
+    key: { tonic: 'Db', mode: 'major' },
+    time: { beats: 9, beatType: 8 },
+    bpm: 60,
+    measureCount: 1,
+    newId: () => 'id'
+  })
+}
 
 const LIBRARY_SONG_ONLY_SHEET: LibrarySong = {
   id: SONG_ID,
@@ -1337,6 +1353,16 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
     ],
     validOutputs: [ARRANGEMENT],
     invalidOutputs: [undefined, null, { ...ARRANGEMENT, name: '' }]
+  },
+  'arrangements:get': {
+    validInputs: [{ id: SONG_ID }],
+    invalidInputs: [undefined, {}, { id: 'abc' }],
+    validOutputs: [OPEN_ARRANGEMENT],
+    invalidOutputs: [
+      null,
+      { ...OPEN_ARRANGEMENT, revision: -1 },
+      { ...OPEN_ARRANGEMENT, document: { ...OPEN_ARRANGEMENT.document, measures: [] } }
+    ]
   },
   'arrangements:rename': namedArrangement(),
   'arrangements:duplicate': namedArrangement(),

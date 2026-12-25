@@ -193,8 +193,12 @@ describe('P1 Mi librería (SONA-25, H-010)', () => {
       ['Tonalidad', '—Sin tonalidad'],
       ['Última edición', '20 nov 2026']
     ])
-    // Los arreglos aún no se abren (P4 es M2): sin enlace.
-    expect(within(panel as HTMLElement).queryByRole('link')).not.toBeInTheDocument()
+    // El nombre abre el arreglo en el espacio de trabajo (SONA-60).
+    expect(
+      within(panel as HTMLElement)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'))
+    ).toEqual(ORIGINAL.arrangements.map(({ id }) => `/library/arrangements/${id}`))
     await expectNoAxeViolations(document.body, { region: true })
 
     // Espacio pliega; el foco sigue en el botón.

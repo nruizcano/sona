@@ -37,6 +37,9 @@ export const IPC_ERROR_CODES = [
   // Canciones (SONA-28, H-020 CA3): ya hay una canción con ese MBID en la
   // librería; no se crea otra (details.songId, para abrir su ficha).
   'SONG_ALREADY_EXISTS',
+  // Partitura guardada que esta versión no puede abrir (SONA-60, ADR 0002). No se toca:
+  'SCORE_NEWER_VERSION', // la guardó una versión más nueva de Sona
+  'SCORE_UNREADABLE', // no cumple el esquema
   // Ficheros y copias de seguridad (SONA-41, ADR 0017 D5):
   'BACKUP_INVALID', // la copia no abre, no es SQLite, no pasa quick_check o no tiene tabla de migraciones
   'BACKUP_NEWER_VERSION', // la copia es de una versión más nueva de Sona

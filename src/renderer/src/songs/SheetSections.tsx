@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { beatUnitOf } from '@shared/domain/score'
 import type {
   ChordsValue,
@@ -28,6 +29,7 @@ import { useFormatters } from '../i18n/format'
 import { useLocale } from '../i18n/useLocale'
 import { useMusicFormatter } from '../i18n/useMusicFormatter'
 import { formatLastEdited } from '../library/lastEdited'
+import { paths } from '../router/paths'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -710,10 +712,13 @@ function ArrangementItem({ arrangement, ...actions }: ArrangementActionsProps): 
   const fmt = useFormatters()
   const music = useMusicFormatter()
   const { key } = arrangement
-  // Los arreglos aún no se abren (P4 llega con SONA-60): sin enlace.
   return (
     <li className="flex flex-col gap-1 border-t-thin border-border pt-3 first:border-t-0 first:pt-0">
-      <h3 className="font-strong wrap-break-word">{arrangement.name}</h3>
+      <h3 className="font-strong wrap-break-word">
+        <Link to={paths.arrangement(arrangement.id)} className="text-accent underline">
+          {arrangement.name}
+        </Link>
+      </h3>
       <dl className="flex flex-wrap gap-x-6 gap-y-1">
         <div className="flex flex-col">
           <dt className="text-sm text-muted">{t('arrangement.key')}</dt>

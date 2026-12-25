@@ -1,7 +1,10 @@
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { NEW_ARRANGEMENT_MEASURES } from '@shared/domain/arrangementInput'
 import type { DatabaseConnection } from '../../db/client'
 import { createArrangementsRepository } from '../../db/repositories/arrangements'
 import { createSongsRepository } from '../../db/repositories/songs'
+import { arrangements } from '../../db/schema'
 import { openTestDatabase } from '../../db/testDatabase'
 import { dispatch } from '../dispatch'
 import { failingHandlers } from '../testHandlers'
@@ -32,6 +35,36 @@ const arrangement = (songId: string) => ({
 })
 
 describe('createArrangementsHandlers (SONA-27)', () => {
+  it('abre un arreglo con su partitura y no abre la que no entiende (SONA-60)', async () => {
+    const { id: songId } = createSongsRepository(connection.db).createCover({
+      title: 'Song',
+      artist: 'Band'
+    })
+    const created = await dispatch('arrangements:create', [arrangement(songId)], handlers(), strict)
+    if (!created.ok) throw new Error(created.error.message)
+    const { id } = created.value
+    const get = (arrangementId = id) =>
+      dispatch('arrangements:get', [{ id: arrangementId }], handlers(), strict)
+    const store = (document: unknown) =>
+      connection.db.update(arrangements).set({ document }).where(eq(arrangements.id, id)).run()
+
+    expect(await get()).toMatchObject({
+      ok: true,
+      value: {
+        id,
+        name: 'Arreglo 1',
+        song: { id: songId, title: 'Song' },
+        revision: 0,
+        document: { measures: { length: NEW_ARRANGEMENT_MEASURES }, drafts: [] }
+      }
+    })
+    expect(await get(MISSING_ID)).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } })
+    store({ schemaVersion: 99 })
+    expect(await get()).toMatchObject({ ok: false, error: { code: 'SCORE_NEWER_VERSION' } })
+    store({ schemaVersion: 1, measures: [] })
+    expect(await get()).toMatchObject({ ok: false, error: { code: 'SCORE_UNREADABLE' } })
+  })
+
   it('crea, renombra, duplica y borra; la librería lo refleja', async () => {
     const songs = createSongsRepository(connection.db)
     const { id: songId } = songs.createCover({ title: 'Song', artist: 'Band' })

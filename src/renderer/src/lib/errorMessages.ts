@@ -130,6 +130,10 @@ export const ERROR_MESSAGES: ErrorMessageMap = {
   // "Abrir su ficha" con el `songId` de los details.
   SONG_ALREADY_EXISTS: (_error, { t }) => ({ text: t('codes.SONG_ALREADY_EXISTS') }),
 
+  // Partitura que esta versión no puede abrir (SONA-60).
+  SCORE_NEWER_VERSION: (_error, { t }) => ({ text: t('codes.SCORE_NEWER_VERSION') }),
+  SCORE_UNREADABLE: (_error, { t }) => ({ text: t('codes.SCORE_UNREADABLE') }),
+
   // Ficheros y copias de seguridad (SONA-41, ADR 0017 D3 y D5). Sin acción:
   // quien los muestra (Ajustes › Copias de seguridad) ya tiene sus botones.
   BACKUP_INVALID: (_error, { t }) => ({ text: t('codes.BACKUP_INVALID') }),

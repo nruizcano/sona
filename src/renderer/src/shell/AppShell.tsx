@@ -1,5 +1,6 @@
-import { useEffect, useRef, type RefObject } from 'react'
-import { NavigationType, Outlet, useLocation, useNavigationType } from 'react-router'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { NavigationType, Outlet, useLocation, useMatch, useNavigationType } from 'react-router'
+import { ROUTE_PATTERNS } from '../router/paths'
 import { useNarrowLayout } from './narrowLayout'
 import { Sidebar } from './Sidebar'
 
@@ -45,19 +46,24 @@ function useFocusOnRouteChange(mainRef: RefObject<HTMLElement | null>): void {
  * Armazón de la app (P0, ADR 0015 D3): barra lateral y un único `<main>` con
  * la pantalla de la ruta. La barra se pliega a iconos cuando la ventana es
  * estrecha para el tamaño de texto elegido (ADR 0014 D6). `<main>` es el que
- * hace *scroll*, no la ventana.
+ * hace *scroll*, no la ventana. En el espacio de trabajo (P4) se puede plegar a mano.
  *
  * `<main>` y la barra llevan `relative`: los textos `sr-only` son `absolute` y,
  * sin un contenedor posicionado, estiran el documento y sale un segundo *scroll*.
  */
 export function AppShell(): React.JSX.Element {
   const narrow = useNarrowLayout()
+  const inWorkspace = useMatch(ROUTE_PATTERNS.arrangement) !== null
+  const [folded, setFolded] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
   useFocusOnRouteChange(mainRef)
 
   return (
     <div className="flex h-screen bg-bg text-text">
-      <Sidebar collapsed={narrow} />
+      <Sidebar
+        collapsed={narrow || (inWorkspace && folded)}
+        onToggle={inWorkspace && !narrow ? () => setFolded((value) => !value) : undefined}
+      />
       <main ref={mainRef} tabIndex={-1} className="relative min-w-0 flex-1 overflow-y-auto">
         <Outlet />
       </main>

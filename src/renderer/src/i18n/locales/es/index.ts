@@ -10,6 +10,7 @@ import { shell } from './shell'
 import { song } from './song'
 import { ui } from './ui'
 import { uiCatalog } from './uiCatalog'
+import { workspace } from './workspace'
 
 /**
  * Catálogo de referencia (`SOURCE_LOCALE`, ADR 0012 D5): español de España,
@@ -27,5 +28,6 @@ export const es = {
   shell,
   song,
   ui,
-  uiCatalog
+  uiCatalog,
+  workspace
 } as const

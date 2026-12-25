@@ -376,6 +376,25 @@
   --sona-control-gap: 0.625rem;
   --sona-control-icon: 1.5rem;
 }
+/* Barra de transporte de P4: un tamaño más que el elegido, que se usa desde el piano. */
+[data-controls='larger'] {
+  --sona-control-height: 3rem;
+  --sona-control-padding-x: 1.25rem;
+  --sona-control-gap: 0.625rem;
+  --sona-control-icon: 1.5rem;
+}
+:root[data-control-size='compact'] [data-controls='larger'] {
+  --sona-control-height: 2.5rem;
+  --sona-control-padding-x: 1rem;
+  --sona-control-gap: 0.5rem;
+  --sona-control-icon: 1.25rem;
+}
+:root[data-control-size='large'] [data-controls='larger'] {
+  --sona-control-height: 3.5rem;
+  --sona-control-padding-x: 1.5rem;
+  --sona-control-gap: 0.75rem;
+  --sona-control-icon: 1.75rem;
+}
 
 /*
  * ── Espaciado del texto amplio (SONA-44, WCAG 1.4.12) ─────────────────────

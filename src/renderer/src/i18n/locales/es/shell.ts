@@ -6,6 +6,9 @@ export const shell = {
     library: 'Mi librería',
     newSong: 'Nueva',
     settings: 'Ajustes',
+    // En el espacio de trabajo, para dejarle más sitio.
+    fold: 'Plegar la barra lateral',
+    unfold: 'Desplegar la barra lateral',
     // Solo en desarrollo (ADR 0014 D7).
     uiCatalog: 'Página de muestra (desarrollo)'
   },

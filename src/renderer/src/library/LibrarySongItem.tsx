@@ -59,11 +59,12 @@ function ArrangementItem({
 }: ArrangementActionsProps & { nested: boolean }): React.JSX.Element {
   const { t } = useTranslation('library')
   const keyText = useKeyText()
-  // Los arreglos aún no se abren (P4 llega con SONA-60): se muestran sin enlace.
   return (
     <li className="flex flex-col gap-2 border-t-thin border-border pt-3">
       <h3 aria-level={nested ? 4 : undefined} className="font-strong wrap-break-word">
-        {arrangement.name}
+        <Link to={paths.arrangement(arrangement.id)} className="text-accent underline">
+          {arrangement.name}
+        </Link>
       </h3>
       <Facts
         facts={[

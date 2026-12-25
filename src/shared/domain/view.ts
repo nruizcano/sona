@@ -68,3 +68,12 @@ export function composeView(
   })
   return { measures }
 }
+
+/** `false` si todo son silencios. */
+export function hasNotes({ measures }: ScoreView): boolean {
+  return measures.some(({ staves }) =>
+    staves.some(({ voices }) =>
+      voices.some(({ events }) => events.some(({ kind }) => kind === 'chord'))
+    )
+  )
+}

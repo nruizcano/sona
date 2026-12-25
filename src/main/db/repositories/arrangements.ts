@@ -16,7 +16,18 @@ import type { SonaDatabase } from '../client'
 import { arrangements, midiTakes, songs } from '../schema'
 import { toKey } from './songs'
 
+/** Un arreglo con su documento tal como está guardado, sin comprobar. */
+export interface StoredArrangement {
+  id: string
+  name: string
+  song: { id: string; title: string }
+  revision: number
+  document: unknown
+}
+
 export interface ArrangementsRepository {
+  /** `undefined` si el arreglo no existe. */
+  get(id: string): StoredArrangement | undefined
   /** Arreglo con una partitura vacía, o `undefined` si la canción no existe. */
   create(input: CreateArrangementInput): LibraryArrangement | undefined
   /** `undefined` si el arreglo no existe. */
@@ -42,6 +53,21 @@ export function createArrangementsRepository(
   { now = () => new Date() }: { now?: () => Date } = {}
 ): ArrangementsRepository {
   return {
+    get(id) {
+      return db
+        .select({
+          id: arrangements.id,
+          name: arrangements.name,
+          song: { id: songs.id, title: songs.title },
+          revision: arrangements.revision,
+          document: arrangements.document
+        })
+        .from(arrangements)
+        .innerJoin(songs, eq(songs.id, arrangements.songId))
+        .where(eq(arrangements.id, id))
+        .get()
+    },
+
     create({ songId, name, key, timeSignature, tempo }) {
       return db.transaction((tx) => {
         if (!tx.select({ id: songs.id }).from(songs).where(eq(songs.id, songId)).get()) {

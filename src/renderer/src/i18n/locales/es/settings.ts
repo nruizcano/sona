@@ -316,6 +316,13 @@ export const settings = {
       // Texto del enlace a la licencia.
       wikipediaLicenseLink: 'Licencia CC BY-SA 4.0'
     },
+    // Tipos de letra de la partitura (SONA-60).
+    fonts: {
+      title: 'Fuentes musicales',
+      notice:
+        'Las partituras usan Bravura y Academico, de Steinberg Media Technologies GmbH, con la licencia SIL Open Font License 1.1.',
+      license: 'Licencia SIL Open Font License 1.1'
+    },
     lyrics: {
       title: 'Letras',
       notice:

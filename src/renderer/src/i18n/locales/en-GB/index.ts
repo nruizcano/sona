@@ -12,6 +12,7 @@ import { shell } from './shell'
 import { song } from './song'
 import { ui } from './ui'
 import { uiCatalog } from './uiCatalog'
+import { workspace } from './workspace'
 
 /**
  * Inglés británico (ADR 0012 D11): ortografía -ise, *colour*, *cancelled*… y
@@ -29,5 +30,6 @@ export const enGB = {
   shell,
   song,
   ui,
-  uiCatalog
+  uiCatalog,
+  workspace
 } as const satisfies CatalogShape<typeof es>
