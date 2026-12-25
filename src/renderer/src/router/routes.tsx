@@ -36,7 +36,8 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
  * pantallas sin quitar la barra lateral; el de la raíz, los del armazón.
  * `/` es Inicio (SONA-55), lo que se ve al arrancar.
  * P3 (`/library/songs/:songId`) es hija de la librería y se ve a su lado. P4
- * (`/library/arrangements/:arrangementId`, M2, `lazy`) se añade con su ticket.
+ * (`/library/arrangements/:arrangementId`) ocupa la pantalla entera y se carga
+ * al abrirla: VexFlow pesa.
  */
 export const routes: RouteObject[] = [
   {
@@ -55,6 +56,12 @@ export const routes: RouteObject[] = [
             children: [
               { ErrorBoundary: PageError, path: ROUTE_PATTERNS.song, Component: SongScreen }
             ]
+          },
+          {
+            path: ROUTE_PATTERNS.arrangement,
+            lazy: async () => ({
+              Component: (await import('../workspace/WorkspaceScreen')).WorkspaceScreen
+            })
           },
           { path: ROUTE_PATTERNS.newSong, Component: NewSongScreen },
           {

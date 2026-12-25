@@ -13,5 +13,8 @@ export const DATA_SOURCES = [
   { id: 'wikipedia', name: 'Wikipedia', url: 'https://www.wikipedia.org' }
 ] as const satisfies readonly { id: string; name: string; url: `https://${string}` }[]
 
+/** Licencia de Bravura y Academico, las fuentes de la partitura. */
+export const FONT_LICENSE_URL = 'https://openfontlicense.org'
+
 /** Licencia de los textos de Wikipedia. */
 export const WIKIPEDIA_LICENSE_URL = 'https://creativecommons.org/licenses/by-sa/4.0/'

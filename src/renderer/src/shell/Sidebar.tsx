@@ -1,13 +1,24 @@
 import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { paths } from '../router/paths'
-import { FilePlus, House, LibraryBig, Palette, Settings } from '../ui/icons'
+import { Button } from '../ui/Button'
+import {
+  FilePlus,
+  House,
+  LibraryBig,
+  Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings
+} from '../ui/icons'
 import { MidiStatusLink } from './MidiStatusLink'
 import { NavItemLink } from './NavItemLink'
 
 export interface SidebarProps {
   /** Plegada a iconos (forzada en ventanas estrechas para el tamaño de texto; en P4, a mano). */
   collapsed: boolean
+  /** Muestra el botón de plegar y desplegar. */
+  onToggle?: (() => void) | undefined
 }
 
 /**
@@ -15,7 +26,7 @@ export interface SidebarProps {
  * piano abajo. Descubrir (P8) no aparece hasta la F4. La página de muestra
  * solo aparece en desarrollo (ADR 0014 D7).
  */
-export function Sidebar({ collapsed }: SidebarProps): React.JSX.Element {
+export function Sidebar({ collapsed, onToggle }: SidebarProps): React.JSX.Element {
   const { t } = useTranslation('shell')
   return (
     <nav
@@ -25,6 +36,16 @@ export function Sidebar({ collapsed }: SidebarProps): React.JSX.Element {
         !collapsed && 'w-56'
       )}
     >
+      {onToggle && (
+        <Button
+          iconOnly
+          variant="quiet"
+          icon={collapsed ? PanelLeftOpen : PanelLeftClose}
+          label={t(collapsed ? 'nav.unfold' : 'nav.fold')}
+          className="self-start"
+          onClick={onToggle}
+        />
+      )}
       <ul className="flex flex-col gap-1">
         <li>
           <NavItemLink to={paths.home()} label={t('nav.home')} icon={House} collapsed={collapsed} />

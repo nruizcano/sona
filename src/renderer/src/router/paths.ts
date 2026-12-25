@@ -38,8 +38,7 @@ export const ROUTE_PATTERNS = {
 
 /**
  * Ayudas tipadas para construir rutas (ADR 0015 D3): ninguna pantalla escribe
- * cadenas de ruta sueltas. `song` y `arrangement` ya están aquí aunque sus
- * pantallas (P3, P4) lleguen con sus tickets.
+ * cadenas de ruta sueltas.
  */
 export const paths = {
   /** Inicio (SONA-55): lo que se ve al abrir la app. */

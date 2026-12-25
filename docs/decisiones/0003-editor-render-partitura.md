@@ -120,6 +120,12 @@ Reglas de dibujo de voces (H-053):
 - **Grabación compás a compás:** al terminar cada compás solo se redibuja el sistema que lo contiene.
 - Presupuesto orientativo a validar en S1: maquetar 100 compases en frío < 300 ms; redibujar un sistema < 16 ms; latencia visual tecla → cascada < 1 fotograma (H-042 CA5).
 
+> **Precisión (2026-12-25, SONA-60).** Código: `src/renderer/src/workspace/` y `stores/editorUiStore.ts`.
+>
+> - `editorUiStore` guarda el modo, el compás del cursor, las notas seleccionadas y la voz activa. Se reinicia al abrir otro arreglo, no al volver al mismo.
+> - En Tocar/Grabar la partitura mide 320 px: un sistema entero al tamaño normal. Un sistema muy alto se desplaza.
+> - La lectura del arreglo está en `useOpenArrangement`; pasará al `documentStore` con el guardado (SONA-61).
+
 ### D5. Spike S1 de la partitura (al empezar M2, 3–4 días, `front`)
 
 Objetivo: confirmar con VexFlow 5.11 lo que más riesgo tiene antes de construir la edición. **Criterios de salida:**

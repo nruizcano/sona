@@ -516,8 +516,10 @@ describe('P3 Ficha de canción (SONA-35)', () => {
 
     const arrangements = section('Arreglos de esta canción')
     expect(
-      within(arrangements).getByRole('heading', { level: 3, name: 'Sencillo' })
-    ).toBeInTheDocument()
+      within(within(arrangements).getByRole('heading', { level: 3, name: 'Sencillo' })).getByRole(
+        'link'
+      )
+    ).toHaveAttribute('href', '/library/arrangements/2b6c7a9e-3f1d-4c2b-9a8e-1f2d3c4b5a69')
     expect(within(arrangements).getByText('Re mayor')).toBeInTheDocument()
   })
 

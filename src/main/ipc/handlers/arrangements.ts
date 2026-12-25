@@ -1,3 +1,4 @@
+import { parseScoreDocument } from '@shared/domain/scoreSchema'
 import type { ArrangementsRepository } from '../../db/repositories/arrangements'
 import type { IpcHandlers } from '../dispatch'
 import { AppError } from '../errors'
@@ -17,6 +18,15 @@ export function createArrangementsHandlers({
     return arrangement
   }
   return {
+    'arrangements:get': ({ id }) => {
+      const arrangement = found(repository.get(id))
+      const parsed = parseScoreDocument(arrangement.document)
+      if (parsed.ok) return { ...arrangement, document: parsed.document }
+      if (parsed.reason === 'newer-version') {
+        throw new AppError('SCORE_NEWER_VERSION', `Partitura de la versión ${parsed.version}`)
+      }
+      throw new AppError('SCORE_UNREADABLE', parsed.message)
+    },
     'arrangements:create': (input) => found(repository.create(input), 'Canción no encontrada'),
     'arrangements:rename': (input) => found(repository.rename(input)),
     'arrangements:duplicate': (input) => found(repository.duplicate(input)),

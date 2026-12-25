@@ -279,6 +279,12 @@ export const settings = {
         'Wikipedia texts are used under the Creative Commons Attribution-ShareAlike 4.0 licence (CC BY-SA 4.0).',
       wikipediaLicenseLink: 'CC BY-SA 4.0 licence'
     },
+    fonts: {
+      title: 'Music fonts',
+      notice:
+        'Scores use Bravura and Academico, by Steinberg Media Technologies GmbH, under the SIL Open Font License 1.1.',
+      license: 'SIL Open Font License 1.1'
+    },
     lyrics: {
       title: 'Lyrics',
       notice:

@@ -8,6 +8,8 @@ export const shell = {
     library: 'My library',
     newSong: 'New',
     settings: 'Settings',
+    fold: 'Collapse the sidebar',
+    unfold: 'Expand the sidebar',
     uiCatalog: 'Sample page (development)'
   },
   midi: {

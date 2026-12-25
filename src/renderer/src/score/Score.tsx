@@ -15,6 +15,9 @@ interface SystemProps {
   number: number
   colors: ScoreColors
   onNoteClick: ((noteId: Id | null) => void) | undefined
+  /** Compás del cursor, solo si está en este sistema. */
+  cursorMeasureId: Id | undefined
+  onMeasureClick: ((measureId: Id) => void) | undefined
 }
 
 /**
@@ -22,7 +25,14 @@ interface SystemProps {
  * abajo); si no, queda su hueco. Lo de dentro lo pinta VexFlow, no React.
  */
 const System = memo(
-  function System({ system, number, colors, onNoteClick }: SystemProps): React.JSX.Element {
+  function System({
+    system,
+    number,
+    colors,
+    onNoteClick,
+    cursorMeasureId,
+    onMeasureClick
+  }: SystemProps): React.JSX.Element {
     const { t } = useTranslation('score')
     const frame = useRef<HTMLDivElement>(null)
     const host = useRef<HTMLDivElement>(null)
@@ -56,12 +66,14 @@ const System = memo(
       const x = event.clientX - bounds.left
       const y = event.clientY - bounds.top
       onNoteClick?.(hitTestNote(geometry.current?.notes ?? [], x, y)?.noteId ?? null)
+      const measure = system.measures.find((box) => x >= box.x && x < box.x + box.width)
+      if (measure) onMeasureClick?.(measure.id)
     }
 
     const from = system.measures[0]?.number ?? 0
     const to = system.measures.at(-1)?.number ?? from
     return (
-      // El manejo con teclado llega con la edición (H-048); el clic solo dice qué nota es.
+      // Con el teclado, el cursor se mueve desde la barra de transporte; las notas, con la edición (H-048).
       // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-noninteractive-element-interactions
       <div
         ref={frame}
@@ -71,7 +83,7 @@ const System = memo(
         }
         className="relative"
         style={{ width: system.width, height: system.height }}
-        onClick={onNoteClick && click}
+        onClick={onNoteClick || onMeasureClick ? click : undefined}
       >
         {system.measures.map(({ id, preview, x, width }) =>
           preview ? (
@@ -83,6 +95,16 @@ const System = memo(
             />
           ) : null
         )}
+        {system.measures.map(({ id, x, width }) =>
+          id === cursorMeasureId ? (
+            <div
+              key={id}
+              data-cursor
+              className="absolute inset-y-1 rounded-sm border-2"
+              style={{ left: x, width, borderColor: colors.cursor }}
+            />
+          ) : null
+        )}
         <div ref={host} className="absolute inset-0" />
       </div>
     )
@@ -91,6 +113,8 @@ const System = memo(
     before.number === after.number &&
     before.colors === after.colors &&
     before.onNoteClick === after.onNoteClick &&
+    before.cursorMeasureId === after.cursorMeasureId &&
+    before.onMeasureClick === after.onMeasureClick &&
     sameSystem(before.system, after.system)
 )
 
@@ -98,12 +122,17 @@ const System = memo(
 export function Score({
   view,
   label,
-  onNoteClick
+  onNoteClick,
+  cursorMeasureId,
+  onMeasureClick
 }: {
   view: ScoreView
   label: string
   /** Nota sobre la que se hace clic, o `null` si no hay ninguna cerca. */
   onNoteClick?: (noteId: Id | null) => void
+  /** Compás en el que está el cursor: se marca con un recuadro. */
+  cursorMeasureId?: Id | null
+  onMeasureClick?: (measureId: Id) => void
 }): React.JSX.Element {
   const { t } = useTranslation('score')
   const font = useMusicFont()
@@ -136,6 +165,8 @@ export function Score({
           number={index + 1}
           colors={colors}
           onNoteClick={onNoteClick}
+          cursorMeasureId={system.measures.find(({ id }) => id === cursorMeasureId)?.id}
+          onMeasureClick={onMeasureClick}
         />
       ))}
     </div>

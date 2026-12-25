@@ -47,6 +47,11 @@ export const errors = {
       'El servicio está saturado o ha recibido demasiadas peticiones. Espera un momento y vuelve a intentarlo.',
     // Canciones (H-020 CA3): la pantalla ofrece abrir su ficha.
     SONG_ALREADY_EXISTS: 'Esta canción ya está en tu librería, así que no se ha creado otra.',
+    // Partitura de un arreglo que no se puede abrir (SONA-60). No se modifica.
+    SCORE_NEWER_VERSION:
+      'Este arreglo se guardó con una versión más nueva de Sona. Actualiza Sona para abrirlo.',
+    SCORE_UNREADABLE:
+      'La partitura guardada está dañada y Sona no puede abrirla. No se ha cambiado nada: puedes restaurar una copia de seguridad en Ajustes.',
     // Copias de seguridad (ADR 0017).
     BACKUP_INVALID:
       'Esta copia está dañada o no es una copia de Sona, así que no se puede restaurar. Prueba con otra.',

@@ -336,6 +336,7 @@ commit(label: string, recipe: (draft: ScoreDocument) => void): void
 
 - Tras cada `commit`, el renderer programa un guardado con *debounce* de **1 s**, y fuerza el guardado al cambiar de modo, al perder el foco la ventana, al cerrar el arreglo y en `beforeunload`.
 - IPC: `arrangements.saveDocument({ id, document, baseRevision }) → { revision }`. `back` valida el documento (esquema con `zod` u otra librería que se acuerde en la ADR del contrato IPC; hasta entonces, `validateDocument`), actualiza las columnas desnormalizadas (`key_*`, `pending_drafts`, `origin`) y escribe en una transacción. Si `baseRevision` no coincide (no debería pasar con una sola ventana), responde error y el renderer recarga.
+- **Precisión (2026-12-25, SONA-60):** `arrangements:get({ id })` devuelve el arreglo, su canción, la `revision` y el documento ya comprobado. Si lo guardó una versión más nueva responde `SCORE_NEWER_VERSION`, y si no cumple el esquema, `SCORE_UNREADABLE`; en los dos casos no lo toca.
 - Indicador "Guardando…/Guardado" a partir de la respuesta.
 - Las tomas se guardan por su cuenta (D3), sin esperar al documento.
 

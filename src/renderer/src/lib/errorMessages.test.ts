@@ -47,6 +47,8 @@ const examples = {
   SONG_ALREADY_EXISTS: err('SONG_ALREADY_EXISTS', {
     songId: '0b6c7a9e-3f1d-4c2b-9a8e-1f2d3c4b5a69'
   }).error,
+  SCORE_NEWER_VERSION: err('SCORE_NEWER_VERSION').error,
+  SCORE_UNREADABLE: err('SCORE_UNREADABLE').error,
   BACKUP_INVALID: err('BACKUP_INVALID').error,
   BACKUP_NEWER_VERSION: err('BACKUP_NEWER_VERSION').error,
   DISK_FULL: err('DISK_FULL', { requiredMb: 1234.2 }).error,

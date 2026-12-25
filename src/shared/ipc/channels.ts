@@ -77,6 +77,7 @@ export const IPC_CHANNELS = {
   },
   // Arreglos de una canción (SONA-27, H-025).
   arrangements: {
+    get: 'arrangements:get',
     create: 'arrangements:create',
     rename: 'arrangements:rename',
     duplicate: 'arrangements:duplicate',

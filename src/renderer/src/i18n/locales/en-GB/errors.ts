@@ -38,6 +38,10 @@ export const errors = {
     RATE_LIMITED:
       'The service is busy or has received too many requests. Wait a moment and try again.',
     SONG_ALREADY_EXISTS: 'This song is already in your library, so another one was not created.',
+    SCORE_NEWER_VERSION:
+      'This arrangement was saved with a newer version of Sona. Update Sona to open it.',
+    SCORE_UNREADABLE:
+      'The saved score is damaged and Sona cannot open it. Nothing has been changed: you can restore a backup in Settings.',
     BACKUP_INVALID:
       "This backup is damaged or isn't a Sona backup, so it can't be restored. Try another one.",
     BACKUP_NEWER_VERSION:

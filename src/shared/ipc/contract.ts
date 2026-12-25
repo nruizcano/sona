@@ -19,6 +19,7 @@ import {
   NamedArrangementInputSchema
 } from '../domain/arrangementInput'
 import { LibraryArrangementSchema, LibrarySchema } from '../domain/library'
+import { OpenArrangementSchema } from '../domain/openArrangement'
 import {
   CreateCoverFromRecordingInputSchema,
   CreateCoverInputSchema,
@@ -266,6 +267,12 @@ export const ipcContract = {
   // Arreglos (SONA-27, H-025). No emiten eventos: quien los llama vuelve a pedir
   // la ficha y la librería, que son las que los listan.
   //
+  // El arreglo con su partitura, para abrirlo (SONA-60).
+  'arrangements:get': {
+    input: ArrangementIdInputSchema,
+    output: OpenArrangementSchema,
+    errors: ['NOT_FOUND', 'SCORE_NEWER_VERSION', 'SCORE_UNREADABLE']
+  },
   // Crea una partitura vacía con esos datos. NOT_FOUND si la canción no existe.
   'arrangements:create': {
     input: CreateArrangementInputSchema,

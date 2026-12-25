@@ -291,6 +291,7 @@ Todos los ajustes forman un bloque **"Apariencia y accesibilidad"** en Ajustes (
 
 - `--sona-target-min: 24px` (en **px**, no en `rem`): ningún objetivo clicable baja de 24 × 24 px en ningún nivel (WCAG 2.5.8). Las casillas, interruptores e iconos pequeños amplían su zona clicable hasta ese mínimo.
 - Por defecto `normal`. La **barra de transporte de P4** (Grabar, Reproducir, Parar, metrónomo) usa siempre **un nivel más** que el elegido, porque se usa desde el piano, a distancia.
+  - **Precisión (2026-12-25, SONA-60):** se marca con `data-controls="larger"`. Sobre `large` usa un cuarto tamaño, solo para esta barra: 3,5 rem de alto, 1,5 rem de relleno e icono de 1,75 rem.
 - Se combina con el texto **multiplicando**: los tamaños de control van en `rem` y escalan con el texto, y como son `min-height` (no `height`), el texto nunca se sale. Combinaciones posibles: 5 tamaños de texto × 3 de control × 3 fuentes × 2 grosores × 2 idiomas.
 
 **Movimiento (decidido: "Reducir animaciones" además de `prefers-reduced-motion`).**
