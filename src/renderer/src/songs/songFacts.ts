@@ -2,15 +2,12 @@ import {
   KEY_SIGNATURE_MODES,
   keyFifths,
   MAX_KEY_FIFTHS,
-  type KeySignatureMode,
-  type TimeSignatureValue
+  type KeySignatureMode
 } from '@shared/domain/songFacts'
-import type { DurationValue } from '@shared/music/format'
 
 /**
  * Ayudas de la interfaz para los datos musicales de una canción (SONA-24):
- * tonalidades que se pueden elegir al crear una composición y unidad de pulso
- * del tempo según el compás.
+ * tonalidades que se pueden elegir al crear una composición.
  */
 
 /** Tonalidad elegible: tónica ASCII (`Eb`, `F#`) y modo. */
@@ -75,18 +72,4 @@ export function decodeKeyChoice(value: string): KeyChoice | null {
   if (!(KEY_SIGNATURE_MODES as readonly (string | undefined)[]).includes(mode)) return null
   const choices = KEY_CHOICES[mode as KeySignatureMode]
   return choices.find((choice) => choice.tonic === tonic) ?? null
-}
-
-/**
- * Unidad de pulso del tempo según el compás (`docs/musica/README.md`, "Pulso";
- * `notacion-mvp.md`): la figura del denominador en los compases simples (negra
- * en 2/4, 3/4 y 4/4; blanca en 2/2) y, en los compuestos (numerador múltiplo de
- * 3 y mayor que 3: 6/8, 9/8, 12/8, 6/4), la figura del doble con puntillo
- * (negra con puntillo en 6/8).
- */
-export function beatUnitOf({ beats, beatType }: TimeSignatureValue): DurationValue {
-  if (beats > 3 && beats % 3 === 0 && beatType > 1) {
-    return { base: (beatType / 2) as DurationValue['base'], dots: 1 }
-  }
-  return { base: beatType, dots: 0 }
 }

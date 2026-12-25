@@ -1,6 +1,6 @@
 # 0002 — Modelo de dominio, persistencia y deshacer/rehacer
 Estado: aceptada
-Fecha: 2026-12-04 (propuesta y aceptación), 2026-12-08 (corrección: ruta de los stores en D6, SONA-49), 2026-12-10 (precisión: ficha de canción en D1, SONA-35), 2026-12-10 (precisión: corregir la ficha en D1, SONA-36), 2026-12-10 (precisión: la letra es editable en D1, SONA-37), 2026-12-22 (precisión: valores de la IA en D1, SONA-38)
+Fecha: 2026-12-04 (propuesta y aceptación), 2026-12-08 (corrección: ruta de los stores en D6, SONA-49), 2026-12-10 (precisión: ficha de canción en D1, SONA-35), 2026-12-10 (precisión: corregir la ficha en D1, SONA-36), 2026-12-10 (precisión: la letra es editable en D1, SONA-37), 2026-12-22 (precisión: valores de la IA en D1, SONA-38), 2026-12-25 (precisión: el modelo en código, en D2, SONA-58)
 
 > Documento del agente `arquitecto`. Concreta y amplía la ADR 0001 (D3 modelo de partitura y D7 persistencia) con lo que han cerrado `producto` y la autora en `docs/producto/` (canción con varios arreglos, tomas en crudo, borradores, procedencia de cada dato).
 > Las ADRs 0003 (editor y render), 0004 (grabación y Ajustar pulso) y 0005 (importar/exportar) se apoyan en este modelo.
@@ -285,6 +285,13 @@ Reglas del modelo:
 6. **Unísono entre voces:** la nota existe en las dos voces (dos `Note`). La reproducción y la exportación MIDI la funden con `toPlaybackNotes`.
 7. **Ids estables** en compases, eventos y notas: la selección, los borradores, el redibujado incremental y (F3) las sugerencias de IA se basan en ellos.
 8. **Campos futuros:** se incluyen ya los opcionales baratos que el cuantizador o el importador producen (`tuplet`, `arpeggiated`, `accidentalDisplay`, `source`). **No** se añaden todavía `graceNotes`, `articulations`, pedal, cifrado ni dinámicas: se añadirán con su fase mediante `schemaVersion` y una migración pura (es barato), cuando su forma esté diseñada.
+
+> **Precisión (2026-12-25, SONA-58): el modelo en código.** Está en `src/shared/domain/`: `score.ts` (tipos, `durationOf`, contexto heredado), `fraction.ts`, `take.ts`, `quantization.ts` (`QuantizeParams`), `createScore.ts` (partitura vacía), `scoreSchema.ts` (forma al guardar y leer) y `validateDocument.ts` (reglas musicales). Respecto a lo de arriba:
+> - `NoteValue.tuplet` lleva además `group`, el identificador del grupo que pedía el `musicologo` (`docs/musica/modelo-dominio.md`, 2). Sin él no se distingue un grupo de dos seguidos. Se comprueba que cada grupo está completo y sin partir. No se admiten grupos dentro de grupos.
+> - `validateDocument` devuelve la lista de lo que no se cumple, no lanza. También comprueba que el nombre de cada nota corresponde a su altura, que la agrupación suma los tiempos del compás y que no hay ids repetidos.
+> - De un borrador **no** se comprueba si llena sus compases, porque el compás de la partitura puede cambiar después de grabarlo: se resuelve al aceptarlo. Su última nota puede quedar ligada con lo que venga detrás.
+> - `parseScoreDocument` lee un documento guardado: rechaza campos desconocidos (al volver a guardar se perderían) y no toca los de una versión más nueva de Sona. Las migraciones irán ahí.
+> - La unidad de pulso del tempo sale de `beatUnitOf`, la misma función que usa la ficha: así "90" significa lo mismo en la ficha y en la partitura.
 
 ### D3. Tomas en crudo (`src/shared/domain/take.ts`)
 

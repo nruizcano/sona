@@ -8,6 +8,7 @@ import { AI_FEATURES } from '@shared/ai/spend'
 import { ARRANGEMENT_ORIGINS } from '@shared/domain/arrangement'
 import { SONG_KINDS } from '@shared/domain/song'
 import { EXTERNAL_SOURCE_NAMES, PROVENANCE_KINDS, SONG_FIELDS } from '@shared/domain/songSheet'
+import { TAKE_MODES } from '@shared/domain/take'
 import { SUPPORTED_LOCALES } from '@shared/i18n/locales'
 import type { DatabaseConnection } from './client'
 import * as schema from './schema'
@@ -111,6 +112,10 @@ describe('esquema', () => {
     expect([...schema.SONG_FIELDS]).toEqual([...SONG_FIELDS])
     expect([...schema.PROVENANCE_KINDS]).toEqual([...PROVENANCE_KINDS])
     expect([...schema.SOURCE_NAMES]).toEqual([...EXTERNAL_SOURCE_NAMES, 'Claude'])
+  })
+
+  it('TAKE_MODES coincide con el del dominio compartido', () => {
+    expect([...schema.TAKE_MODES]).toEqual([...TAKE_MODES])
   })
 
   it('ARRANGEMENT_ORIGINS coincide con el del dominio compartido', () => {
