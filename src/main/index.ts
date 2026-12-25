@@ -34,6 +34,7 @@ import {
 import { isAppUrl } from './security/policy'
 import { createAppSecretStore } from './secrets/app'
 import { createSwitchableSettingsStore } from './settings/store'
+import { configureUserData } from './userData'
 import { createMainWindow } from './window'
 
 const isDev = !app.isPackaged
@@ -58,6 +59,10 @@ function resolveAppEntryUrl(): string {
 
 // El esquema `app` tiene que registrarse antes de `ready`.
 registerAppScheme()
+
+// Datos propios sin empaquetar (SONA-57). Antes del bloqueo de instancia, que
+// depende de `userData`, y de abrir la base de datos.
+configureUserData(app)
 
 // Una sola instancia: la segunda enfoca la ventana existente.
 if (!app.requestSingleInstanceLock()) {
