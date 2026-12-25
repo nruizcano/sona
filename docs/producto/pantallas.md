@@ -169,6 +169,7 @@ flowchart LR
   - El cursor es un compás, marcado con un recuadro. Se mueve con un clic en la partitura o con los botones de compás anterior y siguiente.
   - En Tocar/Grabar cabe un sistema entero de la partitura; en Editar, la cascada y el piano se ocultan.
   - La barra lateral se pliega a mano, solo en esta pantalla.
+- **Guardado (SONA-61):** la partitura se guarda sola. Junto al enlace a la ficha se lee "Guardado" o "Sin guardar"; mientras se guarda hay un anillo de luz ("Guardando…" con "Reducir animaciones" o alto contraste). Si no se puede guardar, un aviso deja volver a intentarlo, y salir pide confirmación.
 - **Colores:** un color por mano en la cascada y en el piano. Las voces de una misma mano se distinguen en la partitura por la dirección de las plicas.
 - **Grabación MIDI:**
   - **Con metrónomo:** pre-conteo y grabación desde el compás del cursor.

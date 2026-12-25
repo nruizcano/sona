@@ -27,6 +27,13 @@ export function createArrangementsHandlers({
       }
       throw new AppError('SCORE_UNREADABLE', parsed.message)
     },
+    'arrangements:saveDocument': (input) => {
+      const { saved, revision } = found(repository.saveDocument(input))
+      if (!saved) {
+        throw new AppError('CONFLICT', 'Revisión desactualizada', { currentRevision: revision })
+      }
+      return { revision }
+    },
     'arrangements:create': (input) => found(repository.create(input), 'Canción no encontrada'),
     'arrangements:rename': (input) => found(repository.rename(input)),
     'arrangements:duplicate': (input) => found(repository.duplicate(input)),

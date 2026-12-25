@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { NEW_ARRANGEMENT_MEASURES } from '@shared/domain/arrangementInput'
+import type { IpcChannelResult } from '@shared/ipc/api'
 import type { DatabaseConnection } from '../../db/client'
 import { createArrangementsRepository } from '../../db/repositories/arrangements'
 import { createSongsRepository } from '../../db/repositories/songs'
@@ -34,8 +35,13 @@ const arrangement = (songId: string) => ({
   tempo: { bpm: 90 }
 })
 
+function createdDocument(result: IpcChannelResult<'arrangements:get'>) {
+  if (!result.ok) throw new Error(result.error.message)
+  return result.value
+}
+
 describe('createArrangementsHandlers (SONA-27)', () => {
-  it('abre un arreglo con su partitura y no abre la que no entiende (SONA-60)', async () => {
+  it('abre y guarda un arreglo con su partitura y no abre la que no entiende (SONA-60)', async () => {
     const { id: songId } = createSongsRepository(connection.db).createCover({
       title: 'Song',
       artist: 'Band'
@@ -58,6 +64,20 @@ describe('createArrangementsHandlers (SONA-27)', () => {
         document: { measures: { length: NEW_ARRANGEMENT_MEASURES }, drafts: [] }
       }
     })
+    const { document } = createdDocument(await get())
+    const save = (baseRevision: number, arrangementId = id) =>
+      dispatch(
+        'arrangements:saveDocument',
+        [{ id: arrangementId, document, baseRevision }],
+        handlers(),
+        strict
+      )
+    expect(await save(0)).toEqual({ ok: true, value: { revision: 1 } })
+    expect(await save(0)).toMatchObject({
+      ok: false,
+      error: { code: 'CONFLICT', details: { currentRevision: 1 } }
+    })
+    expect(await save(0, MISSING_ID)).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } })
     expect(await get(MISSING_ID)).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } })
     store({ schemaVersion: 99 })
     expect(await get()).toMatchObject({ ok: false, error: { code: 'SCORE_NEWER_VERSION' } })

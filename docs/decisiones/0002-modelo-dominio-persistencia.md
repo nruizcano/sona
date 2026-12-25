@@ -338,6 +338,15 @@ commit(label: string, recipe: (draft: ScoreDocument) => void): void
 - IPC: `arrangements.saveDocument({ id, document, baseRevision }) → { revision }`. `back` valida el documento (esquema con `zod` u otra librería que se acuerde en la ADR del contrato IPC; hasta entonces, `validateDocument`), actualiza las columnas desnormalizadas (`key_*`, `pending_drafts`, `origin`) y escribe en una transacción. Si `baseRevision` no coincide (no debería pasar con una sola ventana), responde error y el renderer recarga.
 - **Precisión (2026-12-25, SONA-60):** `arrangements:get({ id })` devuelve el arreglo, su canción, la `revision` y el documento ya comprobado. Si lo guardó una versión más nueva responde `SCORE_NEWER_VERSION`, y si no cumple el esquema, `SCORE_UNREADABLE`; en los dos casos no lo toca.
 - Indicador "Guardando…/Guardado" a partir de la respuesta.
+
+> **Precisión (2026-12-25, SONA-61).** Código: `stores/documentStore.ts` y `workspace/SaveGuard.tsx`. Immer va en `devDependencies`: solo la usa el renderer.
+>
+> - `commit(recipe)` aplica la receta con `produce`. La etiqueta, los parches y las transacciones de D4 llegan con deshacer y rehacer (SONA-62).
+> - Los guardados van de uno en uno. Lo que cambie mientras se escribe se guarda a continuación, con la revisión nueva.
+> - Al salir del arreglo se guarda antes de cambiar de pantalla. Al cerrar la ventana, `beforeunload` cancela el cierre, guarda y la cierra. Si el guardado falla, la ventana se queda abierta con el aviso, y cerrarla otra vez sí la cierra.
+> - Con `CONFLICT` no se recarga solo, para no perder lo que está en pantalla: la autora decide si abre la versión guardada.
+> - `main` comprueba el esquema, no las reglas musicales: rechazar un guardado por ellas perdería trabajo.
+
 - Las tomas se guardan por su cuenta (D3), sin esperar al documento.
 
 ### D6. Reparto de propiedad del código

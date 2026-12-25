@@ -19,7 +19,11 @@ import {
   NamedArrangementInputSchema
 } from '../domain/arrangementInput'
 import { LibraryArrangementSchema, LibrarySchema } from '../domain/library'
-import { OpenArrangementSchema } from '../domain/openArrangement'
+import {
+  OpenArrangementSchema,
+  SavedDocumentSchema,
+  SaveDocumentInputSchema
+} from '../domain/openArrangement'
 import {
   CreateCoverFromRecordingInputSchema,
   CreateCoverInputSchema,
@@ -272,6 +276,12 @@ export const ipcContract = {
     input: ArrangementIdInputSchema,
     output: OpenArrangementSchema,
     errors: ['NOT_FOUND', 'SCORE_NEWER_VERSION', 'SCORE_UNREADABLE']
+  },
+  // Guardado automático (SONA-61). CONFLICT si `baseRevision` no es la guardada.
+  'arrangements:saveDocument': {
+    input: SaveDocumentInputSchema,
+    output: SavedDocumentSchema,
+    errors: ['NOT_FOUND', 'CONFLICT']
   },
   // Crea una partitura vacía con esos datos. NOT_FOUND si la canción no existe.
   'arrangements:create': {

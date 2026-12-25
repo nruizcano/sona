@@ -1,7 +1,7 @@
 /*
  * Indicadores de carga con luz (SONA-51), elegidos por la autora. Los usa
  * `ui/LightLoader.tsx`. Colores: los halos de la cascada mágica
- * (`--sona-fx-glow-*`). Son decorativos y van siempre junto a un texto.
+ * (`--sona-fx-glow-*`). Son decorativos y van siempre con un texto.
  *
  * - Con movimiento reducido, alto contraste o un tema de contraste de Windows
  *   no se muestran: queda el texto (ADR 0014 D6 y D11).
@@ -17,6 +17,28 @@
   }
   @media (forced-colors: active) {
     display: none;
+  }
+}
+
+/* Se ve desde el principio: quien lo usa ya sabe que hay espera. */
+@utility light-loader-now {
+  animation-delay: 0ms;
+}
+
+/*
+ * El texto al que sustituye la luz (SONA-61): solo lo leen los lectores de
+ * pantalla, y se ve cuando la luz no se muestra.
+ */
+@utility light-loader-text {
+  :root:not([data-motion='reduce']):not([data-contrast='high']) & {
+    @media not (forced-colors: active) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 }
 
@@ -55,7 +77,11 @@
     var(--sona-fx-glow-6) 70%,
     var(--sona-fx-glow-8) 100%
   );
-  mask: radial-gradient(closest-side, transparent 84%, black 87%);
+  mask: radial-gradient(
+    closest-side,
+    transparent var(--loader-hole, 84%),
+    black calc(var(--loader-hole, 84%) + 3%)
+  );
 }
 @utility light-loader-ring-halo {
   filter: blur(0.3rem);

@@ -5,12 +5,15 @@ import type { CSSProperties } from 'react'
  * Formas del indicador de carga con luz (SONA-51):
  * - `wave` (ola de halos): esperas que ocupan la pantalla o una zona grande.
  * - `wheel` (rueda de halos): cajas pequeñas, como una sección de la ficha.
- * - `ring` (anillo) y `line` (línea): guardadas para usarlas más adelante.
+ * - `ring` (anillo): el guardado de la partitura, en pequeño (SONA-61).
+ * - `line` (línea): guardada para usarla más adelante.
  */
 export type LightLoaderVariant = 'wave' | 'wheel' | 'ring' | 'line'
 
 export interface LightLoaderProps {
   variant: LightLoaderVariant
+  /** Anillo del tamaño de una línea de texto, sin espera para aparecer. */
+  inline?: boolean
   className?: string
 }
 
@@ -28,17 +31,32 @@ const DOTS = Array.from(
  * Luz animada para una espera larga. Es decorativa: **siempre va junto a un
  * texto** que dice qué se está haciendo, que es lo que leen los lectores de
  * pantalla y lo único que queda con movimiento reducido o alto contraste. Para
- * una carga corta o un botón basta el texto.
+ * una carga corta o un botón basta el texto. Si la luz sustituye al texto a la
+ * vista, el texto lleva `light-loader-text`.
  */
-export function LightLoader({ variant, className }: LightLoaderProps): React.JSX.Element {
+export function LightLoader({
+  variant,
+  inline = false,
+  className
+}: LightLoaderProps): React.JSX.Element {
   return (
-    <div aria-hidden="true" data-loader={variant} className={clsx('light-loader', className)}>
-      <Shape variant={variant} />
+    <div
+      aria-hidden="true"
+      data-loader={variant}
+      className={clsx('light-loader', inline && 'light-loader-now', className)}
+    >
+      <Shape variant={variant} inline={inline} />
     </div>
   )
 }
 
-function Shape({ variant }: { variant: LightLoaderVariant }): React.JSX.Element {
+function Shape({
+  variant,
+  inline
+}: {
+  variant: LightLoaderVariant
+  inline: boolean
+}): React.JSX.Element {
   switch (variant) {
     case 'wave':
       return (
@@ -62,7 +80,12 @@ function Shape({ variant }: { variant: LightLoaderVariant }): React.JSX.Element 
       )
     case 'ring':
       return (
-        <div className="relative m-1 size-10 light-loader-ring">
+        <div
+          className={clsx(
+            'relative light-loader-ring',
+            inline ? 'size-5 [--loader-hole:74%]' : 'm-1 size-10'
+          )}
+        >
           <span className="absolute inset-0 light-loader-ring-trail" />
           <span className="absolute inset-0 light-loader-ring-halo">
             <span className="block size-full light-loader-ring-trail" />

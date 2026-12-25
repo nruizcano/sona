@@ -241,6 +241,8 @@ Como usuaria, quiero que mi trabajo se guarde solo.
 - CA1: Cada cambio se guarda solo, y veo "Guardado" o "Guardando…".
 - CA2: Tras un cierre inesperado, recupero el último estado, con las tomas y los borradores incluidos.
 
+> **Hecho para la partitura (2026-12-25, SONA-61).** En un cierre inesperado se puede perder, como mucho, lo cambiado en el último segundo. Las tomas y los borradores se completan con la grabación.
+
 ### H-052 Borradores de toma
 Como arreglista, quiero que grabar sobre compases con notas no los sobrescriba, sino que deje la toma como borrador para elegir.
 - CA1: Si todos los compases del rango grabado están vacíos, la toma se escribe directamente.

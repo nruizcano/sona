@@ -1,17 +1,20 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import type { OpenArrangement } from '@shared/domain/openArrangement'
+import type { ScoreDocument } from '@shared/domain/score'
 import { composeView, hasNotes } from '@shared/domain/view'
+import { TestEdit } from '../dev/TestEdit'
 import { useErrorMessage } from '../lib/errorMessages'
 import { paths } from '../router/paths'
 import { usePageTitle } from '../router/usePageTitle'
+import { useDocument } from '../stores/documentStore'
 import { useEditorUi } from '../stores/editorUiStore'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { ModeSelector } from './ModeSelector'
+import { SaveGuard } from './SaveGuard'
+import { SaveError, SaveStatus } from './SaveStatus'
 import { TransportBar } from './TransportBar'
-import { useOpenArrangement } from './useOpenArrangement'
 import { WorkspaceHints } from './WorkspaceHints'
 import { WorkspaceZones } from './WorkspaceZones'
 
@@ -24,10 +27,15 @@ export function WorkspaceScreen(): React.JSX.Element {
 function Workspace({ id }: { id: string }): React.JSX.Element {
   const { t } = useTranslation('workspace')
   const errorMessage = useErrorMessage()
-  const { state, retry } = useOpenArrangement(id)
-  const arrangement = state.status === 'ready' ? state.arrangement : null
+  const load = useDocument((state) => state.load)
+  const view = useDocument((state) => state.view)
+  const arrangement = view.status === 'ready' ? view.arrangement : null
   const title = arrangement?.name ?? t('title')
   usePageTitle(title)
+
+  useEffect(() => {
+    void load(id)
+  }, [id, load])
 
   return (
     // Con la ventana baja o el texto grande, se desplaza la pantalla entera.
@@ -39,30 +47,34 @@ function Workspace({ id }: { id: string }): React.JSX.Element {
             {title}
           </h1>
           {arrangement && (
-            <Link to={paths.song(arrangement.song.id)} className="text-accent underline">
-              {t('songLink', { title: arrangement.song.title })}
-            </Link>
+            <div className="flex flex-wrap items-center gap-x-4">
+              <Link to={paths.song(arrangement.song.id)} className="text-accent underline">
+                {t('songLink', { title: arrangement.song.title })}
+              </Link>
+              <SaveStatus />
+              {import.meta.env.DEV && <TestEdit />}
+            </div>
           )}
         </div>
         {arrangement && <ModeSelector />}
       </div>
-      {state.status === 'loading' && (
+      {view.status === 'loading' && (
         <p role="status" className="text-muted">
           {t('loading')}
         </p>
       )}
-      {state.status === 'error' && (
+      {view.status === 'error' && (
         <>
           <Alert
             tone="danger"
             title={t('loadError')}
             action={
-              state.error?.code === 'NOT_FOUND' ? undefined : (
-                <Button onClick={retry}>{t('retry')}</Button>
+              view.error?.code === 'NOT_FOUND' ? undefined : (
+                <Button onClick={() => void load(id)}>{t('retry')}</Button>
               )
             }
           >
-            {errorMessage(state.error).text}
+            {errorMessage(view.error).text}
           </Alert>
           <p>
             <Link to={paths.library()} className="text-accent underline">
@@ -71,14 +83,19 @@ function Workspace({ id }: { id: string }): React.JSX.Element {
           </p>
         </>
       )}
-      {arrangement && <OpenWorkspace arrangement={arrangement} />}
+      {view.status === 'ready' && (
+        <>
+          <SaveGuard />
+          <SaveError id={id} />
+          <OpenWorkspace document={view.document} />
+        </>
+      )}
     </div>
   )
 }
 
-function OpenWorkspace({ arrangement }: { arrangement: OpenArrangement }): React.JSX.Element {
+function OpenWorkspace({ document }: { document: ScoreDocument }): React.JSX.Element {
   const mode = useEditorUi((state) => state.mode)
-  const { document } = arrangement
   const view = useMemo(() => composeView(document), [document])
   return (
     <>

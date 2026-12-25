@@ -7,6 +7,24 @@ export const workspace = {
   retry: 'Reintentar',
   backToLibrary: 'Ir a Mi librería',
   songLink: 'Ficha de {{title}}',
+  save: {
+    saved: 'Guardado',
+    saving: 'Guardando…',
+    error: 'Sin guardar',
+    errorTitle: 'No se han podido guardar los últimos cambios',
+    // El arreglo se ha guardado desde otro sitio después de abrirlo.
+    conflict: 'Hay una versión guardada más nueva que la que estás viendo.',
+    stillHere: 'Siguen en pantalla, pero los perderás si cierras Sona o sales sin guardarlos.',
+    retry: 'Volver a guardar',
+    reload: 'Descartar y abrir la guardada'
+  },
+  // Al salir del arreglo sin haber podido guardar.
+  leave: {
+    title: '¿Salir sin guardar?',
+    description: 'No se han podido guardar los últimos cambios. Si sales ahora, los perderás.',
+    discard: 'Salir y perderlos',
+    stay: 'Seguir aquí'
+  },
   modes: {
     label: 'Modo',
     play: 'Tocar/Grabar',

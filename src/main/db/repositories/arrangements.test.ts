@@ -4,6 +4,7 @@ import {
   NEW_ARRANGEMENT_MEASURES,
   type CreateArrangementInput
 } from '@shared/domain/arrangementInput'
+import { createEmptyScore } from '@shared/domain/createScore'
 import { parseScoreDocument } from '@shared/domain/scoreSchema'
 import type { DatabaseConnection } from '../client'
 import { arrangements, midiTakes, songs } from '../schema'
@@ -48,6 +49,45 @@ function create(overrides?: Partial<CreateArrangementInput>) {
 }
 
 describe('createArrangementsRepository (SONA-27)', () => {
+  it('guarda la partitura y lo que copia la librería; nada si la revisión no coincide', () => {
+    const { id } = create()
+    connection.db.update(arrangements).set({ origin: 'imported' }).run()
+    const document = createEmptyScore({
+      key: { tonic: 'A', mode: 'minor' },
+      time: { beats: 3, beatType: 4 },
+      bpm: 100,
+      measureCount: 2,
+      newId: () => crypto.randomUUID()
+    })
+    time = LATER
+    expect(repository.saveDocument({ id, document, baseRevision: 0 })).toEqual({
+      saved: true,
+      revision: 1
+    })
+    const saved = rowOf(id)
+    expect(saved).toMatchObject({
+      document,
+      revision: 1,
+      origin: 'created',
+      keyTonic: 'A',
+      keyMode: 'minor',
+      tempoBpm: 100,
+      timeBeats: 3,
+      timeBeatType: 4,
+      pendingDrafts: 0,
+      createdAt: CREATED,
+      updatedAt: LATER
+    })
+
+    const other = { ...document, measures: document.measures.slice(0, 1) }
+    expect(repository.saveDocument({ id, document: other, baseRevision: 0 })).toEqual({
+      saved: false,
+      revision: 1
+    })
+    expect(rowOf(id)).toEqual(saved)
+    expect(repository.saveDocument({ id: MISSING_ID, document, baseRevision: 0 })).toBeUndefined()
+  })
+
   it('crea un arreglo con una partitura vacía y sus propios datos', () => {
     const created = create()
     expect(created).toEqual({

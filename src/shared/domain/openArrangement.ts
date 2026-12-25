@@ -15,3 +15,14 @@ export const OpenArrangementSchema = z.strictObject({
   document: ScoreDocumentSchema
 })
 export type OpenArrangement = z.infer<typeof OpenArrangementSchema>
+
+/** Guarda la partitura entera (SONA-61). Solo si nadie la ha guardado desde `baseRevision`. */
+export const SaveDocumentInputSchema = z.strictObject({
+  id: z.uuid(),
+  document: ScoreDocumentSchema,
+  baseRevision: z.int().min(0)
+})
+export type SaveDocumentInput = z.infer<typeof SaveDocumentInputSchema>
+
+/** La revisión que queda tras guardar. */
+export const SavedDocumentSchema = z.strictObject({ revision: z.int().min(1) })
