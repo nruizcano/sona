@@ -63,7 +63,7 @@ flowchart LR
 - **Contenido:**
   - Una lista **agrupada por canción**. Cada canción muestra el título, el artista (o "Composición propia"), el tipo, la tonalidad original y el número de arreglos.
   - Al desplegarla, se ven sus arreglos: nombre, origen (arreglo o importada), tonalidad del arreglo, última edición y, en F2, un icono si tiene versión final grabada.
-  - Las canciones sin arreglos aparecen como "Solo ficha". En M1 todas son así.
+  - Las canciones sin arreglos aparecen como "Solo ficha". Toda canción empieza así: el primer arreglo lo crea la autora.
 - **Filtros** (no pestañas):
   - **Origen:** arreglos o importadas sin editar.
   - **Tipo:** cover o composición.
@@ -74,10 +74,10 @@ flowchart LR
 - **Acciones:**
   - Abrir la ficha (P3) o un arreglo (P4, M2). La ficha se abre pulsando en cualquier parte de la tarjeta, y se ve al lado (SONA-54).
   - Crear una canción o un arreglo nuevos (P2).
-  - "Nuevo arreglo de esta canción".
-  - Duplicar un arreglo (M2).
+  - "Nuevo arreglo" de una canción (SONA-27): un diálogo pide el nombre ("Arreglo 1") y propone la tonalidad, el compás y el tempo de la ficha; lo que la ficha no sabe, Do mayor, 4/4 y 90 bpm.
+  - Duplicar un arreglo: la copia aparece al momento, como "Sencillo (copia)".
   - Renombrar un arreglo.
-  - Borrar un arreglo o una canción. Borrar una canción borra sus arreglos, previa confirmación con el número de arreglos que se borrarán. En M1, la canción se borra desde su ficha (SONA-50); el arreglo suelto, cuando se puedan crear (M2, SONA-27).
+  - Borrar un arreglo o una canción. Borrar una canción borra sus arreglos, previa confirmación con el número de arreglos que se borrarán. La canción se borra desde su ficha (SONA-50); un arreglo, desde la librería o la ficha, también con confirmación (SONA-27).
 - **Estados:**
   - Vacía: mensaje de bienvenida y "Crea tu primera canción".
   - Sin resultados, con "Limpiar filtros".
@@ -91,7 +91,7 @@ flowchart LR
 - **Paso 1. ¿Qué vas a crear?** Cover, composición o importar (MusicXML o MIDI, M2).
 - **Cover:**
   - Buscar por título o artista y elegir un resultado (título, artista, álbum, año). La versión original de estudio sale primero; los directos y otras versiones, después (SONA-51).
-  - Si la canción **ya está en la librería** (mismo MBID de MusicBrainz), se ofrece abrir su ficha. Crear **otro arreglo** de ella llega en M2 (SONA-27).
+  - Si la canción **ya está en la librería** (mismo MBID de MusicBrainz), se ofrece abrir su ficha o crear **otro arreglo** de ella; al crearlo se abre la ficha.
   - Si no aparece, "Introducir a mano".
   - Después se abre la ficha (P3).
 - **Composición:** título, tonalidad, compás y tempo (por defecto: Do mayor, 4/4, 90 bpm). Después se abre la ficha.
@@ -121,13 +121,13 @@ flowchart LR
   - **Selector "Ver en"**: la tonalidad original, la de cada arreglo de la canción u otra. Transporta los acordes y el ámbito solo en la vista, con un aviso visible ("Vista en Re mayor; original en Fa mayor").
   - **Letra:** o "No encontrada: pégala aquí".
   - **Contexto:** de qué trata, cómo se compuso y curiosidades, con fuentes enlazadas.
-  - **Arreglos de esta canción:** nombre, tonalidad y última edición, más el botón "Nuevo arreglo".
+  - **Arreglos de esta canción:** nombre, tonalidad y última edición, con renombrar, duplicar y borrar, más el botón "Nuevo arreglo".
 - **Acciones:**
   - Editar cualquier campo.
   - Marcar un dato como verificado.
   - Regenerar una sección con la IA (con aviso de coste si es cara).
   - Ver las fuentes.
-  - Abrir un arreglo o crear uno nuevo (M2).
+  - Crear, renombrar, duplicar y borrar arreglos (SONA-27). Abrir uno (M2, SONA-60).
 - **Estados:**
   - Carga progresiva.
   - Sección vacía (se puede rellenar a mano).

@@ -75,7 +75,7 @@ describe('SonaApi', () => {
 
   it('solo tiene los dominios del contrato', () => {
     expectTypeOf<keyof SonaApi>().toEqualTypeOf<
-      'app' | 'i18n' | 'appearance' | 'ai' | 'songs' | 'backups' | 'midi'
+      'app' | 'i18n' | 'appearance' | 'ai' | 'arrangements' | 'songs' | 'backups' | 'midi'
     >()
     expectTypeOf<keyof SonaApi['app']>().toEqualTypeOf<'getVersion'>()
     expectTypeOf<keyof SonaApi['i18n']>().toEqualTypeOf<'getSettings' | 'setSettings'>()

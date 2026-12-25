@@ -1,5 +1,6 @@
 import type { CatalogShape } from '@shared/i18n/catalog'
 import type { es } from '../es'
+import { arrangements } from './arrangements'
 import { common } from './common'
 import { errors } from './errors'
 import { home } from './home'
@@ -17,6 +18,7 @@ import { uiCatalog } from './uiCatalog'
  * terminología musical británica (`docs/musica/terminologia.md`).
  */
 export const enGB = {
+  arrangements,
   common,
   errors,
   home,

@@ -1,12 +1,18 @@
 import { clsx } from 'clsx'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { LibraryArrangement, LibrarySong } from '@shared/domain/library'
 import type { KeyValue } from '@shared/domain/songFacts'
+import {
+  ArrangementActions,
+  type ArrangementActionsProps
+} from '../arrangements/ArrangementActions'
+import { NewArrangement } from '../arrangements/NewArrangement'
 import { useFormatters } from '../i18n/format'
 import { useMusicFormatter } from '../i18n/useMusicFormatter'
 import { paths } from '../router/paths'
+import { useSheetAnnouncer } from '../songs/sheetAnnouncer'
 import { Spoken, type SpokenText } from '../songs/Spoken'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -48,14 +54,12 @@ function Facts({ facts }: { facts: readonly Fact[] }): React.JSX.Element {
 
 function ArrangementItem({
   arrangement,
-  nested
-}: {
-  arrangement: LibraryArrangement
-  nested: boolean
-}): React.JSX.Element {
+  nested,
+  ...actions
+}: ArrangementActionsProps & { nested: boolean }): React.JSX.Element {
   const { t } = useTranslation('library')
   const keyText = useKeyText()
-  // Los arreglos aún no se abren (P4 llega en M2): se muestran sin enlace.
+  // Los arreglos aún no se abren (P4 llega con SONA-60): se muestran sin enlace.
   return (
     <li className="flex flex-col gap-2 border-t-thin border-border pt-3">
       <h3 aria-level={nested ? 4 : undefined} className="font-strong wrap-break-word">
@@ -68,6 +72,7 @@ function ArrangementItem({
           { label: t('facts.lastEdited'), value: <LastEdited iso={arrangement.updatedAt} /> }
         ]}
       />
+      <ArrangementActions arrangement={arrangement} {...actions} />
     </li>
   )
 }
@@ -89,7 +94,7 @@ export interface LibrarySongItemProps {
 /**
  * Una canción de la librería (H-010): título con enlace a su ficha, artista
  * (o "Composición propia"), tipo, tonalidad original, arreglos ("Solo ficha"
- * si no tiene) y última edición. Si tiene arreglos, un botón los despliega
+ * si no tiene) y última edición. Con "Nuevo arreglo" (H-025) y, si tiene arreglos, un botón los despliega
  * (patrón *disclosure*: `aria-expanded` y `aria-controls`). Con el filtro de
  * origen (SONA-26, H-011), solo se despliegan los que lo cumplen y se dice
  * cuántos quedan ocultos.
@@ -106,12 +111,14 @@ export function LibrarySongItem({
   selected = false,
   routeFocus = false
 }: LibrarySongItemProps): React.JSX.Element {
-  const { t } = useTranslation('library')
+  const { t } = useTranslation(['library', 'arrangements'])
   const fmt = useFormatters()
   const keyText = useKeyText()
   const [expanded, setExpanded] = useState(false)
   const titleId = useId()
   const panelId = useId()
+  const announce = useSheetAnnouncer()
+  const newArrangementRef = useRef<HTMLButtonElement>(null)
   const hasArrangements = song.arrangementCount > 0
 
   return (
@@ -141,10 +148,10 @@ export function LibrarySongItem({
             { label: t('facts.lastEdited'), value: <LastEdited iso={song.lastEditedAt} /> }
           ]}
         />
-        {hasArrangements && (
-          // Por encima del enlace estirado: el botón se pulsa aparte.
-          <div className="relative flex flex-col gap-3">
-            <div>
+        {/* Por encima del enlace estirado: los botones se pulsan aparte. */}
+        <div className="relative flex flex-col gap-3">
+          <div className="flex flex-wrap gap-control-gap">
+            {hasArrangements && (
               <Button
                 aria-expanded={expanded}
                 aria-controls={panelId}
@@ -153,11 +160,29 @@ export function LibrarySongItem({
               >
                 {expanded ? t('hideArrangements') : t('showArrangements')}
               </Button>
-            </div>
+            )}
+            <NewArrangement
+              song={song}
+              variant="quiet"
+              buttonRef={newArrangementRef}
+              onCreated={({ name }) => {
+                setExpanded(true)
+                announce(t('arrangements:create.done', { name }))
+              }}
+            />
+          </div>
+          {hasArrangements && (
             <div id={panelId} hidden={!expanded} className="flex flex-col gap-3">
               <ul className="flex flex-col gap-3">
                 {arrangements.map((arrangement) => (
-                  <ArrangementItem key={arrangement.id} arrangement={arrangement} nested={nested} />
+                  <ArrangementItem
+                    key={arrangement.id}
+                    songId={song.id}
+                    arrangement={arrangement}
+                    siblings={song.arrangements}
+                    afterDeleteRef={newArrangementRef}
+                    nested={nested}
+                  />
                 ))}
               </ul>
               {hiddenArrangements > 0 && (
@@ -166,8 +191,8 @@ export function LibrarySongItem({
                 </p>
               )}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </Card>
     </li>
   )

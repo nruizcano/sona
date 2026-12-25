@@ -32,7 +32,7 @@ Como arreglista, quiero filtrar y buscar para encontrar rápido una partitura.
 Como arreglista, quiero buscar una canción por título o artista para no introducir sus datos a mano.
 - CA1: Obtengo resultados con el título, el artista, el álbum y el año.
 - CA2: Al elegir uno, se crea la canción y se abre su ficha.
-- CA3: Si la canción ya está en mi librería, se me ofrece abrir su ficha o crear otro arreglo de ella. No se crea una canción duplicada. *En M1 solo se ofrece abrir la ficha; "crear otro arreglo" llega en M2 (H-025).*
+- CA3: Si la canción ya está en mi librería, se me ofrece abrir su ficha o crear otro arreglo de ella. No se crea una canción duplicada.
 - CA4: Sin resultados o sin conexión, puedo "Introducir a mano".
 
 ### H-021 Crear una composición propia
@@ -50,8 +50,9 @@ Como arreglista, quiero tener varios arreglos de una canción (por ejemplo, uno 
 - CA1: Desde la ficha o la librería puedo crear un "Nuevo arreglo" de una canción existente, y ponerle nombre.
 - CA2: Todos los arreglos de una canción comparten la misma ficha. Si corrijo la ficha, el cambio se ve desde todos.
 - CA3: Cada arreglo tiene su propia tonalidad, tempo y compás. Por defecto, toma los de la ficha.
-- CA4: Puedo renombrar y duplicar un arreglo (duplicar desde M2).
+- CA4: Puedo renombrar y duplicar un arreglo. La copia lleva su partitura y sus grabaciones, y a partir de ahí es independiente.
 - CA5: Al borrar una canción, se me avisa de cuántos arreglos se borrarán.
+- CA6: Puedo borrar un solo arreglo, previa confirmación. La canción y su ficha se quedan.
 
 ### H-030 Ver la ficha de una canción
 Como arreglista, quiero ver en una pantalla la tonalidad, el tempo, el compás, los acordes, la letra y el contexto para no buscarlos a mano.

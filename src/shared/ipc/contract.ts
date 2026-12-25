@@ -13,7 +13,12 @@ import {
   RestoreBackupInputSchema,
   RestoreBackupResultSchema
 } from '../backups/schema'
-import { LibrarySchema } from '../domain/library'
+import {
+  ArrangementIdInputSchema,
+  CreateArrangementInputSchema,
+  NamedArrangementInputSchema
+} from '../domain/arrangementInput'
+import { LibraryArrangementSchema, LibrarySchema } from '../domain/library'
 import {
   CreateCoverFromRecordingInputSchema,
   CreateCoverInputSchema,
@@ -258,6 +263,33 @@ export const ipcContract = {
   },
   // Coste de IA de la ficha (ADR 0006 D5 y D10). Cambia con `ai:spendChanged`.
   'songs:getAiCost': { input: SongIdInputSchema, output: SongAiCostSchema, errors: [] },
+  // Arreglos (SONA-27, H-025). No emiten eventos: quien los llama vuelve a pedir
+  // la ficha y la librería, que son las que los listan.
+  //
+  // Crea una partitura vacía con esos datos. NOT_FOUND si la canción no existe.
+  'arrangements:create': {
+    input: CreateArrangementInputSchema,
+    output: LibraryArrangementSchema,
+    errors: ['NOT_FOUND']
+  },
+  'arrangements:rename': {
+    input: NamedArrangementInputSchema,
+    output: LibraryArrangementSchema,
+    errors: ['NOT_FOUND']
+  },
+  // Copia la partitura con sus borradores y tomas. `name` es el de la copia.
+  'arrangements:duplicate': {
+    input: NamedArrangementInputSchema,
+    output: LibraryArrangementSchema,
+    errors: ['NOT_FOUND']
+  },
+  // Borra el arreglo y sus tomas, no la canción. No se puede deshacer: la
+  // confirmación la pide la interfaz.
+  'arrangements:delete': {
+    input: ArrangementIdInputSchema,
+    output: z.null(),
+    errors: ['NOT_FOUND']
+  },
   // Copias de seguridad (SONA-41, ADR 0017 D5). Los tres tipos juntos, más reciente primero.
   'backups:list': { input: z.void(), output: BackupListSchema, errors: ['FILE_ACCESS_DENIED'] },
   // Valida la copia, deja el marcador y reinicia Sona justo después de responder;

@@ -1,3 +1,4 @@
+import { arrangements } from './arrangements'
 import { common } from './common'
 import { errors } from './errors'
 import { home } from './home'
@@ -15,6 +16,7 @@ import { uiCatalog } from './uiCatalog'
  * tuteo, sin "por favor" en los botones (D11). Un *namespace* por área.
  */
 export const es = {
+  arrangements,
   common,
   errors,
   home,
