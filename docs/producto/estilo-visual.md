@@ -28,7 +28,7 @@ Uso:
   |---|---|
   | **Ola de halos** | Pantallas o zonas grandes: búsqueda de canciones, consulta de las fuentes y "Rellenar la ficha con IA" |
   | **Rueda de halos** | Cajas pequeñas: acordes y contexto con IA |
-  | **Anillo de luz** | Guardado para otras cajas pequeñas |
+  | **Anillo de luz** | Guardado de la partitura, en pequeño (autora, 2026-12-25, SONA-61). Sustituye a "Guardando…": el texto lo leen los lectores de pantalla y se ve cuando no hay luz |
   | **Línea de luz** | Guardada para otros sitios |
 
   Las cargas cortas (librería, abrir una ficha, Ajustes) y los botones llevan solo texto.
