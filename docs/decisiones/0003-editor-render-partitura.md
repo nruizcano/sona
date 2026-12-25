@@ -133,6 +133,32 @@ Objetivo: confirmar con VexFlow 5.11 lo que más riesgo tiene antes de construir
 
 Si S1 falla en 1–2 de forma no resoluble en unos días, se plantea a la autora (con capturas) limitar la voz 2 a ritmos más simples o revisar el plan B de la ADR 0001 (Verovio).
 
+> **Resultado (2026-12-25, SONA-12).** VexFlow 5.12.0 cubre los siete criterios en Electron 45. La autora dio el visto bueno a la lectura de las partituras: **se sigue con VexFlow** y no hace falta limitar la voz 2.
+>
+> Página: `#/ui-catalog/score` (solo en desarrollo; código en `src/renderer/src/dev/score/`). Capturas: [dos voces](capturas/0003-s1-dos-voces.png) y [casos](capturas/0003-s1-casos.png).
+>
+> | Criterio | Resultado |
+> |---|---|
+> | 1. Dos voces, 8 compases, 2 sistemas | Bien. La ligadura que cruza de sistema son dos `StaveTie` con un solo extremo; el sistema que la recibe necesita unos 16 px tras la armadura para que se vea. |
+> | 2. Colisiones | VexFlow aparta las segundas y mueve los silencios que chocan. Los ocultos se dibujan con `GhostNote`. |
+> | 3. Tiempos (100 compases con dos voces por mano, 1.100 px, mediana) | Maquetar en frío ≈ 75–80 ms (objetivo < 300). Con los anchos en caché ≈ 1 ms. Redibujar un sistema ≈ 12–13 ms (objetivo < 16, **poco margen**; con el equipo ocupado llegó a 16). Dibujar los 22 sistemas ≈ 300 ms, así que la virtualización de D4 hace falta. |
+> | 4. Clic | 244 notas probadas: 241 devuelven su id. Las otras 3 comparten cabeza con la voz 1 y devuelven la de esa voz. |
+> | 5. Vista previa y franja HTML | Alineadas con la geometría del compás. |
+> | 6. Tresillos con la voz 2 presente | Bien, con corchete solo si no hay barra. |
+> | 7. Casos del `musicologo` | Bien, con los ajustes de abajo. |
+>
+> **Lo que VexFlow no hace y pone nuestro código:**
+> - Altura de los silencios por voz, y fusión centrada de los idénticos (la voz 2 pasa a `GhostNote`).
+> - Puntillo de la voz 2 en el espacio de abajo (`setDotShiftY` después de dar formato).
+> - Puntillo de la voz 1 cuando la cabeza de la voz 2 se aparta: queda **tapado** si no se desplaza lo mismo que ella.
+> - Grupos de barra, alteraciones visibles y dirección de las ligaduras.
+> - Tempo por encima de lo que suba (plicas, tresillos). En la muestra es una distancia fija; el motor debe calcularla.
+>
+> **Para el motor real:**
+> - **Fuentes y CSP:** la entrada normal de `vexflow` lleva las fuentes como `data:` y `font-src 'self'` las bloquea. Se usa `vexflow/core` con `Bravura.woff2` y `Academico.woff2` propios (`src/renderer/src/assets/fonts/`, licencia OFL al lado), cargados **antes** de medir. Al entrar en la app hay que añadirlas a los créditos.
+> - **Colores:** hacen falta `setFillStyle`, `setStrokeStyle` y `setDefaultStyle` en el contexto; sin el último, plicas y líneas adicionales salen negras. No se debe dar un estilo distinto a cada voz: VexFlow deja de juntar las cabezas del unísono.
+> - **Dependencia:** `vexflow` va en `devDependencies`, como el resto de librerías que solo usa el renderer.
+
 ---
 
 ## Consecuencias
