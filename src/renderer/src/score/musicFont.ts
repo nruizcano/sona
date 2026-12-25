@@ -1,6 +1,6 @@
 import { VexFlow } from 'vexflow/core'
-import academicoUrl from '../../assets/fonts/Academico.woff2'
-import bravuraUrl from '../../assets/fonts/Bravura.woff2'
+import academicoUrl from '../assets/fonts/Academico.woff2'
+import bravuraUrl from '../assets/fonts/Bravura.woff2'
 
 let loading: Promise<void> | null = null
 

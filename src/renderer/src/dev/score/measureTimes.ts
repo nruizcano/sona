@@ -1,12 +1,12 @@
+import type { ScoreView } from '@shared/domain/view'
+import { drawSystem } from '../../score/drawSystem'
+import { layoutScore, type MeasureCache } from '../../score/layout'
 import type { ScoreColors } from '../../theme/colors'
-import { drawSystem, layoutScore, type WidthCache } from './engraving'
-import type { SampleScore } from './sampleScore'
 
 export interface ScoreTimes {
-  systems: number
   /** Medir y repartir todos los compases, sin nada guardado. */
   layoutCold: number
-  /** Repartir otra vez con los anchos ya medidos (p. ej. al cambiar el ancho). */
+  /** Repartir otra vez con los compases ya medidos (p. ej. al cambiar el ancho). */
   layoutCached: number
   drawAll: number
   drawSystem: number
@@ -25,7 +25,7 @@ function time(action: () => void): number {
 }
 
 /** Tiempos (mediana, en ms) de maquetar y dibujar, en un contenedor fuera de la vista. */
-export function measureTimes(score: SampleScore, width: number, colors: ScoreColors): ScoreTimes {
+export function measureTimes(view: ScoreView, width: number, colors: ScoreColors): ScoreTimes {
   const stage = document.createElement('div')
   stage.style.cssText = 'position:absolute;left:-99999px;top:0'
   document.body.append(stage)
@@ -35,27 +35,24 @@ export function measureTimes(score: SampleScore, width: number, colors: ScoreCol
     drawAll: [] as number[],
     drawSystem: [] as number[]
   }
-  let systems = 0
   try {
     for (let round = 0; round < ROUNDS; round++) {
-      const cache: WidthCache = new WeakMap()
-      let layout = layoutScore({ ...score, measures: [] }, width)
-      samples.layoutCold.push(time(() => (layout = layoutScore(score, width, cache))))
-      samples.layoutCached.push(time(() => layoutScore(score, width * 0.8, cache)))
-      const hosts = layout.systems.map(() => document.createElement('div'))
+      const cache: MeasureCache = new WeakMap()
+      samples.layoutCold.push(time(() => layoutScore(view, width, cache)))
+      samples.layoutCached.push(time(() => layoutScore(view, width * 0.8, cache)))
+      const { systems } = layoutScore(view, width, cache)
+      const hosts = systems.map(() => document.createElement('div'))
       stage.replaceChildren(...hosts)
       samples.drawAll.push(
-        time(() => hosts.forEach((host, index) => drawSystem(layout, index, host, colors)))
+        time(() => systems.forEach((system, index) => drawSystem(system, hosts[index]!, colors)))
       )
       const middle = Math.floor(hosts.length / 2)
-      samples.drawSystem.push(time(() => drawSystem(layout, middle, hosts[middle]!, colors)))
-      systems = hosts.length
+      samples.drawSystem.push(time(() => drawSystem(systems[middle]!, hosts[middle]!, colors)))
     }
   } finally {
     stage.remove()
   }
   return {
-    systems,
     layoutCold: median(samples.layoutCold),
     layoutCached: median(samples.layoutCached),
     drawAll: median(samples.drawAll),

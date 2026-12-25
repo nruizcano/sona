@@ -131,17 +131,19 @@ export const uiCatalog = {
     draft: 'Draft in preview'
   },
   scoreSample: {
-    title: 'Score test',
-    link: 'Open the score test',
+    title: 'Sample score',
+    link: 'Open the sample score',
     intro:
-      'Development only. Difficult cases drawn with VexFlow to decide whether it suits Sona. Click a note to see which one is recognised.',
-    fontError: 'The music font could not be loaded.',
+      'Development only. Difficult cases drawn with Sona’s engine. Click a note to see which one is recognised.',
     selected: 'Recognised note: {{noteId}}',
     noSelection: 'No note selected',
-    draftMark: 'Take 3',
     ballad: {
       title: 'Eight bars with two voices per hand',
-      text: 'Beams per voice, dots, accidentals, and ties across barlines and line breaks. Bar 3 is a preview, with its mark above.'
+      text: 'Beams per voice, dots, accidentals, and ties across barlines and line breaks.'
+    },
+    preview: {
+      title: 'Draft preview',
+      text: 'The same score, with a draft in place of bar 3.'
     },
     second: {
       title: 'Neighbouring notes together',
@@ -175,9 +177,17 @@ export const uiCatalog = {
       title: 'Imported triplets',
       text: 'Quavers and crotchets in voice 1, with voice 2 below.'
     },
-    compound: {
-      title: '6/8 time',
-      text: 'Beams in groups of three and a centred whole-bar rest.'
+    changes: {
+      title: 'Anacrusis and changes',
+      text: 'It starts with an anacrusis in 6/8, then the key signature, time signature and tempo change. Whole-bar rests are centred.'
+    },
+    extremes: {
+      title: 'Very high and very low notes',
+      text: 'The staves move apart so that nothing is cut off or overlaps.'
+    },
+    long: {
+      title: 'Long score',
+      text: '{{count, number}} bars. Only the lines in view are drawn, plus one above and one below.'
     },
     times: {
       title: 'Timings',

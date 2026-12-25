@@ -159,6 +159,15 @@ Si S1 falla en 1–2 de forma no resoluble en unos días, se plantea a la autora
 > - **Colores:** hacen falta `setFillStyle`, `setStrokeStyle` y `setDefaultStyle` en el contexto; sin el último, plicas y líneas adicionales salen negras. No se debe dar un estilo distinto a cada voz: VexFlow deja de juntar las cabezas del unísono.
 > - **Dependencia:** `vexflow` va en `devDependencies`, como el resto de librerías que solo usa el renderer.
 
+> **En código (2026-12-25, SONA-11).** El motor está en `src/renderer/src/score/`: `buildMeasure` (compás → notas de VexFlow), `layout`, `ties`, `drawSystem`, `hitTest` y el componente `Score`. La página `#/ui-catalog/score` ya lo usa, con partituras del modelo real. Precisiones:
+> - **Identidad:** `composeView` crea compases de vista nuevos en cada llamada, así que la caché va por el objeto `staves`, que sí se conserva. Un compás se vuelve a medir si cambia él, su contexto o el **anterior**, del que dependen sus alteraciones.
+> - **Alto de cada sistema:** se calcula con una estimación holgada de plicas, cabezas, silencios y tresillos. Los pentagramas se separan si hace falta y el tempo queda por encima de todo.
+> - **`IntersectionObserver`:** cada sistema tiene el suyo, con un margen igual a su propio alto.
+> - **Borradores:** `composeView` ya pone el borrador en su sitio y `Score` pinta el fondo. La franja con marcas es de H-052.
+> - **Tiempos** (100 compases, 1.100 px, mediana): maquetar en frío 86 ms, dibujar un sistema 14 ms (objetivo < 16, sigue con poco margen), dibujarlos todos 320 ms.
+> - **Créditos:** la app empaquetada todavía no incluye las fuentes, porque ninguna pantalla usa `Score`. Se añaden a "Acerca de" con el espacio de trabajo (H-040).
+> - **Tests:** en jsdom se prueba qué se dibuja (plicas, silencios, alteraciones, reparto), con medidas de texto simuladas. Dónde queda cada signo se mira en la página de muestra.
+
 ---
 
 ## Consecuencias
