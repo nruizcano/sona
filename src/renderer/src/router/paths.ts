@@ -32,7 +32,8 @@ export const ROUTE_PATTERNS = {
   arrangement: '/library/arrangements/:arrangementId',
   settingsRoot: '/settings',
   settings: '/settings/:section',
-  uiCatalog: '/ui-catalog'
+  uiCatalog: '/ui-catalog',
+  scoreSample: '/ui-catalog/score'
 } as const
 
 /**
@@ -55,5 +56,7 @@ export const paths = {
   settings: (section?: SettingsSection): string =>
     section ? generatePath(ROUTE_PATTERNS.settings, { section }) : ROUTE_PATTERNS.settingsRoot,
   /** Página de muestra (ADR 0014 D7): la ruta solo existe en desarrollo. */
-  uiCatalog: (): string => ROUTE_PATTERNS.uiCatalog
+  uiCatalog: (): string => ROUTE_PATTERNS.uiCatalog,
+  /** Prueba de la partitura con VexFlow (SONA-12): también solo en desarrollo. */
+  scoreSample: (): string => ROUTE_PATTERNS.scoreSample
 } as const

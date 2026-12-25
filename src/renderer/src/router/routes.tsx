@@ -19,6 +19,12 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
       {
         path: ROUTE_PATTERNS.uiCatalog,
         lazy: async () => ({ Component: (await import('../dev/UiCatalog')).UiCatalog })
+      },
+      {
+        path: ROUTE_PATTERNS.scoreSample,
+        lazy: async () => ({
+          Component: (await import('../dev/score/ScoreSample')).ScoreSample
+        })
       }
     ]
   : []

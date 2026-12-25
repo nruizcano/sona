@@ -130,6 +130,65 @@ export const uiCatalog = {
     selection: 'Selection (background box)',
     draft: 'Draft in preview'
   },
+  scoreSample: {
+    title: 'Score test',
+    link: 'Open the score test',
+    intro:
+      'Development only. Difficult cases drawn with VexFlow to decide whether it suits Sona. Click a note to see which one is recognised.',
+    fontError: 'The music font could not be loaded.',
+    selected: 'Recognised note: {{noteId}}',
+    noSelection: 'No note selected',
+    draftMark: 'Take 3',
+    ballad: {
+      title: 'Eight bars with two voices per hand',
+      text: 'Beams per voice, dots, accidentals, and ties across barlines and line breaks. Bar 3 is a preview, with its mark above.'
+    },
+    second: {
+      title: 'Neighbouring notes together',
+      text: 'The voice 2 note moves to the right.'
+    },
+    unison: {
+      title: 'The same note in both voices',
+      text: 'Bar 1: one notehead with two stems. Bar 2: different note values, two noteheads side by side.'
+    },
+    rests: {
+      title: 'Rests in each voice',
+      text: 'Voice 1 rests go up and voice 2 rests go down, also below high notes.'
+    },
+    hiddenRest: {
+      title: 'Hidden rests',
+      text: 'Both bars sound the same. In the second one, the voice 2 rests are hidden.'
+    },
+    sharedRests: {
+      title: 'Shared rests and empty voice 1',
+      text: 'Bar 1: when both voices rest together, a single centred rest. Bar 2: the voice 1 rest stays up.'
+    },
+    dots: {
+      title: 'Dots',
+      text: 'Voice 2 dots move to the space below. Bar 2: the dots stay to the right of both noteheads.'
+    },
+    chordTie: {
+      title: 'Ties',
+      text: 'Bar 1: only one note of the chord is tied. Bar 2: each voice curves to its own side.'
+    },
+    triplet: {
+      title: 'Imported triplets',
+      text: 'Quavers and crotchets in voice 1, with voice 2 below.'
+    },
+    compound: {
+      title: '6/8 time',
+      text: 'Beams in groups of three and a centred whole-bar rest.'
+    },
+    times: {
+      title: 'Timings',
+      text: 'With a score of {{count, number}} bars. The window freezes for a moment while measuring.',
+      measure: 'Run timings',
+      layoutCold: 'Lay out every bar: {{ms}} ms (target: under 300)',
+      layoutCached: 'Lay out again when the width changes: {{ms}} ms',
+      drawAll: 'Draw the whole score: {{ms}} ms',
+      drawSystem: 'Redraw one line: {{ms}} ms (target: under 16)'
+    }
+  },
   loaders: {
     title: 'Light loading indicators',
     text: 'Decorative only: they always sit next to a text. With reduced motion or high contrast they are hidden and only the text remains.',
