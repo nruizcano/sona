@@ -145,3 +145,16 @@ Ver [ortografia.md](ortografia.md), sección 4. Recordatorio: el estado de las a
 | Unísono negra–negra entre voces | una cabeza con dos plicas; suena una vez |
 | Unísono blanca (voz 1)–negra (voz 2) | dos cabezas juntas |
 | Nota ligada por encima de la barra con alteración | alteración solo en la primera |
+
+## 8. En código (2026-12-25, SONA-59)
+
+En `src/shared/music/`: `toNotatedDurations`, `normalizeVoice` (y `normalizeDocument`, que además quita las ligaduras sueltas), `beamGroups` y `toPlaybackNotes`. Lo que este documento no cerraba y cómo ha quedado:
+
+- **Agrupación por defecto** de otros compases: de dos en dos y, si son impares, el último de tres. El 5 es 3+2.
+- **Silencios en 3/8, 5/8, 7/8 y parecidos:** un silencio puede llenar un grupo entero (negra, o negra con puntillo en los de tres). En 5/4 se parten por pulso.
+- **6/8, silencio de dos corcheas:** dos silencios de corchea, también al principio del pulso.
+- **Barras con denominador 8 o 16:** por grupo, no por pulso: 3/8 entero, 7/8 en 2+2+3.
+- **3/4:** las corcheas van por pulso, de dos en dos.
+- **Posiciones de fusa:** dentro del pulso se aplica la misma regla de los contratiempos, una escala más abajo.
+- **Silencios ocultos:** no se juntan con los visibles. Una voz 2 que solo tiene silencios se quita aunque estén ocultos.
+- **Compás vacío:** el modelo guarda figuras que lo llenan; se dibuja como silencio de compás.

@@ -95,3 +95,15 @@ Al transportar un arreglo (otra tonalidad): `midi += intervalo`, la tonalidad se
 | Do mayor, fa♯ ligado por encima de la barra | — | sin alteración en la continuación; el siguiente fa del compás nuevo, con becuadro de cortesía si es natural |
 | Mi7♯9 (E7#9) | 64, 68, 74, 79 | mi, sol♯, re, **sol** |
 | Nota con ortografía cambiada a mano y cambio de tonalidad | — | se mantiene la elegida |
+
+## 7. En código (2026-12-25, SONA-59)
+
+En `src/shared/music/`: `spellPitch` (una nota con su contexto), `spellMeasures` (toda la partitura) y `accidentalsToDisplay`. Precisiones:
+
+- **Acordes:** se reconocen con plantillas propias, no con `Chord.detect` de Tonal: dan el nombre exacto de cada nota y permiten escribir la ♯9 como tercera menor. Si suenan notas de paso y no forman un acorde conocido, deciden las reglas siguientes.
+- **Menor:** el 6.º y el 7.º elevados (regla 1) ceden ante un acorde reconocido (regla 2). Así la♭ mayor en la menor es la♭–do–mi♭, no sol♯–do–mi♭.
+- **Coherencia en el compás (regla 5):** se aplica cuando ni el acorde ni la melodía deciden. En do–do♯–re–re♭–do se escriben las dos formas.
+- **Dobles alteraciones:** se quitan siempre que no sean de la escala, como ya hacía la ficha.
+- **Ligaduras:** la continuación lleva el mismo nombre que la nota de la que viene.
+- **Alteración oculta a mano:** no cuenta como escrita; la siguiente nota igual sí la muestra.
+- **Pendiente:** estimar la tonalidad de un MIDI sin ella (§2) llegará con la importación.
