@@ -132,17 +132,19 @@ export const uiCatalog = {
     draft: 'Borrador en vista previa'
   },
   scoreSample: {
-    title: 'Prueba de la partitura',
-    link: 'Abrir la prueba de la partitura',
+    title: 'Partitura de muestra',
+    link: 'Abrir la partitura de muestra',
     intro:
-      'Solo en desarrollo. Casos difíciles dibujados con VexFlow para decidir si sirve para Sona. Haz clic en una nota para ver cuál reconoce.',
-    fontError: 'No se ha podido cargar la fuente musical.',
+      'Solo en desarrollo. Casos difíciles dibujados con el motor de Sona. Haz clic en una nota para ver cuál reconoce.',
     selected: 'Nota reconocida: {{noteId}}',
     noSelection: 'Ninguna nota seleccionada',
-    draftMark: 'Toma 3',
     ballad: {
       title: 'Ocho compases con dos voces por mano',
-      text: 'Barras por voz, puntillos, alteraciones y ligaduras que cruzan la barra y el final de línea. El compás 3 está en vista previa, con su marca encima.'
+      text: 'Barras por voz, puntillos, alteraciones y ligaduras que cruzan la barra y el final de línea.'
+    },
+    preview: {
+      title: 'Borrador en vista previa',
+      text: 'La misma partitura, con un borrador en lugar del compás 3.'
     },
     second: {
       title: 'Notas vecinas a la vez',
@@ -176,9 +178,17 @@ export const uiCatalog = {
       title: 'Tresillos importados',
       text: 'De corcheas y de negras en la voz 1, con la voz 2 debajo.'
     },
-    compound: {
-      title: 'Compás de 6/8',
-      text: 'Barras de tres en tres y silencio de compás centrado.'
+    changes: {
+      title: 'Anacrusa y cambios',
+      text: 'Empieza con una anacrusa en 6/8 y cambian la armadura, el compás y el tempo. Los silencios de compás van centrados.'
+    },
+    extremes: {
+      title: 'Notas muy agudas y muy graves',
+      text: 'Los pentagramas se separan para que nada se corte ni se pise.'
+    },
+    long: {
+      title: 'Partitura larga',
+      text: '{{count, number}} compases. Solo se dibujan las líneas que se ven, una por encima y otra por debajo.'
     },
     times: {
       title: 'Tiempos',

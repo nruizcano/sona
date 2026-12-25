@@ -1,4 +1,5 @@
-import { buildScore, type MeasureSource, type SampleScore } from './sampleScore'
+import type { ScoreDocument } from '@shared/domain/score'
+import { parseScore, type MeasureSource } from './scoreText'
 
 /** Los casos difíciles de la prueba (ADR 0003 D5 y `notacion-mvp.md` §4). */
 
@@ -38,8 +39,22 @@ const BALLAD: MeasureSource[] = [
   }
 ]
 
-const EB = { key: 'Eb', beats: 4, beatValue: 4, bpm: 72 }
-const C = { key: 'C', beats: 4, beatValue: 4, bpm: 90 }
+type Header = Required<Pick<MeasureSource, 'key' | 'time' | 'tempo'>>
+const EB: Header = {
+  key: { tonic: 'Eb', mode: 'major' },
+  time: { beats: 4, beatType: 4 },
+  tempo: { bpm: 72, beatUnit: { base: 4, dots: 0 } }
+}
+const C: Header = {
+  key: { tonic: 'C', mode: 'major' },
+  time: { beats: 4, beatType: 4 },
+  tempo: { bpm: 90, beatUnit: { base: 4, dots: 0 } }
+}
+
+/** El primer compás lleva la tonalidad, el compás y el tempo. */
+function build(header: Header, [first, ...others]: readonly MeasureSource[]): ScoreDocument {
+  return parseScore([{ ...header, ...first! }, ...others])
+}
 
 /** Criterios 2, 6 y 7, un caso por compás. El id es la clave de su texto. */
 const CASES = {
@@ -81,27 +96,83 @@ export type SampleCaseId = keyof typeof CASES
 
 export const SAMPLE_CASE_IDS = Object.keys(CASES) as SampleCaseId[]
 
-export const balladSample: SampleScore = buildScore(EB, BALLAD)
+export const balladSample = build(EB, BALLAD)
+
+/** La balada con un borrador en su tercer compás. */
+export const DRAFT_ID = 'draft'
+export const previewSample: ScoreDocument = {
+  ...balladSample,
+  drafts: [
+    {
+      id: DRAFT_ID,
+      takeId: 'take',
+      label: 'Toma 3',
+      anchorMeasureId: 'm3',
+      measureCount: 1,
+      content: build(EB, [{ right: ['g5:4 ab5:4 f5:2'], left: ['f2+c3:2 g2+b2:2'] }]).measures.map(
+        ({ staves }) => ({ staves })
+      ),
+      quantization: {
+        tempo: 72,
+        timeSignature: EB.time,
+        firstDownbeatMs: 0,
+        targetMeasureId: 'm3',
+        grid: '16th',
+        followTempo: false,
+        swing: false,
+        keepGraceNotes: true,
+        latencyCompensationMs: 0,
+        filterGrazes: true
+      },
+      createdAt: '2026-12-25T12:00:00.000Z'
+    }
+  ]
+}
 
 export const caseSamples = Object.fromEntries(
-  SAMPLE_CASE_IDS.map((id) => [id, buildScore(C, CASES[id])])
-) as Record<SampleCaseId, SampleScore>
+  SAMPLE_CASE_IDS.map((id) => [id, build(C, CASES[id])])
+) as Record<SampleCaseId, ScoreDocument>
 
-/** 6/8 y silencio de compás en un compás que no dura una redonda. */
-export const compoundSample: SampleScore = buildScore(
-  { key: 'G', beats: 6, beatValue: 8, bpm: 60 },
+/** Anacrusa, 6/8 y cambios de armadura, compás y tempo. */
+export const changesSample = build(
+  {
+    key: { tonic: 'G', mode: 'major' },
+    time: { beats: 6, beatType: 8 },
+    tempo: { bpm: 60, beatUnit: { base: 4, dots: 1 } }
+  },
   [
+    { pickup: { n: 1, d: 8 }, right: ['d5:8'], left: ['r:8'] },
     {
-      right: ['b4:8 d5:8 g5:8 f5:4.', 'g4:4. a4:8 b4:8 c5:8'],
+      right: ['b4:8 d5:8 g5:8 f#5:4.', 'g4:4. a4:8 b4:8 c5:8'],
       left: ['g2:8 d3:8 b3:8 d3:4.']
     },
-    { right: ['d5:2.', 'b4:4 a4:8 g4:4.'], left: ['R'] }
+    { right: ['d5:2.', 'b4:4 a4:8 g4:4.'], left: ['R'] },
+    {
+      key: { tonic: 'Bb', mode: 'major' },
+      time: { beats: 3, beatType: 4 },
+      tempo: { bpm: 96, beatUnit: { base: 4, dots: 0 } },
+      right: ['f5:4 eb5:8 d5:8 c5:4'],
+      left: ['bb2:2.']
+    },
+    { right: ['R'], left: ['f2:4 a2:4 c3:4'] },
+    {
+      time: { beats: 7, beatType: 8 },
+      right: ['bb4:8 c5:8 d5:8 eb5:8 f5:8 g5:8 a5:8'],
+      left: ['bb2:4 f3:4 bb2:4.']
+    },
+    { key: { tonic: 'C', mode: 'minor' }, right: ['eb5+g5:4 d5+f5:4 c5+eb5:4.'], left: ['R'] }
   ]
 )
 
-/** La balada repetida hasta `count` compases, para medir tiempos. */
-export function longSample(count: number): SampleScore {
-  return buildScore(
+/** Notas muy agudas y muy graves: cada sistema reserva el alto que necesita. */
+export const extremesSample = build(C, [
+  { right: ['c7:8 b6:8 a6:8 g6:8 c7:2'], left: ['c1:2 c1+c2:2'] },
+  { right: ['g3:8 a3:8 b3:8 c4:8 g3:2'], left: ['e4:8 f4:8 g4:8 a4:8 c5:2'] }
+])
+
+/** La balada repetida hasta `count` compases: para medir tiempos y desplazarse. */
+export function longSample(count: number): ScoreDocument {
+  return build(
     EB,
     Array.from({ length: count }, (_, index) => BALLAD[index % BALLAD.length]!)
   )

@@ -5,6 +5,7 @@ import { errors } from './errors'
 import { home } from './home'
 import { library } from './library'
 import { newSong } from './newSong'
+import { score } from './score'
 import { settings } from './settings'
 import { shell } from './shell'
 import { song } from './song'
@@ -21,6 +22,7 @@ export const enGB = {
   home,
   library,
   newSong,
+  score,
   settings,
   shell,
   song,
