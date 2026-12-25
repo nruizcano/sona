@@ -347,10 +347,4 @@ Como pianista, quiero grabar varias tomas y marcar una como versión final.
 
 El alcance funcional del MVP y de la fase 2 está cerrado. La propuesta de control del gasto (H-073) está validada. La cifra del límite se propondrá con el coste real medido en el MVP parte 1.
 
-Queda una pregunta de **planificación**, derivada de la estimación del arquitecto (ver `mvp.md`, "Tamaño de M2"):
-
-1. **¿Dividimos M2 en dos entregas?** M2 se estima en unas 15–21,5 semanas a tiempo completo; las dos voces suman de 1,5 a 2,5 de ellas. ¿Cuántas horas a la semana le dedicarás aproximadamente? Opciones:
-   - a) Mantener M2 como está y entregarla entera.
-   - b) Partirla en **M2a** (ver, editar, reproducir, grabar con metrónomo, borradores y exportar MusicXML y MIDI; ya permite llevar a MuseScore lo que tocas) y **M2b** (dos voces, importar, grabación libre, Ajustar pulso y Tomas de este arreglo).
-   - c) Como la b, pero con las dos voces en M2a, porque te hacen falta para que tus covers se lean bien.
-   - d) Otra división.
+La pregunta de **planificación** también está resuelta: M2 se divide en dos entregas, con las dos voces por mano en la primera (autora, 2026-12-24). El reparto está en `mvp.md`, "Dos entregas".

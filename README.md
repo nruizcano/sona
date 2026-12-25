@@ -38,6 +38,13 @@ Siempre desde **Windows** (PowerShell o Windows Terminal), nunca desde WSL. Node
 | `npm run preview` | Ejecuta la build de `out/` (carga desde `app://sona/`, ADR 0010). |
 | `npm run build:win` | Instalador NSIS en `release/<versión>/`. |
 
+### Datos en desarrollo
+
+`npm run dev` y `npm run preview` guardan todo (canciones, ajustes, claves y copias) en `%APPDATA%\Sona (desarrollo)`. La app instalada usa `%APPDATA%\Sona`. Así, una versión a medias no toca la librería real, y las dos se pueden abrir a la vez (`src/main/userData.ts`).
+
+- La carpeta se crea sola y empieza vacía. Para empezar de cero, cierra la app de desarrollo y borra esa carpeta.
+- Lo que sale de `build:win` y `build:unpack` es la app empaquetada: usa `%APPDATA%\Sona`, es decir, la librería real.
+
 ### Claves de API en desarrollo
 
 Las claves de API (GetSongBPM y Claude) se guardan cifradas con `safeStorage` (DPAPI) en la tabla `settings` de la BD, nunca en claro (`src/main/secrets/`, ADR 0001 D6). Solo en desarrollo (app sin empaquetar), si no hay clave guardada, se leen de variables de entorno. Se fijan en la misma sesión de PowerShell antes de arrancar:

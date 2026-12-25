@@ -103,6 +103,7 @@ process.exit(result.status ?? 1)
 ### D5. Base de datos (para `back`; el esquema es el de la ADR 0002)
 
 - Fichero: `app.getPath('userData')/sona.db`.
+  > **Actualización (2026-12-25, SONA-57).** `userData` es `%APPDATA%\Sona` en la app empaquetada y `%APPDATA%\Sona (desarrollo)` sin empaquetar (`npm run dev` y `npm run preview`). Lo fija `configureUserData` (`src/main/userData.ts`) antes del bloqueo de instancia única y de abrir la BD, para que las migraciones a medias no toquen la librería real.
 - Al abrir: `journal_mode = WAL`, `foreign_keys = ON`, `busy_timeout = 5000`, `synchronous = NORMAL`.
 - Conexión única en `main`, creada en `src/main/db/client.ts` (único fichero que conoce el driver). Repositorios en `src/main/db/repositories/`.
 - Migraciones: `drizzle-kit generate` → SQL versionado en el repo; se aplican al arrancar con el *migrator* de Drizzle **antes** de registrar los handlers IPC. `back` decide cómo se copian a `out/` y lo comprueba con `npm run build:unpack` (los `fs` de Electron leen dentro de `app.asar`).
