@@ -146,6 +146,8 @@ Como arreglista, quiero cambiar de modo (Tocar/Grabar, Editar, Reproducir) para 
 - CA2: Cada modo redistribuye las zonas según P4.
 - CA3: Al cambiar de modo no se pierde el cursor ni la selección.
 
+> **Hecho (2026-12-25, SONA-60).** Ctrl+1, Ctrl+2 y Ctrl+3. El cursor va por compases; seleccionar notas llega con la edición (H-048, SONA-63).
+
 ### H-041 Resumen de la ficha mientras trabajo
 Como arreglista, quiero ver el resumen de la ficha en un panel lateral para no salir del arreglo.
 - CA1: El panel muestra la tonalidad, el tempo, el compás, los acordes y la estructura (si existe), con un enlace a la ficha completa.

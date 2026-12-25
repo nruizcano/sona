@@ -127,7 +127,7 @@ flowchart LR
   - Marcar un dato como verificado.
   - Regenerar una sección con la IA (con aviso de coste si es cara).
   - Ver las fuentes.
-  - Crear, renombrar, duplicar y borrar arreglos (SONA-27). Abrir uno (M2, SONA-60).
+  - Crear, renombrar, duplicar y borrar arreglos (SONA-27). Abrir uno, con un clic en su nombre (SONA-60).
 - **Estados:**
   - Carga progresiva.
   - Sección vacía (se puede rellenar a mano).
@@ -163,6 +163,12 @@ flowchart LR
 | **Ajustar pulso** (tras una grabación libre) | Vista previa | La toma en piano roll con la rejilla de tiempos | Oculto | Se fijan el tempo y el compás, y dos anclas: **el inicio** y, opcionalmente, **"esta nota es el tiempo 1 del compás N"**. Después se convierte la toma. |
 | **Interpretación** (F2) | Visible para leer (sin seguimiento) | Oculta | Oculto | Grabación de **audio** del piano. Lista de tomas de audio (P9). |
 
+- **Armazón y modos (SONA-60):**
+  - Se abre desde el nombre del arreglo, en Mi librería o en la ficha. Al volver al mismo arreglo, el modo y el cursor siguen donde estaban mientras Sona esté abierta.
+  - Atajos: **Ctrl+1** Tocar/Grabar, **Ctrl+2** Editar y **Ctrl+3** Reproducir. Se ven en el selector.
+  - El cursor es un compás, marcado con un recuadro. Se mueve con un clic en la partitura o con los botones de compás anterior y siguiente.
+  - En Tocar/Grabar cabe un sistema entero de la partitura; en Editar, la cascada y el piano se ocultan.
+  - La barra lateral se pliega a mano, solo en esta pantalla.
 - **Colores:** un color por mano en la cascada y en el piano. Las voces de una misma mano se distinguen en la partitura por la dirección de las plicas.
 - **Grabación MIDI:**
   - **Con metrónomo:** pre-conteo y grabación desde el compás del cursor.
@@ -235,7 +241,7 @@ Antes era "Importar". Se integra en P2.
 - **Audio** (F2): dispositivo de entrada de audio (el FP-30X como audio USB), nivel de entrada con medidor y prueba de grabación.
 - **Apariencia y accesibilidad:** tema (Sistema, Claro u Oscuro), contraste, tamaño del texto (100 % a 200 %), grosor del texto, fuente (Segoe UI, Atkinson Hyperlegible o Lexend), espaciado del texto (normal o amplio), tamaño de los controles y animaciones. Ver la [ADR 0014](../decisiones/0014-estilos-ui.md) y [`docs/accesibilidad.md`](../accesibilidad.md). Añadido en SONA-42 y SONA-44, fuera del plan inicial del MVP.
 - **Copias de seguridad:** copias periódicas automáticas y restaurar una copia. Ver la [ADR 0017](../decisiones/0017-copias-periodicas-restaurar-desde-ajustes.md). Añadido en SONA-41.
-- **Acerca de:** versión, créditos y enlaces de las fuentes (GetSongBPM, MusicBrainz, LRCLIB, Wikipedia) y aviso de que las letras son de uso personal.
+- **Acerca de:** versión, créditos y enlaces de las fuentes (GetSongBPM, MusicBrainz, LRCLIB, Wikipedia), créditos de las fuentes musicales (Bravura y Academico) y aviso de que las letras son de uso personal.
 - **Estados:**
   - Sin piano.
   - Clave no válida o sin configurar.
