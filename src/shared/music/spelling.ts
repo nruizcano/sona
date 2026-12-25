@@ -47,6 +47,20 @@ export function asciiNote({ step, alter }: NoteName): string {
   return `${step}${alterToAscii(alter)}`
 }
 
+/** Nombre completo de una nota MIDI. La octava es de la letra: el si♯ que suena como do4 es si♯3. */
+export function spellingFromFifths(
+  fifths: number,
+  midi: number
+): PitchSpelling & { octave: number } {
+  const note = noteFromFifths(fifths)
+  return { ...note, octave: Math.floor((midi - note.alter) / 12) - 1 }
+}
+
+/** Alteración que da la armadura a una letra: en re mayor, fa → 1. */
+export function signatureAlter(step: Step, signature: number): Alter {
+  return Math.ceil((signature - 1 - noteFifths({ step, alter: 0 })) / 7) as Alter
+}
+
 /** Clase de altura (do = 0) de un número de quintas. */
 export function pitchClassOfFifths(fifths: number): number {
   return (((fifths * 7) % 12) + 12) % 12
@@ -136,13 +150,16 @@ const DEFAULT_OFFSETS = [0, 7, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5] as const
 const FLAT_SECOND = -5
 
 /** Alteraciones desde las que se admiten mi♯, si♯, do♭ y fa♭ en una nota sin acorde. */
-const RARE_NOTE_SIGNATURE = 5
+export const RARE_NOTE_SIGNATURE = 5
 
 /**
  * Nombre de una nota MIDI suelta (sin acorde ni voz) en una tonalidad: reglas
  * 1, 4 y 5. 65 es fa en do mayor y mi♯ en fa♯ mayor. `null` si la tónica no es válida.
  */
-export function spellInKey(midi: number, key: KeyValue): PitchSpelling | null {
+export function spellInKey(
+  midi: number,
+  key: KeyValue
+): (PitchSpelling & { octave: number }) | null {
   const spelling = spellingKey(key)
   if (!spelling) return null
   const pitchClass = ((midi % 12) + 12) % 12
@@ -152,7 +169,5 @@ export function spellInKey(midi: number, key: KeyValue): PitchSpelling | null {
   const fifths =
     scaleNameOf(pitchClass, spelling) ??
     settle(spelling.tonic + offset, spelling, RARE_NOTE_SIGNATURE)
-  const note = noteFromFifths(fifths)
-  // La octava es de la letra: el si♯ que suena como do4 es si♯3.
-  return { ...note, octave: Math.floor((midi - note.alter) / 12) - 1 }
+  return spellingFromFifths(fifths, midi)
 }
