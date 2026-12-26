@@ -10,6 +10,8 @@ import { VISIBLE_SECONDS, type StageNote, type StageScene } from './stage'
 export interface LiveNotes {
   readonly notes: () => readonly StageNote[]
   readonly keys: () => ReadonlyMap<number, KeyHand>
+  /** Teclas ya sueltas que el pedal mantiene sonando. */
+  readonly sustained: () => ReadonlySet<number>
   /** `time`: segundos de `performance.now()`, los del mensaje MIDI. */
   readonly handle: (event: MidiEvent, time: number) => void
   /** Suelta todo (p. ej. al desconectar el piano). */
@@ -23,6 +25,8 @@ export interface LiveNotes {
 export function createLiveNotes(): LiveNotes {
   let notes: readonly StageNote[] = []
   let keys: ReadonlyMap<number, KeyHand> = new Map()
+  let pedal = false
+  const sustained = new Set<number>()
 
   const end = (time: number, midi?: number): void => {
     notes = notes
@@ -38,32 +42,51 @@ export function createLiveNotes(): LiveNotes {
   return {
     notes: () => notes,
     keys: () => keys,
+    sustained: () => sustained,
     handle: (event, time) => {
       switch (event.type) {
         case 'noteOn':
           // Un piano que repite sin soltar: la anterior acaba aquí.
           end(time, event.note)
-          notes = [...notes, { midi: event.note, hand: 'none', start: time, end: null }]
+          notes = [
+            ...notes,
+            { midi: event.note, hand: 'none', start: time, end: null, velocity: event.velocity }
+          ]
           keys = new Map([...keys, [event.note, 'none']])
+          sustained.delete(event.note)
           break
         case 'noteOff':
+          if (pedal && keys.has(event.note)) sustained.add(event.note)
           end(time, event.note)
           break
         case 'allNotesOff':
+          sustained.clear()
           end(time)
           break
         case 'sustain':
+          pedal = event.down
+          if (!pedal) sustained.clear()
           break
       }
     },
-    release: (time) => end(time)
+    release: (time) => {
+      pedal = false
+      sustained.clear()
+      end(time)
+    }
   }
 }
 
 /** Tocar/Grabar: lo que se toca nace en su tecla y sube. */
 export function liveScene(live: LiveNotes): StageScene {
   return {
-    frame: (now) => ({ direction: 'up', time: now, notes: live.notes(), keys: live.keys() }),
+    frame: (now) => ({
+      direction: 'up',
+      time: now,
+      notes: live.notes(),
+      keys: live.keys(),
+      sustained: live.sustained()
+    }),
     moving: (now) => live.notes().some(({ end }) => end === null || now - end < VISIBLE_SECONDS)
   }
 }

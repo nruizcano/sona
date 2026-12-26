@@ -26,6 +26,9 @@ export function WorkspaceStage({ document }: { document: ScoreDocument }): React
   const setWaterfallMode = useWorkspaceSettings((state) => state.setWaterfallMode)
   const saveFailed = useWorkspaceSettings((state) => state.saveFailed)
 
+  const magicTooSlow = useWorkspaceSettings((state) => state.magicTooSlow)
+  const reportMagicTooSlow = useWorkspaceSettings((state) => state.reportMagicTooSlow)
+
   const waterfallRef = useRef<HTMLCanvasElement>(null)
   const keyboardRef = useRef<HTMLCanvasElement>(null)
   const renderer = useRef<StageRenderer>(null)
@@ -58,6 +61,11 @@ export function WorkspaceStage({ document }: { document: ScoreDocument }): React
     return pausedScene(score.notes, score.measureStarts.get(cursor ?? '') ?? 0, live)
   }, [cursor, live, score])
 
+  // Se dibuja la más sencilla que permitan los ajustes (ADR 0014 D13). La luz vale
+  // 0 con movimiento reducido, alto contraste y colores del sistema.
+  const magicAllowed = colors.fx.intensity > 0
+  const magic = waterfallMode === 'magic' && !playback && magicAllowed && !magicTooSlow
+
   useEffect(() => {
     if (!keyboardRef.current) return
     const created = createStageRenderer({
@@ -65,15 +73,19 @@ export function WorkspaceStage({ document }: { document: ScoreDocument }): React
       keyboard: keyboardRef.current,
       scene,
       colors,
-      bold: highContrast
+      bold: highContrast,
+      magic: magic ? { onSlow: reportMagicTooSlow } : null
     })
     renderer.current = created
     return () => {
       created.dispose()
       renderer.current = null
     }
-  }, [scene, colors, highContrast, waterfallMode])
+  }, [scene, colors, highContrast, waterfallMode, magic, reportMagicTooSlow])
 
+  const magicNotice =
+    waterfallMode === 'magic' &&
+    (!magicAllowed ? t('waterfall.magicOff') : magicTooSlow && t('waterfall.magicTooSlow'))
   const hidden = mode === 'edit' && 'hidden'
   return (
     <>
@@ -101,7 +113,7 @@ export function WorkspaceStage({ document }: { document: ScoreDocument }): React
             </Select>
             <HandLegend />
             <p role="status" className="w-full text-sm empty:hidden">
-              {saveFailed && t('waterfall.saveFailed')}
+              {saveFailed ? t('waterfall.saveFailed') : magicNotice}
             </p>
           </div>
           {waterfallMode !== 'none' && (

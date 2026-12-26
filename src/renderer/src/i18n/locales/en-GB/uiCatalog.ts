@@ -227,6 +227,8 @@ export const uiCatalog = {
     text: 'It moves until you press the button again. To reach 60 frames per second, each one must be drawn in under 16.7 ms.',
     demos: {
       up: 'Rising notes',
+      magic: 'Magic',
+      magicFast: 'Magic, very fast notes',
       down: 'Falling notes',
       full: 'The whole keyboard sounding'
     },

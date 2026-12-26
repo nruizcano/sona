@@ -68,10 +68,15 @@ export const workspace = {
     mode: 'Cascada',
     modes: {
       simple: 'Simple',
+      // Halos, humo y chispas al tocar.
+      magic: 'Mágica',
       // Solo se iluminan las teclas.
       none: 'Sin animación'
     },
     saveFailed: 'No se ha podido guardar tu elección. Vale hasta que cierres Sona.',
+    magicOff: 'Con alto contraste o animaciones reducidas, la cascada mágica se ve como la simple.',
+    magicTooSlow:
+      'La cascada mágica va lenta en este equipo, así que ahora ves la simple. Para volver a probarla, elige Simple y después Mágica.',
     rising: 'Las notas que tocas suben desde sus teclas',
     falling: 'Las notas de la partitura caen hacia sus teclas'
   },

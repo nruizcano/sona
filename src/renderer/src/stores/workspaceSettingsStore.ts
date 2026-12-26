@@ -8,6 +8,9 @@ export interface WorkspaceSettingsState {
   readonly waterfallMode: WaterfallMode
   /** La última elección no se ha podido guardar: vale hasta cerrar Sona. */
   readonly saveFailed: boolean
+  /** La cascada mágica iba lenta: se ve la simple hasta cerrar Sona o volver a elegir. */
+  readonly magicTooSlow: boolean
+  readonly reportMagicTooSlow: () => void
   /** Lee lo guardado. Si falla, se sigue con lo que hay. */
   readonly load: () => Promise<void>
   /** Cambia la cascada en el acto y la guarda. */
@@ -30,6 +33,8 @@ export function createWorkspaceSettingsStore(
     return {
       waterfallMode: DEFAULT_WORKSPACE_SETTINGS.waterfallMode,
       saveFailed: false,
+      magicTooSlow: false,
+      reportMagicTooSlow: () => set({ magicTooSlow: true }),
 
       load: async () => {
         const request = choices
@@ -45,7 +50,7 @@ export function createWorkspaceSettingsStore(
 
       setWaterfallMode: async (waterfallMode) => {
         const request = ++choices
-        set({ waterfallMode, saveFailed: false })
+        set({ waterfallMode, saveFailed: false, magicTooSlow: false })
         let saved = false
         try {
           saved = (await sona().workspace.setSettings({ waterfallMode })).ok

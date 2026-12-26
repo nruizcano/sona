@@ -457,6 +457,16 @@ La cascada mágica es **solo decoración**. Toda la información (qué nota, qu�
 
 **Nota para la ADR o el ticket del espacio de trabajo (P4):** el modo de cascada es un **ajuste de la cascada en P4** (no del bloque "Apariencia y accesibilidad"), con su valor por defecto y su persistencia (p. ej. `workspace.waterfallMode` en `settings`). Las reglas de "modo efectivo" de arriba son obligatorias para ese ajuste.
 
+> **Precisión (2026-12-26, SONA-81).** Código: `src/renderer/src/waterfall/` (`magic.ts`, lo que se mueve; `strands.ts`, la forma de las hebras; `drawMagic.ts`, el dibujo; `pace.ts`, el rendimiento).
+> - **Modo efectivo:** la mágica solo se dibuja con `--sona-fx-intensity` mayor que 0, que ya vale 0 con movimiento reducido, alto contraste y `forced-colors`.
+> - **Tokens retirados:** `--sona-fx-glow-radius` y `--sona-fx-trail-length` no se usaban; las medidas están en `drawMagic.ts`.
+> - **Partículas:** 120 de humo y 180 chispas como máximo, creadas una sola vez.
+> - **Destellos:** el halo tarda 150 ms en encenderse y 800 ms en apagarse. Con muchas teclas a la vez, la luz se reparte.
+> - **Hebras y columnas** (petición de la autora): trazos con degradado, sin desenfoques. Como mucho 84 hebras entre todas las teclas pulsadas. Al soltar una tecla, su columna sube sola y se desvanece en 2,4 s, con tres hebras; caben 24 a la vez. Con más de 36 columnas se quita su resplandor. Se deforman despacio: hay un test que limita lo que cambian de una imagen a la siguiente.
+> - **Luz sobre el teclado:** tenue y solo en la parte alta de las teclas vecinas. La tecla pulsada se sigue distinguiendo por su color y su marca. Mientras hay luz, el teclado se dibuja en cada imagen.
+> - **Rendimiento insuficiente:** el umbral es de 45 imágenes por segundo de media y no de 60, porque a 60 Hz la media ya ronda los 16,7 ms y una pantalla de 50 Hz no es un equipo lento. Un segundo lento deja la mitad de las partículas; dos seguidos pasan a la simple hasta cerrar Sona o volver a elegir la mágica.
+> - **Medida** a 2560 px de ancho, repitiendo las teclas cuatro veces por segundo con el pedal pisado: con 11 teclas a la vez, unos 15 ms entre imágenes de mediana (unas 65 por segundo). Con las 88, de 18 a 20 ms, frente a 11–12 ms de la simple: el doble de los 4 ms previstos, así que baja sola a la simple. Se acepta porque nadie toca así.
+
 ### Trabajo futuro: espaciado del texto (no entra en el MVP)
 
 > **Implementado en SONA-44 (2026-12-07)**, por decisión de la autora. Ajuste `ui.textSpacing` (`normal` | `wide`) en "Apariencia y accesibilidad" y en la página de muestra. Tokens en `tokens.css`, con valores normal → amplio: `--sona-leading-body` 1,5 → 1,75; `--sona-leading-tight` (títulos) 1,25 → 1,5; `--sona-tracking-body` `normal` → 0,12em; `--sona-word-spacing` `normal` → 0,16em; `--sona-paragraph-spacing` 0 → 2em. Se aplican de forma global en `theme.css`: el espaciado entre letras y palabras se fija en cada elemento, para que el `em` sea el de su propio tamaño; el espacio tras párrafo se pone **entre bloques** (`p + p`, `p + ul/ol/dl`) y no tras cada `<p>`, para no separar la descripción de un campo de su control. La partitura (VexFlow) no lo aplica, igual que la fuente y el tamaño. Lo que sigue es el planteamiento original.

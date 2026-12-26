@@ -229,6 +229,8 @@ export const uiCatalog = {
     text: 'Se mueve hasta que vuelvas a pulsar el botón. Para ir a 60 imágenes por segundo, cada una tiene que dibujarse en menos de 16,7 ms.',
     demos: {
       up: 'Notas que suben',
+      magic: 'Mágica',
+      magicFast: 'Mágica, notas muy rápidas',
       down: 'Notas que caen',
       full: 'Todo el teclado sonando'
     },

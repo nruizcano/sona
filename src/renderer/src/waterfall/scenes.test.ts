@@ -10,7 +10,7 @@ describe('lo que se toca (SONA-67)', () => {
   it('la nota dura lo que se mantiene la tecla, y su tecla se ilumina sin mano', () => {
     const live = createLiveNotes()
     live.handle(on(60), 1)
-    expect(live.notes()).toEqual([{ midi: 60, hand: 'none', start: 1, end: null }])
+    expect(live.notes()).toEqual([{ midi: 60, hand: 'none', start: 1, end: null, velocity: 80 }])
     expect(live.keys()).toEqual(new Map([[60, 'none']]))
 
     live.handle(on(64), 1.5)
@@ -28,6 +28,22 @@ describe('lo que se toca (SONA-67)', () => {
     live.release(3)
     expect(live.notes().map(({ end }) => end)).toEqual([2, 3, 3])
     expect(live.keys().size).toBe(0)
+  })
+
+  it('el pedal mantiene lo que se suelta con él pisado, hasta levantarlo o repetir la nota', () => {
+    const live = createLiveNotes()
+    live.handle(on(55), 0)
+    live.handle(off(55), 1)
+    live.handle({ type: 'sustain', down: true }, 1)
+    live.handle(on(60), 1)
+    live.handle(on(64), 1)
+    live.handle(off(60), 2)
+    live.handle(off(64), 2)
+    expect([...live.sustained()]).toEqual([60, 64])
+    live.handle(on(60), 3)
+    expect([...live.sustained()]).toEqual([64])
+    live.handle({ type: 'sustain', down: false }, 4)
+    expect(live.sustained().size).toBe(0)
   })
 
   it('el dibujo se mueve hasta que la última nota sale, y lo que ya no se ve se olvida', () => {

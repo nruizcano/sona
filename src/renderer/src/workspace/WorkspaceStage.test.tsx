@@ -1,8 +1,9 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { balladSample } from '../dev/score/samples'
 import { editorUiStore } from '../stores/editorUiStore'
+import { workspaceSettingsStore } from '../stores/workspaceSettingsStore'
 import { MidiConnectionContext } from '../midi/useMidiConnection'
 import { expectNoAxeViolations } from '../test/axe'
 import { createFakeMidiInputAccess, createTestMidiStore } from '../test/midi'
@@ -25,6 +26,12 @@ beforeEach(() => {
   invalidate.mockClear()
   setSettings.mockReset()
   vi.stubGlobal('sona', createSonaMock({ workspace: { setSettings } }))
+})
+
+const root = document.documentElement
+afterEach(() => {
+  root.style.removeProperty('--sona-fx-intensity')
+  root.removeAttribute('data-motion')
 })
 
 /** Lo último que se ha puesto a dibujar. */
@@ -100,4 +107,51 @@ it('sin animación solo queda el teclado, y avisa si no se puede guardar', async
     'status'
   )
   expect(drawing().waterfall).toBeInstanceOf(HTMLCanvasElement)
+})
+
+it('la mágica solo adorna lo que se toca, y se puede elegir', async () => {
+  root.style.setProperty('--sona-fx-intensity', '1')
+  setSettings.mockResolvedValueOnce(ok({ waterfallMode: 'magic' }))
+  const user = userEvent.setup()
+  await open()
+  expect(drawing().magic).toBeNull()
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Cascada' }), 'Mágica')
+  expect(setSettings).toHaveBeenCalledWith({ waterfallMode: 'magic' })
+  expect(drawing().magic).not.toBeNull()
+  act(() => editorUiStore.setState({ mode: 'playback' }))
+  expect(drawing().magic).toBeNull()
+})
+
+it('con movimiento reducido o alto contraste, la mágica pasa a la simple y lo dice', async () => {
+  root.style.setProperty('--sona-fx-intensity', '1')
+  workspaceSettingsStore.setState({ waterfallMode: 'magic' })
+  await open()
+  expect(drawing().magic).not.toBeNull()
+  // Los tokens dejan la luz a 0 con esos ajustes.
+  act(() => {
+    root.style.setProperty('--sona-fx-intensity', '0')
+    root.setAttribute('data-motion', 'reduce')
+  })
+  expect(await screen.findByText(/la cascada mágica se ve como la simple/)).toHaveAttribute(
+    'role',
+    'status'
+  )
+  expect(drawing().magic).toBeNull()
+  expect(drawing().waterfall).toBeInstanceOf(HTMLCanvasElement)
+})
+
+it('si va lenta, pasa a la simple, lo dice y se puede volver a probar', async () => {
+  root.style.setProperty('--sona-fx-intensity', '1')
+  setSettings.mockResolvedValue(ok({ waterfallMode: 'simple' }))
+  workspaceSettingsStore.setState({ waterfallMode: 'magic' })
+  const user = userEvent.setup()
+  await open()
+  act(() => drawing().magic!.onSlow())
+  expect(screen.getByText(/va lenta en este equipo/)).toBeInTheDocument()
+  expect(drawing().magic).toBeNull()
+  const select = screen.getByRole('combobox', { name: 'Cascada' })
+  await user.selectOptions(select, 'Simple')
+  await user.selectOptions(select, 'Mágica')
+  expect(screen.queryByText(/va lenta en este equipo/)).not.toBeInTheDocument()
+  expect(drawing().magic).not.toBeNull()
 })
