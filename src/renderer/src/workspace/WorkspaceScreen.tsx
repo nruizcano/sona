@@ -9,6 +9,7 @@ import { paths } from '../router/paths'
 import { usePageTitle } from '../router/usePageTitle'
 import { useDocument } from '../stores/documentStore'
 import { useEditorUi } from '../stores/editorUiStore'
+import { workspaceSettingsStore } from '../stores/workspaceSettingsStore'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { ModeSelector } from './ModeSelector'
@@ -35,6 +36,7 @@ function Workspace({ id }: { id: string }): React.JSX.Element {
 
   useEffect(() => {
     void load(id)
+    void workspaceSettingsStore.getState().load()
   }, [id, load])
 
   return (
@@ -101,7 +103,7 @@ function OpenWorkspace({ document }: { document: ScoreDocument }): React.JSX.Ele
     <>
       <TransportBar view={view} />
       <WorkspaceHints mode={mode} empty={!hasNotes(view)} />
-      <WorkspaceZones view={view} />
+      <WorkspaceZones document={document} view={view} />
     </>
   )
 }

@@ -59,6 +59,16 @@ export const workspace = {
     piano: 'Piano',
     keyboard: '88-key keyboard'
   },
+  waterfall: {
+    mode: 'Waterfall',
+    modes: {
+      simple: 'Simple',
+      none: 'No animation'
+    },
+    saveFailed: 'Your choice could not be saved. It will last until you close Sona.',
+    rising: 'The notes you play rise from their keys',
+    falling: 'The notes in the score fall towards their keys'
+  },
   empty: {
     play: 'The score is empty. What you record on the piano will appear in it.',
     edit: 'The score is empty. Add notes with the mouse or the keyboard.',

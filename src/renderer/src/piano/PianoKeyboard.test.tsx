@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { expectNoAxeViolations } from '../test/axe'
 import { renderWithProviders } from '../test/render'
 import type { StageColors } from '../theme/colors'
-import { PianoKeyboard, type KeyHand } from './PianoKeyboard'
+import type { KeyHand } from './keyColor'
+import { PianoKeyboard } from './PianoKeyboard'
 
 /**
  * Colores de ejemplo (ADR 0011 D4): las funciones de dibujo no leen CSS. Son

@@ -8,6 +8,7 @@ import { editorUiStore } from '../stores/editorUiStore'
 import { libraryFiltersStore } from '../stores/libraryFiltersStore'
 import { songSheetStore } from '../stores/songSheetStore'
 import { songsStore } from '../stores/songsStore'
+import { workspaceSettingsStore } from '../stores/workspaceSettingsStore'
 
 /**
  * Instancias por defecto de los *stores* de Zustand (ADR 0015 D4). Son de la
@@ -26,4 +27,5 @@ afterEach(() => {
   resetStore(libraryFiltersStore)
   resetStore(songsStore)
   resetStore(songSheetStore)
+  resetStore(workspaceSettingsStore)
 })

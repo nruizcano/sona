@@ -243,7 +243,8 @@ if (!app.requestSingleInstanceLock()) {
           openPath: (path) => shell.openPath(path)
         },
         // Piano preferido (SONA-48): solo se guarda en `settings`.
-        midi: { store: settingsStore }
+        midi: { store: settingsStore },
+        workspace: { store: settingsStore }
       }),
       (frame) => isAppUrl(frame?.url, appEntryUrl),
       // Validar la salida de los handlers solo fuera de la app empaquetada.

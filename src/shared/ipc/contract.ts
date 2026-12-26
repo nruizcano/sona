@@ -45,6 +45,7 @@ import {
 import { PreferredMidiInputResultSchema, SetPreferredMidiInputSchema } from '../midi/preferredInput'
 import { I18nSettingsPatchSchema, I18nSettingsSchema } from '../i18n/schema'
 import { AppearanceSettingsPatchSchema, AppearanceSettingsSchema } from '../ui/appearance'
+import { WorkspaceSettingsPatchSchema, WorkspaceSettingsSchema } from '../ui/workspace'
 import type { IpcChannel, IpcEvent } from './channels'
 import type { IpcErrorCode } from './errors'
 
@@ -331,6 +332,12 @@ export const ipcContract = {
   'midi:setPreferredInput': {
     input: SetPreferredMidiInputSchema,
     output: PreferredMidiInputResultSchema,
+    errors: []
+  },
+  'workspace:getSettings': { input: z.void(), output: WorkspaceSettingsSchema, errors: [] },
+  'workspace:setSettings': {
+    input: WorkspaceSettingsPatchSchema,
+    output: WorkspaceSettingsSchema,
     errors: []
   }
 } as const satisfies Record<IpcChannel, ChannelSpec>

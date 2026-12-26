@@ -52,6 +52,8 @@ export function failingHandlers(overrides: Partial<IpcHandlers> = {}): IpcHandle
     'backups:openFolder': fail('backups:openFolder'),
     'midi:getPreferredInput': fail('midi:getPreferredInput'),
     'midi:setPreferredInput': fail('midi:setPreferredInput'),
+    'workspace:getSettings': fail('workspace:getSettings'),
+    'workspace:setSettings': fail('workspace:setSettings'),
     ...overrides
   }
 }

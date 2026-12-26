@@ -51,6 +51,8 @@ export interface ThemeColors {
   stage: StageColors
   /** Tema de contraste de Windows activo: los colores son los del sistema (D5). */
   forcedColors: boolean
+  /** Alto contraste, de Sona o de Windows: los trazos van más gruesos. */
+  highContrast: boolean
 }
 
 type ColorToken = string
@@ -182,7 +184,8 @@ export function readThemeColors(container: HTMLElement = document.body): ThemeCo
           intensity: forcedColors || Number.isNaN(rawIntensity) ? 0 : rawIntensity
         }
       },
-      forcedColors
+      forcedColors,
+      highContrast: forcedColors || document.documentElement.dataset['contrast'] === 'high'
     }
   } finally {
     dispose()

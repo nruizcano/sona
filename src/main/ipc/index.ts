@@ -8,6 +8,7 @@ import { createBackupsHandlers, type BackupsHandlersDeps } from './handlers/back
 import { createI18nHandlers, type I18nHandlersDeps } from './handlers/i18n'
 import { createMidiHandlers, type MidiHandlersDeps } from './handlers/midi'
 import { createSongsHandlers, type SongsHandlersDeps } from './handlers/songs'
+import { createWorkspaceHandlers, type WorkspaceHandlersDeps } from './handlers/workspace'
 
 export { registerIpcHandlers } from './router'
 
@@ -22,6 +23,7 @@ export interface IpcHandlersDeps {
   arrangements: ArrangementsHandlersDeps
   backups: BackupsHandlersDeps
   midi: MidiHandlersDeps
+  workspace: WorkspaceHandlersDeps
 }
 
 /** Junta los handlers de todos los dominios. Si falta un canal, el typecheck falla. */
@@ -35,6 +37,7 @@ export function createIpcHandlers(deps: IpcHandlersDeps): IpcHandlers {
     ...createSongsHandlers(deps.songs),
     ...createArrangementsHandlers(deps.arrangements),
     ...createBackupsHandlers(deps.backups),
-    ...createMidiHandlers(deps.midi)
+    ...createMidiHandlers(deps.midi),
+    ...createWorkspaceHandlers(deps.workspace)
   }
 }

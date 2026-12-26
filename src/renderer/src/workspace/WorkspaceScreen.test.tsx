@@ -45,7 +45,13 @@ beforeEach(() => {
   stubTextMeasurement()
   vi.mocked(drawSystem).mockClear()
   get.mockReset().mockResolvedValue(ok(arrangement(balladSample)))
-  vi.stubGlobal('sona', createSonaMock({ arrangements: { get, saveDocument } }))
+  vi.stubGlobal(
+    'sona',
+    createSonaMock({
+      arrangements: { get, saveDocument },
+      workspace: { getSettings: () => Promise.resolve(ok({ waterfallMode: 'simple' })) }
+    })
+  )
   saveDocument.mockReset().mockResolvedValue(ok({ revision: 1 }))
   vi.stubGlobal(
     'ResizeObserver',

@@ -122,6 +122,7 @@
 ### 1.5 Casos límite
 
 - **Notas sin mano asignada** (antes del reparto, p. ej. en el piano roll de Ajustar pulso, H-045): gris neutro sin tono y sin relleno de mano. **No hay token** para esto en la lista cerrada de D3: se usa `text-muted` o se crea `hand-none` (pregunta 7, a `arquitecto`).
+  > **Decisión de la autora (2026-12-26, SONA-67).** Lo que se toca en directo ya no va en gris: usa los colores de los halos, mezclados de forma continua del grave (morado) al agudo (cian). Como los morados no llegan a 3:1 sobre el escenario, la barra lleva un borde claro (1 px; 2 px en alto contraste) y la tecla, su marca en tinta. El agudo se acerca al azul de la MI, pero la MI se distingue por sus rayas. Código: `piano/keyColor.ts`.
 - **Reparto en directo que cambia al parar** ([manos-y-voces.md](manos-y-voces.md), A.3): la nota cambia de color y de relleno al repintar. No se anima el cambio, para no llamar la atención sobre algo que es normal.
 - **Reparto dudoso** (A.2, deseable): en Editar, contorno punteado y un "?" pequeño con el color `warning`, nunca solo con color.
 - **Cruce de manos** (la MI por encima de la MD): cada barra mantiene su color y su relleno; no hay caso especial.

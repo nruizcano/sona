@@ -169,6 +169,7 @@ Se prueba con la app en marcha (`npm run dev`, desde Windows), en la pantalla de
   | **Simple** | Como máximo con movimiento reducido, alto contraste (sin resplandores) o `forced-colors` (colores del sistema y relleno por mano); al reproducir; o si el rendimiento no llega |
   | **Mágica** (nombre provisional) | Solo si se elige, sin ninguna de las condiciones anteriores, y solo para lo que la usuaria toca |
 
+- En alto contraste, el contorno de la MI pasa de 2 a 3 px y sus rayas se ensanchan. Una nota que suena se aclara a la vez que se enciende su tecla (SONA-67).
 - La cascada mágica es **solo decoración**: quitarla nunca quita información.
 - **Destellos:** halos y chispas locales a la tecla, sin destellos de fondo; ataque y caída suaves (≥ 150 ms); notas repetidas en la misma tecla funden su halo; el rosa saturado (`#F72585`, `#B5179E`) no se usa en halos grandes. Se revisa con una toma de prueba a 10 notas por segundo.
 

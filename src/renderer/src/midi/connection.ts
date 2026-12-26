@@ -123,11 +123,6 @@ function describeChange(
   return null
 }
 
-function closePort(input: MIDIInput): void {
-  // `close` devuelve una promesa; un fallo al cerrar no afecta a la interfaz.
-  input.close().catch(() => {})
-}
-
 function failureStatus(error: unknown): 'unsupported' | 'denied' | 'error' {
   if (error instanceof MidiUnsupportedError) return 'unsupported'
   // Chromium rechaza con NotAllowedError (o SecurityError) si se deniega el permiso.
@@ -175,6 +170,19 @@ export function createMidiConnectionStore(
     if (!data) return
     const message: MidiMessage = { data, timeStamp }
     for (const listener of messageListeners) listener(message)
+  }
+
+  /**
+   * Cierra una entrada que ya no se escucha. Cerrar tarda: si entretanto se ha
+   * vuelto a escuchar (al cambiar de pantalla), Chromium la da por abierta y la
+   * deja cerrada al terminar, así que se abre otra vez.
+   */
+  function closePort(input: MIDIInput): void {
+    input
+      .close()
+      .then(() => (attached === input ? input.open() : undefined))
+      // Un fallo al cerrar o abrir no afecta a la interfaz.
+      .catch(() => {})
   }
 
   /**

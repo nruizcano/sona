@@ -204,6 +204,22 @@ describe('createMidiConnectionStore', () => {
   })
 })
 
+it('al cambiar de pantalla, el piano se sigue oyendo aunque el cierre termine después (SONA-67)', async () => {
+  const access = createFakeMidiInputAccess([{ id: 'fp30x', name: 'FP-30X' }])
+  const store = createMidiConnectionStore(() => Promise.resolve(access))
+  store.subscribe(() => {})
+  await vi.waitFor(() => expect(store.getSnapshot().status).toBe('ready'))
+
+  const leave = store.messages.subscribe(() => {})
+  const listener = vi.fn()
+  leave()
+  store.messages.subscribe(listener)
+  // El cierre de la pantalla anterior termina ahora.
+  await new Promise((resolve) => setTimeout(resolve))
+  access.play('fp30x', [0x90, 60, 80])
+  expect(listener).toHaveBeenCalledTimes(1)
+})
+
 describe('createMidiConnectionStore: piano preferido entre sesiones (SONA-48)', () => {
   const FP30X = { id: 'fp30x', name: 'FP-30X' }
   const KBD = { id: 'kbd', name: 'Teclado USB' }
