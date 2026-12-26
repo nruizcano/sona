@@ -160,9 +160,11 @@ Como pianista, quiero ver mis notas en una cascada sobre el piano, como en Synth
 - CA3: Un color por mano, igual en la cascada y en el piano.
 - CA4: Las teclas pulsadas se iluminan.
 - CA5: No noto retraso visual al tocar.
-- CA6: Puedo elegir entre cascada simple y sin animación, y se recuerda.
+- CA6: Puedo elegir entre cascada simple, mágica y sin animación, y se recuerda.
 
 > **Hecho (2026-12-26, SONA-67),** salvo la caída en movimiento (CA2): en Reproducir, las notas esperan en pausa desde el compás del cursor y echan a andar con la reproducción (SONA-68). Lo que se toca aún no tiene mano (SONA-70): su color va del morado al cian, del grave al agudo (autora, 2026-12-26).
+>
+> **Cascada mágica (2026-12-26, SONA-81, opcional):** al tocar, salen de las teclas columnas de luz que se van curvando, con hebras irregulares, humo y chispas; más luz cuanto más fuerte se toca, y el humo sigue mientras el pedal mantiene la nota. Es solo decoración: con animaciones reducidas, alto contraste o al reproducir se ve la simple.
 
 ### H-043 Grabar con metrónomo
 Como arreglista, quiero grabar con metrónomo para que la partitura salga alineada al compás.

@@ -43,7 +43,9 @@ Uso:
   |---|---|
   | **Sin animación** | No se muestran notas cayendo ni subiendo. |
   | **Cascada simple** | Notas rectangulares, sin apenas decoración. Es la forma de la imagen 2, pero con los estilos de Sona. |
-  | **Cascada mágica** (nombre provisional) | Cuando la usuaria toca el piano y las notas suben. Lleva más decoración y efectos: forma de la imagen 2 con el estilo de la imagen 1. |
+  | **Cascada mágica** | Cuando la usuaria toca el piano y las notas suben. Lleva más decoración y efectos: forma de la imagen 2 con el estilo de la imagen 1. |
+
+  Hecha en SONA-81 (2026-12-26): de cada tecla sale una columna de luz de su color, con hebras irregulares casi blancas que rodean la barra, humo y un chorro de chispas claras. Nada sube recto: la columna se curva poco a poco y todo sigue su curva. La luz cae también sobre las teclas de alrededor, y al soltar la tecla la columna se despega y sube hasta arriba, donde se desvanece. Es más exagerada que la primera versión porque así lo pidió la autora, con tres imágenes de referencia (un anillo de fuego y dos cascadas con humo y chispas). Se ve en la página de muestra ("Mágica").
 
   La cascada mágica es **decorativa**: se apaga o pasa a la simple si se reducen las animaciones o se activa el alto contraste.
 
