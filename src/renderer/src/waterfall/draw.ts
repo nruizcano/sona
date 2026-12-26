@@ -9,6 +9,12 @@ export interface Size {
   readonly height: number
 }
 
+/** Decoración de la cascada mágica: por detrás y por delante de las barras. */
+export interface WaterfallEffects {
+  readonly behind: (ctx: CanvasRenderingContext2D, size: Size) => void
+  readonly front: (ctx: CanvasRenderingContext2D, size: Size) => void
+}
+
 /** Medidas del relleno de cada mano (`docs/musica/colores-musicales.md` §1.3). */
 const HATCHING = { outline: 2, width: 3, step: 8 }
 /** En alto contraste, más gruesos (§1.4). */
@@ -56,7 +62,8 @@ export function drawWaterfall(
   { width, height }: Size,
   { direction, time, notes, keys }: StageFrame,
   colors: StageColors,
-  bold = false
+  bold = false,
+  effects?: WaterfallEffects
 ): void {
   const { outline, width: stripeWidth, step } = bold ? BOLD_HATCHING : HATCHING
   ctx.globalAlpha = 1
@@ -69,6 +76,8 @@ export function drawWaterfall(
   for (const key of KEYBOARD.keys) {
     if (key.midi % 12 === 0) ctx.fillRect(Math.round(key.x * scale), 0, 1, height)
   }
+
+  effects?.behind(ctx, { width, height })
 
   const speed = waterfallSpeed(height)
   const yOf = (seconds: number): number =>
@@ -155,6 +164,7 @@ export function drawWaterfall(
       }
     }
   }
+  effects?.front(ctx, { width, height })
 }
 
 function drawKey(

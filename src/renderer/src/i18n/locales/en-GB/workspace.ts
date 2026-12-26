@@ -63,9 +63,14 @@ export const workspace = {
     mode: 'Waterfall',
     modes: {
       simple: 'Simple',
+      magic: 'Magic',
       none: 'No animation'
     },
     saveFailed: 'Your choice could not be saved. It will last until you close Sona.',
+    magicOff:
+      'With high contrast or reduced motion, the magic waterfall looks like the simple one.',
+    magicTooSlow:
+      'The magic waterfall is slow on this computer, so you now see the simple one. To try it again, choose Simple and then Magic.',
     rising: 'The notes you play rise from their keys',
     falling: 'The notes in the score fall towards their keys'
   },

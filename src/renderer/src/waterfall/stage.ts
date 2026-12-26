@@ -11,6 +11,8 @@ export interface StageNote {
   readonly start: number
   /** `null` mientras la tecla sigue pulsada. */
   readonly end: number | null
+  /** Fuerza de la pulsación (1–127). Solo en lo que se toca. */
+  readonly velocity?: number
 }
 
 export interface StageFrame {
@@ -21,6 +23,8 @@ export interface StageFrame {
   readonly notes: readonly StageNote[]
   /** Teclas iluminadas. */
   readonly keys: ReadonlyMap<number, KeyHand>
+  /** Teclas ya sueltas que el pedal mantiene sonando. */
+  readonly sustained?: ReadonlySet<number>
 }
 
 /** Qué se ve en cada momento. */

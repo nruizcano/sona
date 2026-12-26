@@ -8,7 +8,7 @@ import { HandLegend, Stage } from '../ui/Stage'
 import { KEYBOARD, soundingKeys, type StageNote, type StageScene } from '../waterfall/stage'
 import { createStageRenderer } from '../waterfall/stageRenderer'
 
-const DEMOS = ['up', 'down', 'full'] as const
+const DEMOS = ['up', 'magic', 'magicFast', 'down', 'full'] as const
 type Demo = (typeof DEMOS)[number]
 
 const LOOP_SECONDS = 8
@@ -25,42 +25,72 @@ function pattern(demo: Demo): StageNote[] {
       })
     ).flat()
   }
+  if (demo === 'magicFast') {
+    // La prueba de destellos (ADR 0014 D13): un trino de 10 notas por segundo y,
+    // cada segundo, un acorde muy fuerte de 10 notas.
+    const trill = Array.from({ length: LOOP_SECONDS * 10 }, (_, index): StageNote => {
+      const start = index / 10
+      return { midi: 72 + (index % 2), hand: 'none', start, end: start + 0.08, velocity: 100 }
+    })
+    const chords = Array.from({ length: LOOP_SECONDS }, (_, start) =>
+      [36, 43, 48, 52, 55, 60, 64, 67, 76, 79].map((midi): StageNote => ({
+        midi,
+        hand: 'none',
+        start,
+        end: start + 0.4,
+        velocity: 127
+      }))
+    ).flat()
+    return [...trill, ...chords]
+  }
   const chords = [48, 45, 41, 43]
   return chords.flatMap((root, chord) => {
     const at = chord * 2
-    const bass: StageNote = { midi: root - 12, hand: 'left', start: at, end: at + 1.9 }
+    const bass: StageNote = {
+      midi: root - 12,
+      hand: demo === 'magic' ? 'none' : 'left',
+      start: at,
+      end: at + 1.9
+    }
     const melody = [12, 16, 19, 18, 19, 24, 19, 16].map((step, index): StageNote => ({
       midi: root + step,
       // En directo aún no hay reparto entre manos.
-      hand: demo === 'up' && index % 4 === 3 ? 'none' : 'right',
+      hand: demo === 'magic' || (demo === 'up' && index % 4 === 3) ? 'none' : 'right',
       start: at + index / 4,
-      end: at + index / 4 + 0.22
+      end: at + index / 4 + 0.22,
+      velocity: 50 + index * 10
     }))
     return [bass, ...melody]
   })
 }
 
 function demoScene(demo: Demo): StageScene {
-  const notes = [-LOOP_SECONDS, 0, LOOP_SECONDS].flatMap((shift) =>
-    pattern(demo).map((note) => ({
-      ...note,
-      start: note.start + shift,
-      end: (note.end ?? 0) + shift
-    }))
-  )
-  const direction = demo === 'up' ? 'up' : 'down'
+  const loop = pattern(demo)
+  const falling = demo === 'down' || demo === 'full'
+  // El tiempo no vuelve atrás: cada vuelta trae sus notas.
+  let turn = -1
+  let notes: (StageNote & { end: number })[] = []
   return {
-    frame: (now) => {
-      const time = now % LOOP_SECONDS
+    frame: (time) => {
+      const current = Math.floor(time / LOOP_SECONDS)
+      if (current !== turn) {
+        turn = current
+        notes = [turn - 1, turn, turn + 1].flatMap((index) =>
+          loop.map((note) => ({
+            ...note,
+            start: note.start + index * LOOP_SECONDS,
+            end: (note.end ?? 0) + index * LOOP_SECONDS
+          }))
+        )
+      }
       return {
-        direction,
+        direction: falling ? 'down' : 'up',
         time,
-        notes:
-          direction === 'down'
-            ? notes
-            : notes
-                .filter(({ start }) => start <= time)
-                .map((note) => (note.end > time ? { ...note, end: null } : note)),
+        notes: falling
+          ? notes
+          : notes
+              .filter(({ start }) => start <= time)
+              .map((note) => (note.end > time ? { ...note, end: null } : note)),
         keys: soundingKeys(notes, time)
       }
     },
@@ -88,6 +118,7 @@ export function WaterfallSample(): React.JSX.Element {
       scene: demoScene(demo),
       colors,
       bold: highContrast,
+      magic: demo.startsWith('magic') && colors.fx.intensity > 0 ? { onSlow: () => {} } : null,
       onDraw: (milliseconds) => {
         samples.push(milliseconds)
         if (samples.length < MEASURED_FRAMES) return

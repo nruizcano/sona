@@ -3,13 +3,16 @@ import * as z from 'zod'
 /**
  * Ajustes del espacio de trabajo (P4, SONA-67). `main` los guarda en `settings`.
  *
- * | Clave (`settings`)        | Campo           | Valores            | Por defecto |
- * |---------------------------|-----------------|--------------------|-------------|
- * | `workspace.waterfallMode` | `waterfallMode` | `simple` \| `none` | `simple`    |
+ * | Clave (`settings`)        | Campo           | Valores                       | Por defecto |
+ * |---------------------------|-----------------|-------------------------------|-------------|
+ * | `workspace.waterfallMode` | `waterfallMode` | `simple` \| `magic` \| `none` | `simple`    |
  */
 
-/** Cascada elegida (ADR 0014 D13): `none` deja solo el teclado iluminado. */
-export const WATERFALL_MODES = ['simple', 'none'] as const
+/**
+ * Cascada elegida (ADR 0014 D13). `magic` añade halos, humo y chispas a lo que se
+ * toca (SONA-81); `none` deja solo el teclado iluminado.
+ */
+export const WATERFALL_MODES = ['simple', 'magic', 'none'] as const
 export type WaterfallMode = (typeof WATERFALL_MODES)[number]
 
 export const WorkspaceSettingsSchema = z.object({ waterfallMode: z.enum(WATERFALL_MODES) })

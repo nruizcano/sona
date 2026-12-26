@@ -1,6 +1,9 @@
 import type { KeyHand } from '../piano/keyColor'
 import type { StageColors } from '../theme/colors'
 import { drawKeyboard, drawWaterfall, type Size } from './draw'
+import { createMagicPainter } from './drawMagic'
+import { createMagic } from './magic'
+import { createPace } from './pace'
 import type { StageScene } from './stage'
 
 export interface StageRendererOptions {
@@ -11,6 +14,8 @@ export interface StageRendererOptions {
   colors: StageColors
   /** Alto contraste: trazos más gruesos. */
   bold: boolean
+  /** Cascada mágica. `onSlow`: el equipo no llega y conviene pasar a la simple. */
+  magic?: { readonly onSlow: () => void } | null
   /** Lo que ha tardado en dibujar cada fotograma, en ms (página de muestra). */
   onDraw?: (milliseconds: number) => void
 }
@@ -55,10 +60,15 @@ export function createStageRenderer({
   scene,
   colors,
   bold,
+  magic: magicOptions,
   onDraw
 }: StageRendererOptions): StageRenderer {
   let request = 0
   let drawnKeys: ReadonlyMap<number, KeyHand> | null = null
+  const magic = magicOptions && waterfall ? createMagic() : null
+  const painter = magic && createMagicPainter(magic, colors)
+  const pace = createPace()
+  let spilled = false
 
   const draw = (): void => {
     request = 0
@@ -68,15 +78,28 @@ export function createStageRenderer({
     const frame = scene.frame(now)
 
     const fall = waterfall && prepare(waterfall)
-    if (fall) drawWaterfall(fall.ctx, fall.size, frame, colors, bold)
+    magic?.step(frame)
+    if (fall) drawWaterfall(fall.ctx, fall.size, frame, colors, bold, painter?.effects(frame))
 
     const piano = prepare(keyboard)
-    if (piano && (piano.resized || !drawnKeys || !sameKeys(drawnKeys, frame.keys))) {
+    // La luz de la mágica también cae sobre las teclas; al apagarse, se limpia.
+    const spills = painter?.lit() ?? false
+    if (
+      piano &&
+      (spills || spilled || piano.resized || !drawnKeys || !sameKeys(drawnKeys, frame.keys))
+    ) {
       drawKeyboard(piano.ctx, piano.size, frame.keys, colors)
+      if (spills) painter?.spill(piano.ctx, piano.size)
       drawnKeys = frame.keys
+      spilled = spills
     }
     onDraw?.(performance.now() - started)
-    if ((fall || piano) && scene.moving(now)) invalidate()
+    if ((fall || piano) && (scene.moving(now) || magic?.active())) invalidate()
+    if (magic && magicOptions) {
+      const state = pace(now)
+      magic.setReduced(state !== 'ok')
+      if (state === 'stop') magicOptions.onSlow()
+    }
   }
 
   const invalidate = (): void => {

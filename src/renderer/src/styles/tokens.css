@@ -125,9 +125,7 @@
   --sona-fx-glow-7: var(--sona-palette-9);
   --sona-fx-glow-8: var(--sona-palette-10);
   --sona-fx-spark: var(--sona-palette-10);
-  /* provisional: tamaños e intensidad, a ajustar por la autora en el ticket de la cascada */
-  --sona-fx-glow-radius: 1.5rem;
-  --sona-fx-trail-length: 3rem;
+  /* 0–1. Los tamaños los pone el dibujo, a escala de las teclas (SONA-81). */
   --sona-fx-intensity: 1;
 
   /* ── Tipografía ──────────────────────────────────────────────────────────── */

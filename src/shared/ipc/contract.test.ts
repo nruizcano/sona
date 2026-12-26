@@ -1463,12 +1463,16 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
   'workspace:getSettings': {
     validInputs: [undefined],
     invalidInputs: [null, {}],
-    validOutputs: [{ waterfallMode: 'simple' }, { waterfallMode: 'none' }],
-    invalidOutputs: [undefined, null, {}, { waterfallMode: 'magic' }]
+    validOutputs: [
+      { waterfallMode: 'simple' },
+      { waterfallMode: 'magic' },
+      { waterfallMode: 'none' }
+    ],
+    invalidOutputs: [undefined, null, {}, { waterfallMode: 'otra' }]
   },
   'workspace:setSettings': {
     validInputs: [{}, { waterfallMode: 'none' }],
-    invalidInputs: [undefined, null, { waterfallMode: 'magic' }, { mode: 'none' }],
+    invalidInputs: [undefined, null, { waterfallMode: 'otra' }, { mode: 'none' }],
     validOutputs: [{ waterfallMode: 'none' }],
     invalidOutputs: [undefined, {}, { waterfallMode: null }]
   }
