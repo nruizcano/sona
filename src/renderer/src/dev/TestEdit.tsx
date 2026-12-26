@@ -4,8 +4,8 @@ import { useDocument } from '../stores/documentStore'
 import { Button } from '../ui/Button'
 
 /**
- * **Solo en desarrollo**: sube el tempo un punto, para probar el guardado
- * mientras no se pueden editar notas (SONA-61). Se quita con la edición (SONA-63).
+ * **Solo en desarrollo**: sube el tempo un punto, para probar el guardado y
+ * deshacer mientras no se pueden editar notas (SONA-61 y SONA-62). Se quita con la edición (SONA-63).
  */
 export function TestEdit(): React.JSX.Element {
   const { t } = useTranslation('uiCatalog')
@@ -14,7 +14,7 @@ export function TestEdit(): React.JSX.Element {
     <Button
       variant="quiet"
       onClick={() =>
-        commit(({ measures: [first] }) => {
+        commit('tempo', ({ measures: [first] }) => {
           if (first?.tempo && first.tempo.bpm < MAX_TEMPO_BPM) first.tempo.bpm += 1
         })
       }

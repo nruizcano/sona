@@ -229,6 +229,8 @@ Como arreglista, quiero deshacer y rehacer cualquier cambio para experimentar si
 - CA2: Los botones están visibles en la barra.
 - CA3: El historial de deshacer dura mientras el arreglo está abierto y **se borra al cerrarlo**. El trabajo guardado no se pierde.
 
+> **Hecho para la partitura (2026-12-26, SONA-62).** Las ediciones, las grabaciones, las importaciones y los borradores entran en el historial con sus tickets.
+
 ### H-050 Reproducir
 Como arreglista, quiero escuchar el arreglo con un cursor.
 - CA1: Reproduce desde el cursor con sonido de piano.

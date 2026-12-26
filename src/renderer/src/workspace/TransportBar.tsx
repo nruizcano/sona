@@ -6,6 +6,7 @@ import { AccessibleLabel } from '../ui/AccessibleLabel'
 import { useEditorUi } from '../stores/editorUiStore'
 import { Button } from '../ui/Button'
 import { ChevronLeft, ChevronRight } from '../ui/icons'
+import { HistoryButtons } from './HistoryButtons'
 
 /**
  * Barra de transporte: dónde está el cursor y qué compás y tempo rigen ahí. Sus
@@ -76,6 +77,7 @@ export function TransportBar({ view }: { view: ScoreView }): React.JSX.Element {
           spoken={t('transport.tempo', { tempo: music.tempo(tempo, 'text') })}
         />
       </p>
+      <HistoryButtons />
       <p role="status" className="sr-only">
         {announcement}
       </p>

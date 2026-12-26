@@ -332,6 +332,13 @@ commit(label: string, recipe: (draft: ScoreDocument) => void): void
 - Aceptar un borrador = una operación (`acceptDraft`) que sustituye el contenido de los compases del rango y quita el borrador de `drafts`. Descartar = quitarlo de `drafts`. Al deshacer, los parches inversos devuelven el contenido y el borrador. Como las tomas son inmutables, nada se pierde.
 - **Borrador huérfano:** si se borra el compás ancla, el borrador queda pendiente con la marca "sin posición" en la lista de borradores y solo se puede descartar (o volver con deshacer).
 
+> **Precisión (2026-12-26, SONA-62).** Código: `stores/documentStore.ts` y `workspace/HistoryButtons.tsx`.
+>
+> - `label` es una clave (`EditLabel`), no un texto: se traduce al anunciar qué se ha deshecho. Cada edición nueva añade la suya a `edits`, en el catálogo `workspace`.
+> - Los cambios que se hacen a la vez van en un solo `commit`. Las transacciones son para los que se reparten en el tiempo, como arrastrar una nota.
+> - Deshacer con una transacción abierta la cierra y la deshace entera.
+> - Deshacer y rehacer cambian la partitura, así que también se guardan solos.
+
 ### D5. Guardado automático (H-051)
 
 - Tras cada `commit`, el renderer programa un guardado con *debounce* de **1 s**, y fuerza el guardado al cambiar de modo, al perder el foco la ventana, al cerrar el arreglo y en `beforeunload`.
@@ -341,7 +348,7 @@ commit(label: string, recipe: (draft: ScoreDocument) => void): void
 
 > **Precisión (2026-12-25, SONA-61).** Código: `stores/documentStore.ts` y `workspace/SaveGuard.tsx`. Immer va en `devDependencies`: solo la usa el renderer.
 >
-> - `commit(recipe)` aplica la receta con `produce`. La etiqueta, los parches y las transacciones de D4 llegan con deshacer y rehacer (SONA-62).
+> - `commit(recipe)` aplica la receta con `produce`. Desde SONA-62 usa `produceWithPatches` y recibe también la etiqueta (D4).
 > - Los guardados van de uno en uno. Lo que cambie mientras se escribe se guarda a continuación, con la revisión nueva.
 > - Al salir del arreglo se guarda antes de cambiar de pantalla. Al cerrar la ventana, `beforeunload` cancela el cierre, guarda y la cierra. Si el guardado falla, la ventana se queda abierta con el aviso, y cerrarla otra vez sí la cierra.
 > - Con `CONFLICT` no se recarga solo, para no perder lo que está en pantalla: la autora decide si abre la versión guardada.

@@ -43,6 +43,21 @@ export const workspace = {
     time: 'Compás de {{beats, number}} por {{beatType, number}}',
     tempo: 'Tempo: {{tempo}}'
   },
+  history: {
+    label: 'Historial',
+    // Nombre del botón y texto de ayuda, con su atajo.
+    undo: 'Deshacer (Ctrl+Z)',
+    redo: 'Rehacer (Ctrl+Y)',
+    // Para lectores de pantalla. `edit` es uno de `edits`.
+    undoDone: 'Deshecho: {{edit}}',
+    redoDone: 'Rehecho: {{edit}}',
+    undoNothing: 'No hay nada que deshacer',
+    redoNothing: 'No hay nada que rehacer'
+  },
+  // Qué cambia cada paso del historial.
+  edits: {
+    tempo: 'cambio de tempo'
+  },
   zones: {
     score: 'Partitura',
     waterfall: 'Cascada',

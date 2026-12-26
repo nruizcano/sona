@@ -195,14 +195,56 @@ describe('espacio de trabajo (SONA-60)', () => {
     )
   })
 
-  describe('guardado automático (SONA-61)', () => {
-    const edit = (): void =>
-      act(() =>
-        documentStore.getState().commit(({ measures }) => {
-          measures[0]!.tempo!.bpm += 1
-        })
-      )
+  const edit = (): void =>
+    act(() =>
+      documentStore.getState().commit('tempo', ({ measures }) => {
+        measures[0]!.tempo!.bpm += 1
+      })
+    )
 
+  it('deshace y rehace con los botones y con el teclado, y lo anuncia (SONA-62)', async () => {
+    const { user, container } = await open()
+    const undo = screen.getByRole('button', { name: 'Deshacer (Ctrl+Z)' })
+    const redo = screen.getByRole('button', { name: 'Rehacer (Ctrl+Y)' })
+    const steps = (): [number, number] => {
+      const { past, future } = documentStore.getState()
+      return [past.length, future.length]
+    }
+    const status = { selector: '[role=status] *' }
+    expect(undo).toHaveAttribute('aria-disabled', 'true')
+    expect(redo).toHaveAttribute('aria-disabled', 'true')
+    edit()
+    edit()
+    expect(undo).toHaveAttribute('aria-disabled', 'false')
+
+    await user.click(undo)
+    const first = screen.getByText('Deshecho: cambio de tempo', status)
+    await user.keyboard('{Control>}z{/Control}')
+    expect(steps()).toEqual([0, 2])
+    // Es otro nodo: el segundo anuncio, igual, también se lee.
+    expect(screen.getByText('Deshecho: cambio de tempo', status)).not.toBe(first)
+    expect(undo).toHaveFocus()
+    await expectNoAxeViolations(container)
+    await user.keyboard('{Control>}z{/Control}')
+    expect(screen.getByText('No hay nada que deshacer', status)).toBeInTheDocument()
+
+    await user.keyboard('{Control>}y{/Control}')
+    expect(screen.getByText('Rehecho: cambio de tempo', status)).toBeInTheDocument()
+    await user.keyboard('{Control>}{Shift>}Z{/Shift}{/Control}')
+    expect(steps()).toEqual([2, 0])
+    expect(redo).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('en un campo de texto, Ctrl+Z no toca la partitura', async () => {
+    await open()
+    edit()
+    const input = document.body.appendChild(document.createElement('input'))
+    fireEvent.keyDown(input, { key: 'z', ctrlKey: true })
+    input.remove()
+    expect(documentStore.getState().past).toHaveLength(1)
+  })
+
+  describe('guardado automático (SONA-61)', () => {
     it('dice «Guardando…» y «Guardado», y solo anuncia el final', async () => {
       const { user } = await open()
       expect(screen.getByText('Guardado')).not.toHaveAttribute('role')
