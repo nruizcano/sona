@@ -184,7 +184,7 @@ flowchart LR
   - Al seleccionarla: vista previa en la partitura, escuchar, **Aceptar** (sustituye el rango) o **Descartar**. Las dos se pueden deshacer.
   - Puede haber varios borradores por rango. Se guardan entre sesiones y no se exportan.
   - Durante la vista previa, los sistemas pueden recolocarse, y vuelven a su sitio al salir.
-- **Deshacer:** el historial dura mientras el arreglo está abierto y se borra al cerrarlo.
+- **Deshacer (SONA-62):** el historial guarda los últimos 200 pasos mientras el arreglo está abierto y se borra al cerrarlo. Los botones están en la barra, en los tres modos. Atajos: **Ctrl+Z** para deshacer y **Ctrl+Y** o **Ctrl+Mayús+Z** para rehacer; en un campo de texto deshacen lo escrito. El lector de pantalla dice qué se ha deshecho o rehecho.
 - **Tresillos importados:** se dibujan, se reproducen y se exportan. En el MVP solo se pueden borrar o sustituir como grupo entero.
 - **Edición con ratón:**
   - Seleccionar una nota, un acorde o un rango.
