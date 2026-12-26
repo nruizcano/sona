@@ -170,6 +170,7 @@ flowchart LR
   - En Tocar/Grabar cabe un sistema entero de la partitura; en Editar, la cascada y el piano se ocultan.
   - La barra lateral se pliega a mano, solo en esta pantalla.
 - **Guardado (SONA-61):** la partitura se guarda sola. Junto al enlace a la ficha se lee "Guardado" o "Sin guardar"; mientras se guarda hay un anillo de luz ("Guardando…" con "Reducir animaciones" o alto contraste). Si no se puede guardar, un aviso deja volver a intentarlo, y salir pide confirmación.
+- **Cascada (SONA-67):** encima lleva el selector **Simple** / **Sin animación** y la leyenda de las manos. Sin animación, su sitio pasa a la partitura y solo se iluminan las teclas. Lo tocado, que aún no tiene mano (SONA-70), va del morado al cian, del grave al agudo; igual en Ajustes › Piano. En Reproducir se ven, en pausa, las notas que vienen desde el compás del cursor.
 - **Colores:** un color por mano en la cascada y en el piano. Las voces de una misma mano se distinguen en la partitura por la dirección de las plicas.
 - **Grabación MIDI:**
   - **Con metrónomo:** pre-conteo y grabación desde el compás del cursor.

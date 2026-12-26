@@ -126,6 +126,17 @@ Reglas de dibujo de voces (H-053):
 > - En Tocar/Grabar la partitura mide 320 px: un sistema entero al tamaño normal. Un sistema muy alto se desplaza.
 > - La lectura del arreglo está en `useOpenArrangement`; pasará al `documentStore` con el guardado (SONA-61).
 
+> **Precisión (2026-12-26, SONA-67).** Código: `src/renderer/src/waterfall/`, `workspace/WorkspaceStage.tsx` y `src/shared/domain/timeline.ts`.
+>
+> - `draw.ts` dibuja a partir de un `StageFrame` (sentido, instante, notas y teclas) y no sabe de dónde sale: sirve para lo tocado, la reproducción y el vídeo.
+> - `stageRenderer.ts` tiene el único bucle. Solo corre mientras algo se mueve.
+> - `hotState` son, por ahora, las `LiveNotes` de `scenes.ts`. La longitud es lo que se mantiene la tecla, sin contar el pedal.
+> - `ScoreTimeline` solo pasa de posición a segundos. El camino contrario se añade con la reproducción (SONA-68), que es quien lo necesita.
+> - La cascada elegida se guarda en `settings` (`workspace.waterfallMode`) por el dominio IPC `workspace`.
+> - Medido a 2560 px de ancho, con las 88 teclas sonando y unas 700 notas: 8,5 ms entre fotogramas (mediana) y 16,8 ms como mucho. Del mensaje MIDI al fotograma, unos 4 ms en una pantalla de 240 Hz. Se repite en la página de muestra.
+> - `clip()` en cada barra rayada era lo más lento: las rayas se calculan ya cortadas.
+> - Al cambiar de pantalla, una deja de escuchar el piano y otra empieza. Chromium cierra el puerto más tarde y lo dejaba cerrado: `midi/connection.ts` lo abre otra vez si alguien sigue escuchando.
+
 ### D5. Spike S1 de la partitura (al empezar M2, 3–4 días, `front`)
 
 Objetivo: confirmar con VexFlow 5.11 lo que más riesgo tiene antes de construir la edición. **Criterios de salida:**
