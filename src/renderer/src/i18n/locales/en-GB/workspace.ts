@@ -41,6 +41,18 @@ export const workspace = {
     time: 'Time signature {{beats, number}} {{beatType, number}}',
     tempo: 'Tempo: {{tempo}}'
   },
+  history: {
+    label: 'History',
+    undo: 'Undo (Ctrl+Z)',
+    redo: 'Redo (Ctrl+Y)',
+    undoDone: 'Undone: {{edit}}',
+    redoDone: 'Redone: {{edit}}',
+    undoNothing: 'Nothing to undo',
+    redoNothing: 'Nothing to redo'
+  },
+  edits: {
+    tempo: 'tempo change'
+  },
   zones: {
     score: 'Score',
     waterfall: 'Waterfall',

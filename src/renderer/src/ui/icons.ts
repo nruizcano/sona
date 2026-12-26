@@ -22,10 +22,12 @@ export {
   Pencil,
   Piano,
   Plus,
+  Redo2,
   RefreshCw,
   Settings,
   Sparkles,
   Trash2,
+  Undo2,
   Unplug,
   X
 } from 'lucide-react'
