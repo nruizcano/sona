@@ -67,9 +67,11 @@ class FakeMidiInput extends EventTarget {
     return Promise.resolve(this)
   }
 
-  close(): Promise<this> {
+  /** Como en Chromium, no se cierra en el acto, aunque se vuelva a escuchar antes. */
+  async close(): Promise<this> {
+    await Promise.resolve()
     this.connection = 'closed'
-    return Promise.resolve(this)
+    return this
   }
 }
 
@@ -129,7 +131,8 @@ export function createFakeMidiInputAccess(
     },
     play(id, data, timeStamp = performance.now()) {
       const port = ports.get(id)
-      if (!port || port.state !== 'connected') return
+      // Con el puerto cerrado no llegan mensajes, aunque haya oyentes.
+      if (port?.state !== 'connected' || port.connection !== 'open') return
       port.dispatchEvent(midiMessageEvent(data, timeStamp))
     },
     messageListenerCount(id) {

@@ -216,11 +216,21 @@ export const uiCatalog = {
   },
   stage: {
     title: 'Stage: waterfall and keyboard',
-    text: 'Always dark, also in the light theme. The waterfall will be drawn in its own ticket; only its colours are here.',
+    text: 'Always dark, also in the light theme. Colours first, then the waterfall in motion.',
     noHand: 'no hand',
     keys: 'Pressed keys (with the ink mark at the bottom)',
     keyboard: 'Keyboard (as in Settings › Piano): LH hatched, RH solid and no hand',
     glows: 'Magic waterfall glows, from low to high'
+  },
+  waterfall: {
+    title: 'Waterfall in motion',
+    text: 'It moves until you press the button again. To reach 60 frames per second, each one must be drawn in under 16.7 ms.',
+    demos: {
+      up: 'Rising notes',
+      down: 'Falling notes',
+      full: 'The whole keyboard sounding'
+    },
+    times: 'Drawing each frame: {{median}} ms typical, {{worst}} ms slowest.'
   },
   contrast: {
     title: 'Token contrast',

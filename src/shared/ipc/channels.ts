@@ -96,6 +96,11 @@ export const IPC_CHANNELS = {
   midi: {
     getPreferredInput: 'midi:getPreferredInput',
     setPreferredInput: 'midi:setPreferredInput'
+  },
+  // Ajustes del espacio de trabajo (SONA-67, P4).
+  workspace: {
+    getSettings: 'workspace:getSettings',
+    setSettings: 'workspace:setSettings'
   }
 } as const satisfies ChannelMap
 

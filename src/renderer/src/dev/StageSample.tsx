@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMusicFormatter } from '../i18n/useMusicFormatter'
-import { PianoKeyboard, type KeyHand } from '../piano/PianoKeyboard'
+import type { KeyHand } from '../piano/keyColor'
+import { PianoKeyboard } from '../piano/PianoKeyboard'
 import { useThemeColors } from '../theme/colors'
 import { HandLegend, Stage } from '../ui/Stage'
 
@@ -33,8 +34,8 @@ const SAMPLE_KEYS = new Map<number, KeyHand>([
 const FX_GLOWS = Array.from({ length: 8 }, (_, i) => `var(--sona-fx-glow-${i + 1})`)
 
 /**
- * Colores del escenario (U2, U4, U5) en HTML. La cascada y el teclado reales
- * se dibujan en Canvas en su ticket; esto solo sirve para revisar los colores.
+ * Colores del escenario (U2, U4, U5) en HTML. La cascada de P4, que
+ * se dibuja en Canvas, está en `WaterfallSample`.
  */
 export function StageSample(): React.JSX.Element {
   const { t } = useTranslation('uiCatalog')

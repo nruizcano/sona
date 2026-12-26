@@ -25,6 +25,7 @@ import { Gallery } from './Gallery'
 import { LoaderSample } from './LoaderSample'
 import { ManualChecks } from './ManualChecks'
 import { StageSample } from './StageSample'
+import { WaterfallSample } from './WaterfallSample'
 
 /**
  * Selectores locales de apariencia e idioma (D7): cambian los `data-*` de
@@ -224,6 +225,7 @@ function CatalogContent({
       <Section title={t('stage.title')}>
         <p>{t('stage.text')}</p>
         <StageSample />
+        <WaterfallSample />
       </Section>
 
       <Section title={t('contrast.title')}>

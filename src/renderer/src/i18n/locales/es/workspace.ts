@@ -64,6 +64,17 @@ export const workspace = {
     piano: 'Piano',
     keyboard: 'Teclado de 88 teclas'
   },
+  waterfall: {
+    mode: 'Cascada',
+    modes: {
+      simple: 'Simple',
+      // Solo se iluminan las teclas.
+      none: 'Sin animación'
+    },
+    saveFailed: 'No se ha podido guardar tu elección. Vale hasta que cierres Sona.',
+    rising: 'Las notas que tocas suben desde sus teclas',
+    falling: 'Las notas de la partitura caen hacia sus teclas'
+  },
   // Partitura sin notas: qué se puede hacer en cada modo.
   empty: {
     play: 'La partitura está vacía. Lo que grabes con el piano aparecerá en ella.',

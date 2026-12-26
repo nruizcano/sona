@@ -75,7 +75,15 @@ describe('SonaApi', () => {
 
   it('solo tiene los dominios del contrato', () => {
     expectTypeOf<keyof SonaApi>().toEqualTypeOf<
-      'app' | 'i18n' | 'appearance' | 'ai' | 'arrangements' | 'songs' | 'backups' | 'midi'
+      | 'app'
+      | 'i18n'
+      | 'appearance'
+      | 'ai'
+      | 'arrangements'
+      | 'songs'
+      | 'backups'
+      | 'midi'
+      | 'workspace'
     >()
     expectTypeOf<keyof SonaApi['app']>().toEqualTypeOf<'getVersion'>()
     expectTypeOf<keyof SonaApi['i18n']>().toEqualTypeOf<'getSettings' | 'setSettings'>()
@@ -116,6 +124,7 @@ describe('SonaApi', () => {
     >()
     expectTypeOf<keyof SonaApi['backups']>().toEqualTypeOf<'list' | 'restore' | 'openFolder'>()
     expectTypeOf<keyof SonaApi['midi']>().toEqualTypeOf<'getPreferredInput' | 'setPreferredInput'>()
+    expectTypeOf<keyof SonaApi['workspace']>().toEqualTypeOf<'getSettings' | 'setSettings'>()
   })
 
   it('midi (SONA-48): piano preferido; null = ninguno', () => {

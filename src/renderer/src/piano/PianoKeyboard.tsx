@@ -1,11 +1,8 @@
 import { clsx } from 'clsx'
 import { useId } from 'react'
-import type { Hand } from '@shared/music/format'
 import type { StageColors } from '../theme/colors'
+import { keyColor, type KeyHand } from './keyColor'
 import { layoutKeyboard, PIANO_HIGHEST, PIANO_LOWEST, type KeyGeometry } from './keyboardLayout'
-
-/** Mano de una tecla activa; `none` si aún no tiene mano (p. ej. lo que se toca en Ajustes). */
-export type KeyHand = Hand | 'none'
 
 /** Rótulo bajo una tecla (p. ej. "Do4" en el do central). */
 export interface KeyboardLabel {
@@ -38,8 +35,8 @@ const BAND = 2
  * usa `StageColors`, así que no puede usar el acento ni otros colores de la
  * interfaz (U6).
  *
- * Tecla activa (ADR 0014 D4 y U4): se rellena con el color de su mano y lleva
- * una marca inferior en tinta (`key-black` en la blanca, `key-white` en la
+ * Tecla activa (ADR 0014 D4 y U4): se rellena con el color de su mano (sin
+ * mano, el de su altura: `keyColor`) y lleva una marca inferior en tinta (`key-black` en la blanca, `key-white` en la
  * negra), sólida para la MD y sin mano, rayada para la MI. No hay animaciones:
  * se enciende y se apaga al instante, también sin "Reducir animaciones".
  *
@@ -62,9 +59,6 @@ export function PianoKeyboard({
   const patternBase = `piano-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const hatchOnWhite = `${patternBase}-hatch-white`
   const hatchOnBlack = `${patternBase}-hatch-black`
-
-  const handColor = (hand: KeyHand): string =>
-    hand === 'right' ? colors.handRight : hand === 'left' ? colors.handLeft : colors.handNone
 
   const renderKey = (key: KeyGeometry): React.JSX.Element => {
     const hand = active.get(key.midi)
@@ -92,7 +86,7 @@ export function PianoKeyboard({
               y={0}
               width={key.width - 2}
               height={markY - BAND}
-              fill={handColor(hand)}
+              fill={keyColor(hand, key.midi, colors)}
             />
             <rect
               x={key.x + 1}

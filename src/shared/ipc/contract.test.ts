@@ -1459,6 +1459,18 @@ const fixtures: { [C in IpcChannel]: ChannelFixtures<C> } = {
     ],
     validOutputs: [null, PIANO_INPUT],
     invalidOutputs: [undefined, {}, { id: '', name: 'Roland' }, { input: PIANO_INPUT }]
+  },
+  'workspace:getSettings': {
+    validInputs: [undefined],
+    invalidInputs: [null, {}],
+    validOutputs: [{ waterfallMode: 'simple' }, { waterfallMode: 'none' }],
+    invalidOutputs: [undefined, null, {}, { waterfallMode: 'magic' }]
+  },
+  'workspace:setSettings': {
+    validInputs: [{}, { waterfallMode: 'none' }],
+    invalidInputs: [undefined, null, { waterfallMode: 'magic' }, { mode: 'none' }],
+    validOutputs: [{ waterfallMode: 'none' }],
+    invalidOutputs: [undefined, {}, { waterfallMode: null }]
   }
 }
 

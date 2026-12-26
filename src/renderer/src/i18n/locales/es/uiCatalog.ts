@@ -218,11 +218,21 @@ export const uiCatalog = {
   },
   stage: {
     title: 'Escenario: cascada y teclado',
-    text: 'Siempre oscuro, también en el tema claro. La cascada se dibujará en su ticket; aquí solo están sus colores.',
+    text: 'Siempre oscuro, también en el tema claro. Primero, los colores; debajo, la cascada en marcha.',
     noHand: 'sin mano',
     keys: 'Teclas pulsadas (con la marca inferior en tinta)',
     keyboard: 'Teclado (el de Ajustes › Piano): MI rayada, MD sólida y sin mano',
     glows: 'Halos de la cascada mágica, del grave al agudo'
+  },
+  waterfall: {
+    title: 'Cascada en marcha',
+    text: 'Se mueve hasta que vuelvas a pulsar el botón. Para ir a 60 imágenes por segundo, cada una tiene que dibujarse en menos de 16,7 ms.',
+    demos: {
+      up: 'Notas que suben',
+      down: 'Notas que caen',
+      full: 'Todo el teclado sonando'
+    },
+    times: 'Dibujar cada imagen: {{median}} ms lo normal, {{worst}} ms la más lenta.'
   },
   contrast: {
     title: 'Contrastes de los tokens',
