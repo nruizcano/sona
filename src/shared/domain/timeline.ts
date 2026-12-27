@@ -9,6 +9,15 @@ export interface ScoreTimeline {
   readonly duration: number
   /** Segundo de una posición, en redondas desde el principio (como `PlaybackNote.start`). */
   readonly toSeconds: (position: Fraction) => number
+  /** Lo contrario: qué suena en ese segundo. Fuera de la partitura, su principio o su final. */
+  readonly toPosition: (seconds: number) => TimelinePosition
+}
+
+/** Un punto de la partitura visto desde el reloj: por eso no es una fracción exacta. */
+export interface TimelinePosition {
+  readonly measureIndex: number
+  /** Redondas desde el principio del compás. */
+  readonly offset: number
 }
 
 const toNumber = ({ n, d }: Fraction): number => n / d
@@ -33,6 +42,16 @@ export function createTimeline(measures: readonly Measure[]): ScoreTimeline {
       const span = spans.findLast((candidate) => compare(candidate.position, at) <= 0)
       if (!span) throw new RangeError(`Posición no válida: ${at.n}/${at.d}`)
       return span.seconds + toNumber(subtract(at, span.position)) * span.rate
+    },
+    toPosition: (at) => {
+      const measureIndex = Math.max(
+        0,
+        spans.findLastIndex((span) => span.seconds <= at)
+      )
+      const span = spans[measureIndex]
+      if (!span) return { measureIndex, offset: 0 }
+      const until = Math.max(span.seconds, Math.min(at, seconds))
+      return { measureIndex, offset: (until - span.seconds) / span.rate }
     }
   }
 }

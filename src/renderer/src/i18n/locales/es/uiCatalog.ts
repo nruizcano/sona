@@ -5,6 +5,7 @@
 export const uiCatalog = {
   // Botón del espacio de trabajo para probar el guardado (SONA-61).
   testEdit: 'Subir el tempo (prueba)',
+  testNotes: 'Poner notas de ejemplo (prueba)',
   title: 'Página de muestra de la interfaz',
   intro:
     'Solo en desarrollo. Los controles de apariencia cambian esta ventana de forma local: no tocan los ajustes guardados.',

@@ -29,3 +29,16 @@ it('en 6/8 el pulso es la negra con puntillo, y la anacrusa dura lo suyo', () =>
   measures[0]!.pickup = fraction(3, 8)
   expect(createTimeline(measures).measureStarts).toEqual([0, 1, 3])
 })
+
+it('dice en qué compás y a qué altura está un segundo', () => {
+  const measures = score({ beats: 4, beatType: 4 })
+  measures[1]!.tempo = { bpm: 120, beatUnit: { base: 4, dots: 0 } }
+  const { toPosition } = createTimeline(measures)
+  expect(toPosition(1)).toEqual({ measureIndex: 0, offset: 0.25 })
+  expect(toPosition(4)).toEqual({ measureIndex: 1, offset: 0 })
+  expect(toPosition(4.5)).toEqual({ measureIndex: 1, offset: 0.25 })
+  // Fuera de la partitura, su principio y su final.
+  expect(toPosition(-1)).toEqual({ measureIndex: 0, offset: 0 })
+  expect(toPosition(99)).toEqual({ measureIndex: 2, offset: 1 })
+  expect(createTimeline([]).toPosition(1)).toEqual({ measureIndex: 0, offset: 0 })
+})

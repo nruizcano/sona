@@ -11,7 +11,7 @@ export interface StageNote {
   readonly start: number
   /** `null` mientras la tecla sigue pulsada. */
   readonly end: number | null
-  /** Fuerza de la pulsación (1–127). Solo en lo que se toca. */
+  /** Fuerza de la pulsación (1–127), si se sabe. */
   readonly velocity?: number
 }
 

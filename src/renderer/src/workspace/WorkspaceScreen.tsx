@@ -101,7 +101,7 @@ function OpenWorkspace({ document }: { document: ScoreDocument }): React.JSX.Ele
   const view = useMemo(() => composeView(document), [document])
   return (
     <>
-      <TransportBar view={view} />
+      <TransportBar document={document} view={view} />
       <WorkspaceHints mode={mode} empty={!hasNotes(view)} />
       <WorkspaceZones document={document} view={view} />
     </>

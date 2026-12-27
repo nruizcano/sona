@@ -6,6 +6,7 @@ import type { StoreApi } from 'zustand/vanilla'
 import { documentStore } from '../stores/documentStore'
 import { editorUiStore } from '../stores/editorUiStore'
 import { libraryFiltersStore } from '../stores/libraryFiltersStore'
+import { playbackStore } from '../stores/playbackStore'
 import { songSheetStore } from '../stores/songSheetStore'
 import { songsStore } from '../stores/songsStore'
 import { workspaceSettingsStore } from '../stores/workspaceSettingsStore'
@@ -25,6 +26,8 @@ afterEach(() => {
   resetStore(documentStore)
   resetStore(editorUiStore)
   resetStore(libraryFiltersStore)
+  playbackStore.getState().stop()
+  resetStore(playbackStore)
   resetStore(songsStore)
   resetStore(songSheetStore)
   resetStore(workspaceSettingsStore)

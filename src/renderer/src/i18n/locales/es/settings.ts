@@ -323,6 +323,13 @@ export const settings = {
         'Las partituras usan Bravura y Academico, de Steinberg Media Technologies GmbH, con la licencia SIL Open Font License 1.1.',
       license: 'Licencia SIL Open Font License 1.1'
     },
+    // Grabaciones con las que se reproduce la partitura (SONA-68).
+    piano: {
+      title: 'Sonido de piano',
+      notice:
+        'La reproducción usa Salamander Grand Piano, de Alexander Holm, con la licencia Creative Commons Atribución 3.0 (CC BY 3.0). Sona usa solo una parte de las grabaciones, en formato comprimido.',
+      license: 'Licencia CC BY 3.0'
+    },
     lyrics: {
       title: 'Letras',
       notice:

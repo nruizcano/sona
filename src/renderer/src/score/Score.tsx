@@ -7,7 +7,14 @@ import { Alert } from '../ui/Alert'
 import { drawSystem } from './drawSystem'
 import { hitTestNote, type SystemGeometry } from './hitTest'
 import { layoutScore, sameSystem, type LaidSystem } from './layout'
+import { eventOnsets, playheadX } from './playhead'
 import { useMusicFont } from './useMusicFont'
+
+/** Lo que suena ahora mismo; `null` si no se reproduce nada. */
+export type Playhead = () => { readonly measureId: Id | null; readonly offset: number } | null
+
+/** Lo que sobresale la línea de la reproducción de los pentagramas. */
+const PLAYHEAD_OVERHANG = 12
 
 interface SystemProps {
   system: LaidSystem
@@ -18,6 +25,8 @@ interface SystemProps {
   /** Compás del cursor, solo si está en este sistema. */
   cursorMeasureId: Id | undefined
   onMeasureClick: ((measureId: Id) => void) | undefined
+  /** Solo mientras se reproduce y si el cursor está en este sistema. */
+  playhead: Playhead | undefined
 }
 
 /**
@@ -31,7 +40,8 @@ const System = memo(
     colors,
     onNoteClick,
     cursorMeasureId,
-    onMeasureClick
+    onMeasureClick,
+    playhead
   }: SystemProps): React.JSX.Element {
     const { t } = useTranslation('score')
     const frame = useRef<HTMLDivElement>(null)
@@ -60,6 +70,35 @@ const System = memo(
         target.replaceChildren()
       }
     }, [near, system, colors])
+
+    // La línea de la reproducción se mueve por fuera de React (ADR 0003 D4).
+    const line = useRef<HTMLDivElement>(null)
+    useEffect(() => {
+      if (!playhead) return
+      const onsets = new Map(
+        system.measures.map(({ id, prepared }) => [id, eventOnsets(prepared.measure.staves)])
+      )
+      let request = 0
+      const move = (): void => {
+        request = requestAnimationFrame(move)
+        const target = line.current
+        if (!target) return
+        const position = playhead()
+        const measureOnsets = position?.measureId ? onsets.get(position.measureId) : undefined
+        const drawn = geometry.current
+        const x =
+          drawn && position?.measureId && measureOnsets
+            ? playheadX(drawn, measureOnsets, position.measureId, position.offset)
+            : null
+        target.hidden = x === null
+        if (x === null || !drawn) return
+        target.style.left = `${x}px`
+        target.style.top = `${drawn.top - PLAYHEAD_OVERHANG}px`
+        target.style.height = `${drawn.bottom - drawn.top + 2 * PLAYHEAD_OVERHANG}px`
+      }
+      move()
+      return () => cancelAnimationFrame(request)
+    }, [playhead, system])
 
     const click = (event: React.MouseEvent<HTMLDivElement>): void => {
       const bounds = event.currentTarget.getBoundingClientRect()
@@ -106,6 +145,15 @@ const System = memo(
           ) : null
         )}
         <div ref={host} className="absolute inset-0" />
+        {playhead && (
+          <div
+            ref={line}
+            hidden
+            data-playhead
+            className="absolute border-l-3"
+            style={{ borderColor: colors.cursor }}
+          />
+        )}
       </div>
     )
   },
@@ -115,6 +163,7 @@ const System = memo(
     before.onNoteClick === after.onNoteClick &&
     before.cursorMeasureId === after.cursorMeasureId &&
     before.onMeasureClick === after.onMeasureClick &&
+    before.playhead === after.playhead &&
     sameSystem(before.system, after.system)
 )
 
@@ -124,15 +173,18 @@ export function Score({
   label,
   onNoteClick,
   cursorMeasureId,
-  onMeasureClick
+  onMeasureClick,
+  playhead
 }: {
   view: ScoreView
   label: string
   /** Nota sobre la que se hace clic, o `null` si no hay ninguna cerca. */
-  onNoteClick?: (noteId: Id | null) => void
+  onNoteClick?: ((noteId: Id | null) => void) | undefined
   /** Compás en el que está el cursor: se marca con un recuadro. */
   cursorMeasureId?: Id | null
   onMeasureClick?: (measureId: Id) => void
+  /** Mientras se reproduce: una línea señala la nota que suena. */
+  playhead?: Playhead | undefined
 }): React.JSX.Element {
   const { t } = useTranslation('score')
   const font = useMusicFont()
@@ -158,17 +210,21 @@ export function Score({
     <div ref={setContainer} role="group" aria-label={label} className="w-full overflow-x-auto">
       {font === 'failed' ? <Alert tone="danger">{t('fontError')}</Alert> : null}
       {font === 'loading' ? <p role="status">{t('loading')}</p> : null}
-      {layout?.systems.map((system, index) => (
-        <System
-          key={index}
-          system={system}
-          number={index + 1}
-          colors={colors}
-          onNoteClick={onNoteClick}
-          cursorMeasureId={system.measures.find(({ id }) => id === cursorMeasureId)?.id}
-          onMeasureClick={onMeasureClick}
-        />
-      ))}
+      {layout?.systems.map((system, index) => {
+        const cursor = system.measures.find(({ id }) => id === cursorMeasureId)?.id
+        return (
+          <System
+            key={index}
+            system={system}
+            number={index + 1}
+            colors={colors}
+            onNoteClick={onNoteClick}
+            cursorMeasureId={cursor}
+            onMeasureClick={onMeasureClick}
+            playhead={cursor === undefined ? undefined : playhead}
+          />
+        )
+      })}
     </div>
   )
 }

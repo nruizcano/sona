@@ -6,11 +6,18 @@ import { WATERFALL_MODES } from '@shared/ui/workspace'
 import { parseMidiMessage } from '../midi/messages'
 import { useMidiConnection, useMidiMessages } from '../midi/useMidiConnection'
 import { useEditorUi } from '../stores/editorUiStore'
+import { isAudible, usePlayback } from '../stores/playbackStore'
 import { useWorkspaceSettings } from '../stores/workspaceSettingsStore'
 import { useThemeColors } from '../theme/colors'
 import { Select } from '../ui/Select'
 import { HandLegend, Stage } from '../ui/Stage'
-import { createLiveNotes, liveScene, pausedScene, scoreNotes } from '../waterfall/scenes'
+import {
+  createLiveNotes,
+  liveScene,
+  pausedScene,
+  playingScene,
+  scoreNotes
+} from '../waterfall/scenes'
 import { KEYBOARD } from '../waterfall/stage'
 import { createStageRenderer, type StageRenderer } from '../waterfall/stageRenderer'
 
@@ -21,7 +28,11 @@ import { createStageRenderer, type StageRenderer } from '../waterfall/stageRende
 export function WorkspaceStage({ document }: { document: ScoreDocument }): React.JSX.Element {
   const { t } = useTranslation('workspace')
   const mode = useEditorUi((state) => state.mode)
-  const cursor = useEditorUi((state) => state.cursorMeasureId)
+  const playing = usePlayback((state) => state.status === 'playing')
+  const position = usePlayback((state) => state.seconds)
+  const hands = usePlayback((state) => state.hands)
+  // En marcha el tiempo sale del audio: que el cursor avance no cambia la escena.
+  const cursor = useEditorUi((state) => (playing ? null : state.cursorMeasureId))
   const waterfallMode = useWorkspaceSettings((state) => state.waterfallMode)
   const setWaterfallMode = useWorkspaceSettings((state) => state.setWaterfallMode)
   const saveFailed = useWorkspaceSettings((state) => state.saveFailed)
@@ -58,8 +69,11 @@ export function WorkspaceStage({ document }: { document: ScoreDocument }): React
   const score = useMemo(() => (playback ? scoreNotes(document) : null), [document, playback])
   const scene = useMemo(() => {
     if (!score) return liveScene(live)
+    if (playing) {
+      return playingScene(score.notes, { position, sounds: (note) => isAudible(note, hands) }, live)
+    }
     return pausedScene(score.notes, score.measureStarts.get(cursor ?? '') ?? 0, live)
-  }, [cursor, live, score])
+  }, [cursor, hands, live, playing, position, score])
 
   // Se dibuja la más sencilla que permitan los ajustes (ADR 0014 D13). La luz vale
   // 0 con movimiento reducido, alto contraste y colores del sistema.
@@ -83,8 +97,13 @@ export function WorkspaceStage({ document }: { document: ScoreDocument }): React
     }
   }, [scene, colors, highContrast, waterfallMode, magic, reportMagicTooSlow])
 
+  // La mágica adorna lo que se toca: en Reproducir no se ofrece y se ve la simple. La
+  // elección no se pierde: vuelve en Tocar/Grabar.
+  const options = playback ? WATERFALL_MODES.filter((value) => value !== 'magic') : WATERFALL_MODES
+  const shownMode = playback && waterfallMode === 'magic' ? 'simple' : waterfallMode
+
   const magicNotice =
-    waterfallMode === 'magic' &&
+    shownMode === 'magic' &&
     (!magicAllowed ? t('waterfall.magicOff') : magicTooSlow && t('waterfall.magicTooSlow'))
   const hidden = mode === 'edit' && 'hidden'
   return (
@@ -98,14 +117,14 @@ export function WorkspaceStage({ document }: { document: ScoreDocument }): React
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-2">
             <Select
               label={t('waterfall.mode')}
-              value={waterfallMode}
+              value={shownMode}
               className="flex-row! items-center gap-2!"
               onChange={(event) => {
                 const next = WATERFALL_MODES.find((value) => value === event.target.value)
                 if (next) void setWaterfallMode(next)
               }}
             >
-              {WATERFALL_MODES.map((value) => (
+              {options.map((value) => (
                 <option key={value} value={value}>
                   {t(`waterfall.modes.${value}`)}
                 </option>

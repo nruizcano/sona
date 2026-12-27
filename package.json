@@ -32,6 +32,7 @@
     "build:win": "npm run build && npm run check:secret && electron-builder --win"
   },
   "devDependencies": {
+    "@audio-samples/piano-velocity8": "^1.0.5",
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
@@ -67,6 +68,7 @@
     "react-router": "^8.5.5",
     "tailwindcss": "^4.3.5",
     "tonal": "^6.19.1",
+    "tone": "^15.1.22",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0",
     "vexflow": "^5.12.0",

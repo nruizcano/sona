@@ -16,5 +16,8 @@ export const DATA_SOURCES = [
 /** Licencia de Bravura y Academico, las fuentes de la partitura. */
 export const FONT_LICENSE_URL = 'https://openfontlicense.org'
 
+/** Licencia del piano que suena al reproducir (Salamander Grand Piano). */
+export const PIANO_LICENSE_URL = 'https://creativecommons.org/licenses/by/3.0/'
+
 /** Licencia de los textos de Wikipedia. */
 export const WIKIPEDIA_LICENSE_URL = 'https://creativecommons.org/licenses/by-sa/4.0/'

@@ -19,6 +19,8 @@ export interface MeasureBox {
   measureId: string
   x: number
   width: number
+  /** Donde empiezan las notas, tras la clave y la armadura. */
+  startX: number
 }
 
 export interface SystemGeometry {

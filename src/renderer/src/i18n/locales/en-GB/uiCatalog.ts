@@ -3,6 +3,7 @@ import type { uiCatalog as esUiCatalog } from '../es/uiCatalog'
 
 export const uiCatalog = {
   testEdit: 'Raise the tempo (test)',
+  testNotes: 'Add sample notes (test)',
   title: 'Interface sample page',
   intro:
     'Development only. The appearance controls change this window locally: they do not touch the saved settings.',
