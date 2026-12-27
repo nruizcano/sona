@@ -121,6 +121,8 @@ Requisitos: (a) mostrar un sistema de piano (pentagramas de clave de sol y de fa
 
 **Recomendación audio: Tone.js** como motor (Transport, metrónomo, programación de eventos) con las **muestras de Salamander Grand Piano empaquetadas en local** (funciona sin conexión). Si el sonido no convence, smplr puede compartir el mismo `AudioContext`. Tone.js encaja igual de bien o mejor y es más popular.
 
+> **Precisión (2026-12-27, SONA-68).** Las muestras salen del paquete de npm `@audio-samples/piano-velocity8`: 30 grabaciones en Ogg (una cada tercera menor), con una sola intensidad. Ocupan 5 MB en el instalador; Tone.js, unos 0,9 MB más, que se cargan al reproducir por primera vez. El paquete lleva licencia MIT, pero las grabaciones son **CC BY 3.0** (Alexander Holm): el crédito está en Ajustes › Acerca de. Las sirve y las copia un *plugin* de `electron.vite.config.ts`, así que no están en el repo ni en `public/` (ADR 0010).
+
 **Teoría musical**
 
 | | **Tonal** (`tonal` 6.19.1, MIT) | teoria.js | Implementación propia |

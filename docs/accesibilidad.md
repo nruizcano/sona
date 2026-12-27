@@ -182,7 +182,8 @@ Se prueba con la app en marcha (`npm run dev`, desde Windows), en la pantalla de
 - Grabar necesita el piano por naturaleza (excepción aceptable). Todo lo demás (editar, reproducir, Ajustar pulso, aceptar o descartar borradores) funciona **sin piano** y con teclado.
 - Piano desconectado: el botón Grabar está desactivado **y** un texto explica por qué.
 - **Ajustar pulso:** tempo y compás con campos o selectores accesibles; las anclas ("esta nota es el tiempo 1 del compás N") se pueden fijar con teclado, no solo arrastrando.
-- La reproducción solo suena por acción de la usuaria, y Parar la detiene (1.4.2, 2.2.2).
+- La reproducción solo suena por acción de la usuaria, y Parar la detiene (1.4.2, 2.2.2). Un solo botón hace las dos cosas y no pierde el foco; Ctrl+Espacio lo maneja desde cualquier punto (SONA-68).
+- La línea de la reproducción **salta** de nota en nota, no se desliza, y el avance no se anuncia compás a compás. Con la ventana baja solo se desplaza la partitura: Parar sigue a la vista (SONA-68).
 
 ### Diálogos de la IA y avisos de coste
 - La **confirmación de una acción cara** (ADR 0006) es un `AlertDialog`: el título dice qué se va a hacer; la descripción, el coste estimado en euros en texto ("Costará unos 0,14 € (como mucho 0,37 €), aprox.", formateado con `Intl`). El foco inicial va a **Cancelar**, no a la acción que gasta.
