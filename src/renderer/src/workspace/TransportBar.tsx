@@ -1,19 +1,27 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ScoreView } from '@shared/domain/view'
+import type { ScoreDocument } from '@shared/domain/score'
+import { hasNotes, type ScoreView } from '@shared/domain/view'
 import { useMusicFormatter } from '../i18n/useMusicFormatter'
 import { AccessibleLabel } from '../ui/AccessibleLabel'
 import { useEditorUi } from '../stores/editorUiStore'
 import { Button } from '../ui/Button'
 import { ChevronLeft, ChevronRight } from '../ui/icons'
 import { HistoryButtons } from './HistoryButtons'
+import { PlaybackControls } from './PlaybackControls'
 
 /**
  * Barra de transporte: dónde está el cursor y qué compás y tempo rigen ahí. Sus
  * controles van un tamaño por encima del elegido, porque se usan desde el piano
- * (ADR 0014 D6). Grabar, reproducir y el metrónomo se suman con sus tickets.
+ * (ADR 0014 D6). Grabar y el metrónomo se suman con sus tickets.
  */
-export function TransportBar({ view }: { view: ScoreView }): React.JSX.Element {
+export function TransportBar({
+  document,
+  view
+}: {
+  document: ScoreDocument
+  view: ScoreView
+}): React.JSX.Element {
   const { t } = useTranslation('workspace')
   const music = useMusicFormatter()
   const cursor = useEditorUi((state) => state.cursorMeasureId)
@@ -77,6 +85,7 @@ export function TransportBar({ view }: { view: ScoreView }): React.JSX.Element {
           spoken={t('transport.tempo', { tempo: music.tempo(tempo, 'text') })}
         />
       </p>
+      <PlaybackControls document={document} empty={!hasNotes(view)} />
       <HistoryButtons />
       <p role="status" className="sr-only">
         {announcement}

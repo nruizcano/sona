@@ -164,7 +164,7 @@ Como pianista, quiero ver mis notas en una cascada sobre el piano, como en Synth
 
 > **Hecho (2026-12-26, SONA-67),** salvo la caída en movimiento (CA2): en Reproducir, las notas esperan en pausa desde el compás del cursor y echan a andar con la reproducción (SONA-68). Lo que se toca aún no tiene mano (SONA-70): su color va del morado al cian, del grave al agudo (autora, 2026-12-26).
 >
-> **Cascada mágica (2026-12-26, SONA-81, opcional):** al tocar, salen de las teclas columnas de luz que se van curvando, con hebras irregulares, humo y chispas; más luz cuanto más fuerte se toca, y el humo sigue mientras el pedal mantiene la nota. Es solo decoración: con animaciones reducidas, alto contraste o al reproducir se ve la simple.
+> **Cascada mágica (2026-12-26, SONA-81, opcional):** al tocar, salen de las teclas columnas de luz que se van curvando, con hebras irregulares, humo y chispas; más luz cuanto más fuerte se toca, y el humo sigue mientras el pedal mantiene la nota. Es solo decoración: con animaciones reducidas o alto contraste se ve la simple. En Reproducir no se puede elegir (SONA-68).
 
 ### H-043 Grabar con metrónomo
 Como arreglista, quiero grabar con metrónomo para que la partitura salga alineada al compás.
@@ -242,6 +242,8 @@ Como arreglista, quiero escuchar el arreglo con un cursor.
 - CA2: El cursor avanza y la cascada cae sincronizada.
 - CA3: Puedo cambiar el tempo de reproducción sin cambiar el de la partitura.
 - CA4: Puedo reproducir solo una mano *(deseable)*.
+
+> **Hecho (2026-12-27, SONA-68).** Parar deja el cursor en el compás que sonaba; al llegar al final, vuelve al compás desde el que se empezó. El tempo va del 50 % al 150 % del escrito. Con una sola mano, la otra también cae, para poder tocarla encima, pero ni suena ni enciende sus teclas. El sonido al elegir una nota (H-048 CA6) funciona ya con un clic en Editar; con el teclado llegará con la edición (SONA-63).
 
 ### H-051 Guardado automático
 Como usuaria, quiero que mi trabajo se guarde solo.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { balladSample } from '../dev/score/samples'
-import { createLiveNotes, liveScene, pausedScene, scoreNotes } from './scenes'
+import { createLiveNotes, liveScene, pausedScene, playingScene, scoreNotes } from './scenes'
 import { soundingKeys, VISIBLE_SECONDS } from './stage'
 
 const on = (note: number) => ({ type: 'noteOn', note, velocity: 80 }) as const
@@ -85,4 +85,27 @@ describe('las notas de la partitura (SONA-67)', () => {
     expect(soundingKeys(notes, 1).get(60)).toBe('left')
     expect(soundingKeys(notes, 2).size).toBe(0)
   })
+})
+
+it('en marcha caen las dos manos, pero solo se ilumina la que suena (SONA-68)', () => {
+  const live = createLiveNotes()
+  live.handle(on(72), 0)
+  const notes = [
+    { midi: 60, hand: 'left', start: 1, end: 2 },
+    { midi: 64, hand: 'right', start: 1, end: 3 }
+  ] as const
+  let time = 0
+  const scene = playingScene(
+    notes,
+    { position: () => time, sounds: ({ hand }) => hand === 'right' },
+    live
+  )
+  expect(scene.frame(0)).toMatchObject({ direction: 'down', time: 0, notes })
+  expect([...scene.frame(0).keys]).toEqual([[72, 'none']])
+  time = 1.5
+  expect([...scene.frame(0).keys]).toEqual([
+    [72, 'none'],
+    [64, 'right']
+  ])
+  expect(scene.moving(0)).toBe(true)
 })

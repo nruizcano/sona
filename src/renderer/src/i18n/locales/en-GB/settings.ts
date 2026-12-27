@@ -285,6 +285,12 @@ export const settings = {
         'Scores use Bravura and Academico, by Steinberg Media Technologies GmbH, under the SIL Open Font License 1.1.',
       license: 'SIL Open Font License 1.1'
     },
+    piano: {
+      title: 'Piano sound',
+      notice:
+        'Playback uses Salamander Grand Piano by Alexander Holm, under the Creative Commons Attribution 3.0 licence (CC BY 3.0). Sona uses only some of the recordings, in a compressed format.',
+      license: 'CC BY 3.0 licence'
+    },
     lyrics: {
       title: 'Lyrics',
       notice:

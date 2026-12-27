@@ -42,6 +42,37 @@ function dbMigrations(): Plugin {
   }
 }
 
+/**
+ * Las grabaciones del piano (ADR 0001 D4), en `samples/piano/`: se sirven desde
+ * `node_modules` en desarrollo y se copian a `out/renderer` al compilar, sin
+ * tenerlas en el repo. El `#` de los sostenidos no va bien en una URL: `Ds1.ogg`.
+ */
+function pianoSamples(): Plugin {
+  const folder = resolve(__dirname, 'node_modules/@audio-samples/piano-velocity8/audio')
+  const route = 'samples/piano/'
+  const files = new Map(
+    readdirSync(folder)
+      .filter((name) => name.endsWith('.ogg'))
+      .map((name) => [name.replace('#', 's').replace('v8', ''), join(folder, name)])
+  )
+  return {
+    name: 'sona:piano-samples',
+    configureServer(server) {
+      server.middlewares.use(`/${route}`, (request, response, next) => {
+        const file = files.get((request.url ?? '').slice(1).split('?')[0] ?? '')
+        if (!file) return next()
+        response.setHeader('Content-Type', 'audio/ogg')
+        response.end(readFileSync(file))
+      })
+    },
+    generateBundle() {
+      for (const [name, file] of files) {
+        this.emitFile({ type: 'asset', fileName: route + name, source: readFileSync(file) })
+      }
+    }
+  }
+}
+
 export default defineConfig({
   main: {
     resolve: { alias: sharedAlias },
@@ -58,6 +89,6 @@ export default defineConfig({
       }
     },
     // Tailwind CSS 4 (ADR 0014 D1). Vitest no lo necesita: los tests no evalúan CSS.
-    plugins: [react(), tailwindcss()]
+    plugins: [react(), tailwindcss(), pianoSamples()]
   }
 })

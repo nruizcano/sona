@@ -85,7 +85,7 @@ function drawMeasure(
   laid: LaidMeasure,
   { first, last }: { first: boolean; last: boolean },
   context: RenderContext
-): BuiltMeasure {
+): { built: BuiltMeasure; startX: number } {
   const { prepared, x, width } = laid
   const { measure, previous } = prepared
   const staves = STAFFS.map((staff) =>
@@ -131,7 +131,7 @@ function drawMeasure(
   }
   for (const beam of built.beams) beam.setContext(context).draw()
   for (const tuplet of built.tuplets) tuplet.setContext(context).draw()
-  return built
+  return { built, startX }
 }
 
 /** Dibuja un sistema en `host` (lo vacía antes) y devuelve dónde ha quedado cada nota. */
@@ -153,7 +153,7 @@ export function drawSystem(
   const notes: BuiltMeasure['notes'] = new Map()
   const geometry: SystemGeometry = {
     notes: [],
-    measures: system.measures.map(({ id, x, width }) => ({ measureId: id, x, width })),
+    measures: [],
     top: system.staffTops[0],
     bottom: system.staffTops[1] + STAFF_HEIGHT
   }
@@ -162,7 +162,8 @@ export function drawSystem(
       first: index === 0,
       last: system.last && index === system.measures.length - 1
     }
-    const built = drawMeasure(system, laid, position, context)
+    const { built, startX } = drawMeasure(system, laid, position, context)
+    geometry.measures.push({ measureId: laid.id, x: laid.x, width: laid.width, startX })
     geometry.notes.push(...noteBoxes(built, laid.id))
     for (const [id, placed] of built.notes) notes.set(id, placed)
   })

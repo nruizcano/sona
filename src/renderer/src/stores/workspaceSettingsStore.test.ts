@@ -14,11 +14,11 @@ function setup() {
 
 it('recuerda la cascada elegida', async () => {
   const { getSettings, setSettings, store } = setup()
-  getSettings.mockResolvedValue(ok({ waterfallMode: 'none' }))
+  getSettings.mockResolvedValue(ok({ waterfallMode: 'none', noteSound: true }))
   await store.getState().load()
   expect(store.getState().waterfallMode).toBe('none')
 
-  setSettings.mockResolvedValue(ok({ waterfallMode: 'simple' }))
+  setSettings.mockResolvedValue(ok({ waterfallMode: 'simple', noteSound: true }))
   const saving = store.getState().setWaterfallMode('simple')
   expect(store.getState().waterfallMode).toBe('simple')
   await saving
@@ -31,7 +31,7 @@ it('si no se puede guardar, avisa y mantiene lo elegido', async () => {
   setSettings.mockResolvedValue(err('INTERNAL'))
   await store.getState().setWaterfallMode('none')
   expect(store.getState()).toMatchObject({ waterfallMode: 'none', saveFailed: true })
-  getSettings.mockResolvedValue(ok({ waterfallMode: 'simple' }))
+  getSettings.mockResolvedValue(ok({ waterfallMode: 'simple', noteSound: true }))
   await store.getState().load()
   expect(store.getState().waterfallMode).toBe('none')
 })
@@ -40,10 +40,18 @@ it('lo leído al abrir no pisa lo que se acaba de elegir', async () => {
   const { getSettings, setSettings, store } = setup()
   let answer: (value: Awaited<ReturnType<Workspace['getSettings']>>) => void = () => {}
   getSettings.mockReturnValue(new Promise((resolve) => (answer = resolve)))
-  setSettings.mockResolvedValue(ok({ waterfallMode: 'none' }))
+  setSettings.mockResolvedValue(ok({ waterfallMode: 'none', noteSound: true }))
   const loading = store.getState().load()
   await store.getState().setWaterfallMode('none')
-  answer(ok({ waterfallMode: 'simple' }))
+  answer(ok({ waterfallMode: 'simple', noteSound: true }))
   await loading
   expect(store.getState().waterfallMode).toBe('none')
+})
+
+it('guarda si las notas suenan al elegirlas', async () => {
+  const { store, setSettings } = setup()
+  setSettings.mockResolvedValueOnce(ok({ waterfallMode: 'simple', noteSound: false }))
+  await store.getState().setNoteSound(false)
+  expect(setSettings).toHaveBeenCalledWith({ noteSound: false })
+  expect(store.getState()).toMatchObject({ noteSound: false, saveFailed: false })
 })

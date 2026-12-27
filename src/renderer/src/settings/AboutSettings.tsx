@@ -6,7 +6,12 @@ import symbolUrl from '../../../../assets/logo/sona-symbol.svg'
 import { APP_NAME } from '../appInfo'
 import { Card } from '../ui/Card'
 import { ExternalLink } from '../ui/ExternalLink'
-import { DATA_SOURCES, FONT_LICENSE_URL, WIKIPEDIA_LICENSE_URL } from './dataSources'
+import {
+  DATA_SOURCES,
+  FONT_LICENSE_URL,
+  PIANO_LICENSE_URL,
+  WIKIPEDIA_LICENSE_URL
+} from './dataSources'
 
 type VersionState =
   | { status: 'loading' }
@@ -27,6 +32,7 @@ export function AboutSettings(): React.JSX.Element {
   const sourcesHeadingId = useId()
   const lyricsHeadingId = useId()
   const fontsHeadingId = useId()
+  const pianoHeadingId = useId()
 
   useEffect(() => {
     let cancelled = false
@@ -116,6 +122,16 @@ export function AboutSettings(): React.JSX.Element {
         <p>{tSettings('about.fonts.notice')}</p>
         <ExternalLink href={FONT_LICENSE_URL} className="self-start">
           {tSettings('about.fonts.license')}
+        </ExternalLink>
+      </section>
+
+      <section aria-labelledby={pianoHeadingId} className="flex flex-col gap-2">
+        <h2 id={pianoHeadingId} className="text-xl">
+          {tSettings('about.piano.title')}
+        </h2>
+        <p>{tSettings('about.piano.notice')}</p>
+        <ExternalLink href={PIANO_LICENSE_URL} className="self-start">
+          {tSettings('about.piano.license')}
         </ExternalLink>
       </section>
     </div>

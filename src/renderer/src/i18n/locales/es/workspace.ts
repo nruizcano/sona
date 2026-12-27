@@ -43,6 +43,29 @@ export const workspace = {
     time: 'Compás de {{beats, number}} por {{beatType, number}}',
     tempo: 'Tempo: {{tempo}}'
   },
+  // Reproducir el arreglo (SONA-68).
+  playback: {
+    play: 'Reproducir desde aquí',
+    stop: 'Parar',
+    loading: 'Preparando el sonido…',
+    // Atajo de teclado, tal como se ve en el botón.
+    shortcut: 'Ctrl+Espacio',
+    // Para lectores de pantalla.
+    playing: 'Reproduciendo',
+    stopped: 'Parado',
+    // Porcentaje del tempo escrito en la partitura, que no cambia.
+    speed: 'Tempo al reproducir',
+    percent: '{{value, number(style: percent)}}',
+    hands: 'Suenan',
+    handOptions: {
+      both: 'Las dos manos',
+      right: 'Solo la derecha',
+      left: 'Solo la izquierda'
+    },
+    noteSound: 'Oír las notas al elegirlas',
+    failed: 'No se ha podido preparar el sonido',
+    failedHelp: 'Vuelve a intentarlo. Si sigue igual, cierra Sona y ábrela otra vez.'
+  },
   history: {
     label: 'Historial',
     // Nombre del botón y texto de ayuda, con su atajo.

@@ -41,6 +41,25 @@ export const workspace = {
     time: 'Time signature {{beats, number}} {{beatType, number}}',
     tempo: 'Tempo: {{tempo}}'
   },
+  playback: {
+    play: 'Play from here',
+    stop: 'Stop',
+    loading: 'Getting the sound ready…',
+    shortcut: 'Ctrl+Space',
+    playing: 'Playing',
+    stopped: 'Stopped',
+    speed: 'Playback tempo',
+    percent: '{{value, number(style: percent)}}',
+    hands: 'Hear',
+    handOptions: {
+      both: 'Both hands',
+      right: 'Right hand only',
+      left: 'Left hand only'
+    },
+    noteSound: 'Hear notes when you choose them',
+    failed: 'The sound could not be prepared',
+    failedHelp: 'Try again. If it keeps happening, close Sona and open it again.'
+  },
   history: {
     label: 'History',
     undo: 'Undo (Ctrl+Z)',

@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { balladSample } from '../dev/score/samples'
@@ -90,7 +90,7 @@ it('en Reproducir, las notas de la partitura caen desde el compás del cursor', 
 })
 
 it('sin animación solo queda el teclado, y avisa si no se puede guardar', async () => {
-  setSettings.mockResolvedValueOnce(ok({ waterfallMode: 'none' }))
+  setSettings.mockResolvedValueOnce(ok({ waterfallMode: 'none', noteSound: true }))
   const user = userEvent.setup()
   await open()
   const select = screen.getByRole('combobox', { name: 'Cascada' })
@@ -111,15 +111,22 @@ it('sin animación solo queda el teclado, y avisa si no se puede guardar', async
 
 it('la mágica solo adorna lo que se toca, y se puede elegir', async () => {
   root.style.setProperty('--sona-fx-intensity', '1')
-  setSettings.mockResolvedValueOnce(ok({ waterfallMode: 'magic' }))
+  setSettings.mockResolvedValueOnce(ok({ waterfallMode: 'magic', noteSound: true }))
   const user = userEvent.setup()
   await open()
   expect(drawing().magic).toBeNull()
   await user.selectOptions(screen.getByRole('combobox', { name: 'Cascada' }), 'Mágica')
   expect(setSettings).toHaveBeenCalledWith({ waterfallMode: 'magic' })
   expect(drawing().magic).not.toBeNull()
+  // En Reproducir no se ofrece; al volver, sigue elegida.
   act(() => editorUiStore.setState({ mode: 'playback' }))
   expect(drawing().magic).toBeNull()
+  const select = screen.getByRole('combobox', { name: 'Cascada' })
+  expect(select).toHaveDisplayValue('Simple')
+  expect(within(select).queryByRole('option', { name: 'Mágica' })).not.toBeInTheDocument()
+  act(() => editorUiStore.setState({ mode: 'play' }))
+  expect(select).toHaveDisplayValue('Mágica')
+  expect(drawing().magic).not.toBeNull()
 })
 
 it('con movimiento reducido o alto contraste, la mágica pasa a la simple y lo dice', async () => {
@@ -142,7 +149,7 @@ it('con movimiento reducido o alto contraste, la mágica pasa a la simple y lo d
 
 it('si va lenta, pasa a la simple, lo dice y se puede volver a probar', async () => {
   root.style.setProperty('--sona-fx-intensity', '1')
-  setSettings.mockResolvedValue(ok({ waterfallMode: 'simple' }))
+  setSettings.mockResolvedValue(ok({ waterfallMode: 'simple', noteSound: true }))
   workspaceSettingsStore.setState({ waterfallMode: 'magic' })
   const user = userEvent.setup()
   await open()

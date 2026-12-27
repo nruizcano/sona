@@ -4,7 +4,7 @@ import { add } from '@shared/domain/fraction'
 import { toPlaybackNotes } from '@shared/music/playback'
 import type { MidiEvent } from '../midi/messages'
 import type { KeyHand } from '../piano/keyColor'
-import { VISIBLE_SECONDS, type StageNote, type StageScene } from './stage'
+import { soundingKeys, VISIBLE_SECONDS, type StageNote, type StageScene } from './stage'
 
 /** Lo que se toca ahora mismo en el piano, fuera de React (`hotState`, ADR 0003 D4). */
 export interface LiveNotes {
@@ -95,24 +95,43 @@ export function liveScene(live: LiveNotes): StageScene {
 export interface ScoreNotes {
   readonly notes: readonly StageNote[]
   readonly measureStarts: ReadonlyMap<Id, number>
+  /** Lo que dura la partitura. */
+  readonly duration: number
+  /** Dónde está ese segundo. */
+  readonly positionAt: (seconds: number) => ScorePosition
+}
+
+/** Un punto de la partitura. */
+export interface ScorePosition {
+  readonly measureId: Id | null
+  /** Redondas desde el principio del compás. */
+  readonly offset: number
 }
 
 export function scoreNotes({ measures }: Pick<ScoreDocument, 'measures'>): ScoreNotes {
-  const { toSeconds, measureStarts } = createTimeline(measures)
+  const { toSeconds, toPosition, measureStarts, duration } = createTimeline(measures)
   return {
-    notes: toPlaybackNotes({ measures }).map(({ midi, staff, start, duration }) => ({
-      midi,
-      hand: staff === 0 ? 'right' : 'left',
-      start: toSeconds(start),
-      end: toSeconds(add(start, duration))
-    })),
-    measureStarts: new Map(measures.map(({ id }, index) => [id, measureStarts[index]!]))
+    notes: toPlaybackNotes({ measures }).map(
+      ({ midi, staff, start, duration: length, velocity }) => ({
+        midi,
+        hand: staff === 0 ? 'right' : 'left',
+        start: toSeconds(start),
+        end: toSeconds(add(start, length)),
+        ...(velocity !== undefined && { velocity })
+      })
+    ),
+    measureStarts: new Map(measures.map(({ id }, index) => [id, measureStarts[index]!])),
+    duration,
+    positionAt: (seconds) => {
+      const { measureIndex, offset } = toPosition(seconds)
+      return { measureId: measures[measureIndex]?.id ?? null, offset }
+    }
   }
 }
 
 /**
  * Reproducir, en pausa: lo que viene desde `time`. Se iluminan las teclas que se
- * toquen en el piano. La puesta en marcha llega con la reproducción (SONA-68).
+ * toquen en el piano.
  */
 export function pausedScene(
   notes: readonly StageNote[],
@@ -122,5 +141,29 @@ export function pausedScene(
   return {
     frame: () => ({ direction: 'down', time, notes, keys: live.keys() }),
     moving: () => false
+  }
+}
+
+/**
+ * Reproducir, en marcha (SONA-68): caen todas las notas, pero solo se iluminan las
+ * que suenan (con una sola mano, la otra se ve para tocarla) y lo que se toque.
+ */
+export function playingScene(
+  notes: readonly StageNote[],
+  { position, sounds }: { position: () => number; sounds: (note: StageNote) => boolean },
+  live: LiveNotes
+): StageScene {
+  const audible = notes.filter(sounds)
+  return {
+    frame: () => {
+      const time = position()
+      return {
+        direction: 'down',
+        time,
+        notes,
+        keys: new Map([...live.keys(), ...soundingKeys(audible, time)])
+      }
+    },
+    moving: () => true
   }
 }

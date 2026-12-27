@@ -137,6 +137,14 @@ Reglas de dibujo de voces (H-053):
 > - `clip()` en cada barra rayada era lo más lento: las rayas se calculan ya cortadas.
 > - Al cambiar de pantalla, una deja de escuchar el piano y otra empieza. Chromium cierra el puerto más tarde y lo dejaba cerrado: `midi/connection.ts` lo abre otra vez si alguien sigue escuchando.
 
+> **Precisión (2026-12-27, SONA-68).** Código: `src/renderer/src/audio/engine.ts` (el piano), `stores/playbackStore.ts` (qué suena y cuándo) y `score/playhead.ts` (la línea).
+>
+> - **Manda el reloj del audio.** De él salen las notas, el cursor y la cascada. Lo que se dibuja usa lo que ya se oye (`heard`), descontando el retraso hasta el altavoz: con auriculares Bluetooth se nota.
+> - Las notas se programan cada 50 ms con 200 ms de antelación, en vez de con el `Transport` de Tone.js. Así, cambiar el tempo, la mano o el compás sobre la marcha es callar y seguir desde ese punto. Una nota larga que estuviera sonando se corta.
+> - `ScoreTimeline.toPosition` pasa de segundos a compás y altura dentro de él. No devuelve una fracción exacta: viene de un reloj.
+> - Los *stores* no guardan la posición: `seconds()` y `position()` se leen en cada fotograma. React solo se entera al cambiar de compás.
+> - Medido en la app compilada: unos 4 ms entre fotogramas en una pantalla de 240 Hz mientras suena; 32 ms de retraso de audio; alrededor de 1 s en preparar el piano la primera vez.
+
 ### D5. Spike S1 de la partitura (al empezar M2, 3–4 días, `front`)
 
 Objetivo: confirmar con VexFlow 5.11 lo que más riesgo tiene antes de construir la edición. **Criterios de salida:**

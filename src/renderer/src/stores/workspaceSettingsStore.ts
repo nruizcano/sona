@@ -1,11 +1,14 @@
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import type { SonaApi } from '@shared/ipc/api'
-import { DEFAULT_WORKSPACE_SETTINGS, type WaterfallMode } from '@shared/ui/workspace'
+import {
+  DEFAULT_WORKSPACE_SETTINGS,
+  type WaterfallMode,
+  type WorkspaceSettings
+} from '@shared/ui/workspace'
 
-/** Ajustes del espacio de trabajo (SONA-67). `main` los guarda entre sesiones. */
-export interface WorkspaceSettingsState {
-  readonly waterfallMode: WaterfallMode
+/** Ajustes del espacio de trabajo. `main` los guarda entre sesiones. */
+export interface WorkspaceSettingsState extends Readonly<WorkspaceSettings> {
   /** La última elección no se ha podido guardar: vale hasta cerrar Sona. */
   readonly saveFailed: boolean
   /** La cascada mágica iba lenta: se ve la simple hasta cerrar Sona o volver a elegir. */
@@ -15,6 +18,8 @@ export interface WorkspaceSettingsState {
   readonly load: () => Promise<void>
   /** Cambia la cascada en el acto y la guarda. */
   readonly setWaterfallMode: (mode: WaterfallMode) => Promise<void>
+  /** Si las notas suenan al elegirlas en Editar (SONA-68). */
+  readonly setNoteSound: (noteSound: boolean) => Promise<void>
 }
 
 export type WorkspaceSettingsStore = StoreApi<WorkspaceSettingsState>
@@ -30,8 +35,21 @@ export function createWorkspaceSettingsStore(
   return createStore<WorkspaceSettingsState>()((set, get) => {
     /** Cuenta las elecciones: una respuesta anterior a la última no manda. */
     let choices = 0
+
+    const choose = async (choice: Partial<WorkspaceSettings>): Promise<void> => {
+      const request = ++choices
+      set({ ...choice, saveFailed: false })
+      let saved = false
+      try {
+        saved = (await sona().workspace.setSettings(choice)).ok
+      } catch (rejection: unknown) {
+        console.error('[ipc] workspace:setSettings rechazada', rejection)
+      }
+      if (!saved && request === choices) set({ saveFailed: true })
+    }
+
     return {
-      waterfallMode: DEFAULT_WORKSPACE_SETTINGS.waterfallMode,
+      ...DEFAULT_WORKSPACE_SETTINGS,
       saveFailed: false,
       magicTooSlow: false,
       reportMagicTooSlow: () => set({ magicTooSlow: true }),
@@ -42,23 +60,17 @@ export function createWorkspaceSettingsStore(
           const result = await sona().workspace.getSettings()
           // Lo elegido y no guardado vale más que lo que hay en el disco.
           if (!result.ok || request !== choices || get().saveFailed) return
-          set({ waterfallMode: result.value.waterfallMode })
+          set(result.value)
         } catch (rejection: unknown) {
           console.error('[ipc] workspace:getSettings rechazada', rejection)
         }
       },
 
-      setWaterfallMode: async (waterfallMode) => {
-        const request = ++choices
-        set({ waterfallMode, saveFailed: false, magicTooSlow: false })
-        let saved = false
-        try {
-          saved = (await sona().workspace.setSettings({ waterfallMode })).ok
-        } catch (rejection: unknown) {
-          console.error('[ipc] workspace:setSettings rechazada', rejection)
-        }
-        if (!saved && request === choices) set({ saveFailed: true })
-      }
+      setWaterfallMode: (waterfallMode) => {
+        set({ magicTooSlow: false })
+        return choose({ waterfallMode })
+      },
+      setNoteSound: (noteSound) => choose({ noteSound })
     }
   })
 }

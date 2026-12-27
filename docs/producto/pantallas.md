@@ -171,7 +171,12 @@ flowchart LR
   - La barra lateral se pliega a mano, solo en esta pantalla.
 - **Guardado (SONA-61):** la partitura se guarda sola. Junto al enlace a la ficha se lee "Guardado" o "Sin guardar"; mientras se guarda hay un anillo de luz ("Guardando…" con "Reducir animaciones" o alto contraste). Si no se puede guardar, un aviso deja volver a intentarlo, y salir pide confirmación.
 - **Cascada (SONA-67):** encima lleva el selector **Simple** / **Mágica** (SONA-81) / **Sin animación** y la leyenda de las manos. Sin animación, su sitio pasa a la partitura y solo se iluminan las teclas. Lo tocado, que aún no tiene mano (SONA-70), va del morado al cian, del grave al agudo; igual en Ajustes › Piano. En Reproducir se ven, en pausa, las notas que vienen desde el compás del cursor.
-- **Cascada mágica (SONA-81):** solo adorna lo que se toca. Si los ajustes de accesibilidad la dejan en simple, o si el equipo va lento, una línea junto al selector lo dice.
+- **Cascada mágica (SONA-81):** solo adorna lo que se toca. En Reproducir no aparece en el selector (decisión de la autora, 2026-12-27, SONA-68): se ve la simple y, al volver a Tocar/Grabar, sigue elegida la mágica. Si los ajustes de accesibilidad la dejan en simple, o si el equipo va lento, una línea junto al selector lo dice.
+- **Reproducción (SONA-68):**
+  - Un solo botón, **Reproducir desde aquí** / **Parar**, en los tres modos. Atajo: **Ctrl+Espacio**. Desde Tocar/Grabar pasa al modo Reproducir; desde Editar se escucha sin salir. Volver a Tocar/Grabar, cambiar la partitura o salir del arreglo la para.
+  - Una línea vertical señala la nota que suena y salta de una a otra, dentro del recuadro del compás. La partitura avanza sola de sistema en sistema. Mover el cursor mientras suena salta a ese compás.
+  - En Editar y Reproducir se eligen el **tempo al reproducir** (en porcentaje; la partitura no cambia) y las **manos que suenan**. Valen hasta cerrar Sona.
+  - En Editar, el interruptor "Oír las notas al elegirlas" se guarda.
 - **Colores:** un color por mano en la cascada y en el piano. Las voces de una misma mano se distinguen en la partitura por la dirección de las plicas.
 - **Grabación MIDI:**
   - **Con metrónomo:** pre-conteo y grabación desde el compás del cursor.
@@ -244,7 +249,7 @@ Antes era "Importar". Se integra en P2.
 - **Audio** (F2): dispositivo de entrada de audio (el FP-30X como audio USB), nivel de entrada con medidor y prueba de grabación.
 - **Apariencia y accesibilidad:** tema (Sistema, Claro u Oscuro), contraste, tamaño del texto (100 % a 200 %), grosor del texto, fuente (Segoe UI, Atkinson Hyperlegible o Lexend), espaciado del texto (normal o amplio), tamaño de los controles y animaciones. Ver la [ADR 0014](../decisiones/0014-estilos-ui.md) y [`docs/accesibilidad.md`](../accesibilidad.md). Añadido en SONA-42 y SONA-44, fuera del plan inicial del MVP.
 - **Copias de seguridad:** copias periódicas automáticas y restaurar una copia. Ver la [ADR 0017](../decisiones/0017-copias-periodicas-restaurar-desde-ajustes.md). Añadido en SONA-41.
-- **Acerca de:** versión, créditos y enlaces de las fuentes (GetSongBPM, MusicBrainz, LRCLIB, Wikipedia), créditos de las fuentes musicales (Bravura y Academico) y aviso de que las letras son de uso personal.
+- **Acerca de:** versión, créditos y enlaces de las fuentes (GetSongBPM, MusicBrainz, LRCLIB, Wikipedia), créditos de las fuentes musicales (Bravura y Academico), crédito del piano que suena (Salamander) y aviso de que las letras son de uso personal.
 - **Estados:**
   - Sin piano.
   - Clave no válida o sin configurar.

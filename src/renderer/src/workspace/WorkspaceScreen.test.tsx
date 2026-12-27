@@ -7,6 +7,8 @@ import { balladSample } from '../dev/score/samples'
 import { drawSystem } from '../score/drawSystem'
 import { documentStore } from '../stores/documentStore'
 import { editorUiStore } from '../stores/editorUiStore'
+import { playbackStore } from '../stores/playbackStore'
+import { workspaceSettingsStore } from '../stores/workspaceSettingsStore'
 import { expectNoAxeViolations } from '../test/axe'
 import { createFakeMidiInputAccess, createTestMidiStore } from '../test/midi'
 import { renderWithRouter, type RenderWithRouterResult } from '../test/router'
@@ -49,7 +51,9 @@ beforeEach(() => {
     'sona',
     createSonaMock({
       arrangements: { get, saveDocument },
-      workspace: { getSettings: () => Promise.resolve(ok({ waterfallMode: 'simple' })) }
+      workspace: {
+        getSettings: () => Promise.resolve(ok({ waterfallMode: 'simple', noteSound: true }))
+      }
     })
   )
   saveDocument.mockReset().mockResolvedValue(ok({ revision: 1 }))
@@ -341,4 +345,58 @@ describe('espacio de trabajo (SONA-60)', () => {
     await user.click(unfold)
     expect(within(nav).getByText('Mi librería')).toBeInTheDocument()
   })
+})
+
+it('en desarrollo se pueden poner notas de ejemplo para escucharlas (SONA-68)', async () => {
+  get.mockResolvedValue(ok(arrangement(emptyScore)))
+  const { user } = await open()
+  const play = screen.getByRole('button', { name: 'Reproducir desde aquí' })
+  expect(play).toHaveAttribute('aria-disabled', 'true')
+  await user.click(screen.getByRole('button', { name: 'Poner notas de ejemplo (prueba)' }))
+  await waitFor(() => expect(play).toHaveAttribute('aria-disabled', 'false'))
+  expect(editorUiStore.getState().cursorMeasureId).toBe(balladSample.measures[0]!.id)
+})
+
+it('en Editar, una nota suena al hacer clic en ella, si está activado (H-048 CA6)', async () => {
+  const preview = vi.fn(() => Promise.resolve())
+  playbackStore.setState({ preview })
+  const chord = balladSample.measures[0]!.staves[0].voices[0].events[0]!
+  const note = chord.kind === 'chord' ? chord.notes[0]! : undefined
+  vi.mocked(drawSystem).mockReturnValue({
+    notes: [
+      {
+        noteId: note!.id,
+        eventId: chord.id,
+        measureId: balladSample.measures[0]!.id,
+        x: 100,
+        y: 50,
+        width: 12,
+        height: 10
+      }
+    ],
+    measures: [],
+    top: 0,
+    bottom: 0
+  })
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(private readonly callback: (entries: unknown[]) => void) {}
+      observe(): void {
+        this.callback([{ isIntersecting: true }])
+      }
+      disconnect(): void {}
+    }
+  )
+  const { user } = await open()
+  const system = await screen.findByRole('img', { name: /^Sistema 1,/ })
+  fireEvent.click(system, { clientX: 105, clientY: 55 })
+  expect(preview).not.toHaveBeenCalled()
+  await user.click(mode('Editar'))
+  fireEvent.click(system, { clientX: 105, clientY: 55 })
+  expect(preview).toHaveBeenCalledExactlyOnceWith(note!.midi)
+  expect(editorUiStore.getState().selection).toEqual([note!.id])
+  act(() => workspaceSettingsStore.setState({ noteSound: false }))
+  fireEvent.click(system, { clientX: 105, clientY: 55 })
+  expect(preview).toHaveBeenCalledOnce()
 })
